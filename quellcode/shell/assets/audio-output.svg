@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The arrow beside Quick Settings' volume slider (the reference design):
+     a slider line with its knob above, and a speaker with its waves below. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <g fill="none" stroke="#ffffff" stroke-width="1.1" stroke-linecap="round">
+    <path d="M1.7 4.7 H14.3"/>
+    <circle cx="8" cy="4.7" r="1.4"/>
+    <path d="M1.7 11.9 H4.3"/>
+    <path d="M9.5 10.3 a3.2 3.2 0 0 1 0 3.2"/>
+    <path d="M11.4 9.0 a5.8 5.8 0 0 1 0 5.8"/>
+  </g>
+  <path fill="#ffffff" d="M4.3 9.7 L7.6 8.1 L7.6 15.7 L4.3 14.1 Z"/>
+</svg>

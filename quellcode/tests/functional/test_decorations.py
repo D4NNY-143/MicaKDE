@@ -1,0 +1,311 @@
+# SPDX-FileCopyrightText: 2026 Brando Giuffrida
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Mica's title bar (docs/renderer.md §9) for apps that accept it through
+xdg-decoration: 32 high, above the content, with the title written by the
+compositor and the three buttons; closing, maximizing with a double click.
+It's found on screen, not from the state."""
+
+import re
+import subprocess
+import time
+import unittest
+
+from harness import Session, tool
+
+BAR = 32
+BUTTON = 46
+
+
+class Decorations(unittest.TestCase):
+    def setUp(self):
+        self.mica = Session()
+        self.mica.start()
+
+    def tearDown(self):
+        self.mica.stop()
+
+    def open(self):
+        window = self.mica.open_window(400, 300, decorated=True)
+        state = self.mica.wait_for(lambda s: s["focused"] == window)
+        w = state.window(window)
+        image = self.mica.pixels()
+        # From the top, in the column halfway along the title: wallpaper and
+        # shadow are black, the bar isn't.
+        column = w["x"] + 200
+        top = next(y for y in range(image.height) if image.at(column, y) != (0, 0, 0))
+        return window, w, image, top
+
+    def test_bar_above_the_content(self):
+        window, w, image, top = self.open()
+        # The app's content starts right below: mica-pattern encodes the pixel
+        # coordinates (R = x, G = y).
+        self.assertEqual(image.at(w["x"] + 100, top + BAR), (100, 0, 0))
+        self.assertEqual(image.at(w["x"] + 100, top + BAR - 1)[:2] != (100, 0), True)
+        # The title ("mica-pattern") is written: antialiasing, several colors.
+        self.assertGreaterEqual(len(image.colors(w["x"] + 12, top, w["x"] + 200, top + BAR)), 4)
+        # And the button glyphs.
+        for i in range(1, 4):
+            left = w["x"] + w["w"] - i * BUTTON
+            self.assertGreaterEqual(len(image.colors(left, top, left + BUTTON, top + BAR)), 2, f"button {i}")
+
+    def test_close_button(self):
+        window, w, image, top = self.open()
+        self.mica.input("move", w["x"] + w["w"] - BUTTON // 2, top + BAR // 2, "sleep", "50", "click")
+        self.mica.wait_for(lambda s: not s.has(window), what="closed by its close button")
+
+    def test_double_click_on_the_title_maximizes(self):
+        window, w, image, top = self.open()
+        self.mica.input("move", w["x"] + 150, top + BAR // 2, "sleep", "50", "click", "sleep", "60", "click")
+        self.mica.wait_for(lambda s: s.window(window)["maximized"], what="maximized")
+
+    def test_title_drag_does_not_prime_double_click(self):
+        # A completed drag followed by a click within 400 ms must never
+        # maximize: only two genuine title-bar clicks are a double click.
+        window, w, image, top = self.open()
+        drag(self.mica, w, 12, 3)
+        moved = self.mica.state().window(window)
+        self.assertFalse(moved["maximized"])
+        self.mica.input("move", moved["x"] + 150, moved["y"] + BAR // 2, "click")
+        self.assertFalse(self.mica.state().window(window)["maximized"])
+
+
+class BarImagesAtEveryPosition(unittest.TestCase):
+    """Title, icon and glyphs are drawn at the output's scale, so they are
+    copied 1:1 (docs/renderer.md §3.4) wherever the window is: the same raster
+    gives the same pixels at every position, also where the window's edge falls
+    on half a pixel. Dragged by whole units, the window's edge goes through
+    every phase a scale has (at 125%: 0, ¼, ½, ¾ of a pixel)."""
+
+    POSITIONS = 40
+
+    def test_same_pixels_at_every_position(self):
+        for scale in (1.25, 1.5, 1.75, 2.25):
+            with self.subTest(scale=scale), Session(scale=scale, size="2560x1440@60") as mica:
+                window = mica.open_window(400, 300, decorated=True)
+                mica.wait_for(lambda s: s["focused"] == window)
+                reference = bar_images(mica.pixels(), mica.state().window(window), scale)
+                self.assertEqual(len(reference), 4, "title and three glyphs")
+                for i in range(1, self.POSITIONS):
+                    # Back and forth, so the window stays away from the edges
+                    # (and their snap zones).
+                    step = 1 + i % 5
+                    sign = 1 if (i // 10) % 2 == 0 else -1
+                    drag(mica, mica.state().window(window), sign * step, sign * (i % 3))
+                    w = mica.state().window(window)
+                    self.assertFalse(w["maximized"])
+                    images = bar_images(mica.pixels(), w, scale)
+                    self.assertEqual(len(images), len(reference), f"position {i}")
+                    for name, image, expected in zip(("title", "minimize", "maximize", "close"), images, reference):
+                        self.assertTrue(image == expected, f"position {i} ({w['x']}, {w['y']}): the {name} changed")
+
+
+def bar_top(image, w, scale):
+    """The bar's first row, in pixels: above it, wallpaper and shadow are black."""
+    column = round((w["x"] + 200) * scale)
+    return next(y for y in range(image.height) if image.at(column, y) != (0, 0, 0))
+
+
+def drag(mica, w, dx, dy):
+    """Drags the window by its bar by (dx, dy) units. The drag starts past 4
+    units, where the window is grabbed: from there the cursor moves by (dx, dy)."""
+    x = w["x"] + 200
+    y = w["y"] + BAR // 2
+    # Exercise the actual decoration/title-bar drag, as before. Mica now
+    # excludes completed drags from double-click detection, so there is no
+    # need to wait an additional 400 ms between the 156 moves.
+    mica.input("move", x, y, "sleep", "50", "down", "sleep", "50",
+               "move", x, y + 10, "sleep", "50",
+               "move", x + dx, y + 10 + dy, "sleep", "50", "up")
+    def moved(state):
+        now = state.window(w["id"])
+        return abs(now["x"] - w["x"] - dx) <= 1 and abs(now["y"] - w["y"] - dy) <= 1
+    mica.wait_for(moved, what=f"the window moved by {dx}, {dy}")
+
+
+def bar_images(image, w, scale):
+    """The bar's images (icon, title, glyphs), each cropped to its own pixels:
+    runs of columns with something drawn on the bar's color, separated by at
+    least 5 units. Away from the rounded corners and from the content."""
+    top = bar_top(image, w, scale)
+    middle = top + round(BAR / 2 * scale)
+    background = image.at(round((w["x"] + 200) * scale), middle)
+    left = right = round((w["x"] + 200) * scale)
+    while image.at(left - 1, middle) != (0, 0, 0):
+        left -= 1
+    while image.at(right, middle) != (0, 0, 0):
+        right += 1
+    rows = range(top + 2, top + int(BAR * scale) - 2)
+    columns = range(left + round(9 * scale), right - round(9 * scale))
+    drawn = [x for x in columns if any(image.at(x, y) != background for y in rows)]
+    runs = []
+    for x in drawn:
+        if runs and x - runs[-1][1] <= 5 * scale:
+            runs[-1][1] = x
+        else:
+            runs.append([x, x])
+    crops = []
+    for x0, x1 in runs:
+        used = [y for y in rows if any(image.at(x, y) != background for x in range(x0, x1 + 1))]
+        crops.append(tuple(image.rows[y][x0 * 3:(x1 + 1) * 3] for y in range(used[0], used[-1] + 1)))
+    return crops
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class ShellColors(unittest.TestCase):
+    """docs/visual-coherence.md §6.6: the compositor draws with the colors the
+    shell computes. The accent tints the snap preview (with rounded corners),
+    `mica` sets the bars' backgrounds, and the buttons' hover fades."""
+
+    def test_the_snap_preview_takes_the_accent(self):
+        with Session() as mica:
+            mica.command("theme dark dark #ff0000")
+            window = mica.open_window(400, 300, decorated=True)
+            w = mica.wait_for(lambda s: s["focused"] == window).window(window)
+            x, y = w["x"] + 200, w["y"] + BAR // 2
+            # Dragged to the left edge and held there while we look.
+            drag = subprocess.Popen([tool("mica-input"), "move", str(x), str(y), "sleep", "300", "down", "sleep", "50",
+                                     "move", str(x), str(y + 10), "sleep", "50", "move", "0", "400", "sleep", "1500",
+                                     "move", "960", "400", "sleep", "50", "up"], env=mica.client_env)
+            try:
+                time.sleep(1.0)
+                image = mica.pixels()
+            finally:
+                drag.wait(timeout=10)
+            # Black below it: the accent at the preview's 28%, blended in
+            # linear light and stored in sRGB.
+            red, green, blue = image.at(700, 900)
+            expected = round(255 * (1.055 * 0.28 ** (1 / 2.4) - 0.055))
+            self.assertTrue(abs(red - expected) <= 2 and green <= 2 and blue <= 2, (red, green, blue, expected))
+            # Rounded: the corner itself stays black.
+            self.assertEqual(image.at(0, 0), (0, 0, 0))
+            self.assertEqual(image.at(20, 20)[0], red)
+
+    def test_a_resting_snap_preview_wakes_nothing(self):
+        # Once the preview has grown in, holding the window still at the edge
+        # plans no frame: its tick sets the same color again, which is no
+        # change to the scene. Each frame the compositor plans is a line of
+        # the animation log, drawn or not.
+        with Session(env={"MICA_DEBUG_ANIMATION": "1"}) as mica:
+            window = mica.open_window(400, 300, decorated=True)
+            w = mica.wait_for(lambda s: s["focused"] == window).window(window)
+            x, y = w["x"] + 200, w["y"] + BAR // 2
+            drag = subprocess.Popen([tool("mica-input"), "move", str(x), str(y), "sleep", "300", "down", "sleep", "50",
+                                     "move", str(x), str(y + 10), "sleep", "50", "move", "0", "400", "sleep", "3000",
+                                     "move", "960", "400", "sleep", "50", "up"], env=mica.client_env)
+            try:
+                time.sleep(1.5) # the preview has grown in
+                before = mica.log_text().count("animation: frame ")
+                time.sleep(1.0)
+                after = mica.log_text().count("animation: frame ")
+                shown = "animation: snap-preview" in mica.log_text()
+            finally:
+                drag.wait(timeout=10)
+            self.assertTrue(shown, "the preview was shown")
+            self.assertEqual(after - before, 0, "frames planned while the preview rests")
+
+    def test_mica_colors_the_bars(self):
+        with Session() as mica:
+            mica.command("mica #102030 #405060")
+            # Side by side, the second one active.
+            first = mica.open_window(400, 300, decorated=True)
+            mica.wait_for(lambda s: s["focused"] == first)
+            mica.keys("super+Left")
+            second = mica.open_window(400, 300, decorated=True)
+            mica.wait_for(lambda s: s["focused"] == second)
+            mica.keys("super+Right")
+            time.sleep(0.6) # the morphs
+
+            def spot(window):
+                w = mica.state().window(window)
+                return w["x"] + w["w"] - 3 * BUTTON - 10, w["y"] + BAR // 2 # between the title and the buttons
+            mica.wait_for(lambda _: mica.pixels().at(*spot(second)) == (0x10, 0x20, 0x30), read_state=False,
+                          what="the active bar in Mica's active color")
+            self.assertEqual(mica.pixels().at(*spot(first)), (0x40, 0x50, 0x60), "the inactive one")
+            # Malformed hex must not be partially parsed and applied.
+            mica.command("mica #12zzzz #abcdef")
+            self.assertEqual(mica.pixels().at(*spot(second)), (0x10, 0x20, 0x30))
+            self.assertEqual(mica.pixels().at(*spot(first)), (0x40, 0x50, 0x60))
+
+    def test_bar_images_follow_what_they_are_drawn_from(self):
+        # The glyphs take the text's color: from the mode and the window's
+        # state, not from Mica, which only recolors the background.
+        with Session() as mica:
+            mica.command("theme dark dark")
+            window = mica.open_window(400, 300, decorated=True)
+            w = mica.wait_for(lambda s: s["focused"] == window).window(window)
+            minimize = (w["x"] + w["w"] - 3 * BUTTON + BUTTON // 2, w["y"] + BAR // 2)
+            background = (w["x"] + w["w"] - 3 * BUTTON - 10, w["y"] + BAR // 2)
+
+            def glyph():
+                # The minimize line (one pixel, over two rows: blended with
+                # the bar), the pixel farthest from the bar's color.
+                image = mica.pixels()
+                bar = sum(image.at(*background))
+                column = [image.at(minimize[0], minimize[1] + dy) for dy in range(-3, 4)]
+                return max(column, key=lambda p: abs(sum(p) - bar))
+
+            def settled(test, what):
+                mica.wait_for(lambda _: test(glyph()), read_state=False, what=what)
+
+            settled(lambda p: min(p) > 160, "a white glyph, dark and active")
+            mica.command("mica #102030 #405060")
+            mica.wait_for(lambda _: mica.pixels().at(*background) == (0x10, 0x20, 0x30), read_state=False,
+                          what="Mica's color")
+            self.assertGreater(min(glyph()), 160, "Mica leaves the glyph as it is")
+            mica.command("theme light light")
+            settled(lambda p: max(p) < 120, "a dark glyph, light")
+            mica.command("theme dark dark #ff0000")
+            settled(lambda p: min(p) > 160, "white again")
+            other = mica.open_window(200, 150, decorated=True)
+            mica.wait_for(lambda s: s["focused"] == other)
+            settled(lambda p: 110 < min(p) and max(p) < 150, "gray, inactive")
+
+    def test_the_close_hover_fades(self):
+        for hz in (60, 180):
+            with self.subTest(hz=hz), Session(size=f"1920x1080@{hz}", env={"MICA_DEBUG_ANIMATION": "1"}) as mica:
+                window = mica.open_window(400, 300, decorated=True)
+                w = mica.wait_for(lambda s: s["focused"] == window).window(window)
+                close = (w["x"] + w["w"] - BUTTON // 2, w["y"] + BAR // 2)
+                away = (w["x"] + 100, w["y"] + 150)
+
+                def fills(after):
+                    out = {}
+                    for m in FILL.finditer(mica.log_text()[after:]):
+                        out.setdefault(int(m[1]), []).append(float(m[2]))
+                    return out
+
+                mark = len(mica.log_text())
+                mica.input("move", *close)
+                mica.wait_for(lambda _: any(v[-1] == 1.0 for v in fills(mark).values()), read_state=False,
+                              what="Close red")
+                (values,) = fills(mark).values()
+                # Every frame a new color, up to the full red within `fast`
+                # (120 ms) plus one period.
+                rising = values[:values.index(1.0) + 1]
+                self.assertTrue(all(b > a for a, b in zip(rising, rising[1:])), values)
+                self.assertLessEqual(len(rising) - 1, 120 * hz / 1000 + 1, values)
+
+                # Left halfway: it turns back from where it was.
+                mica.input("move", *away)
+                time.sleep(0.5)
+                mark = len(mica.log_text())
+                mica.input("move", *close, "sleep", "40", "move", *away)
+                mica.wait_for(lambda _: len(fills(mark)) == 2 and list(fills(mark).values())[1][-1] == 0.0,
+                              read_state=False, what="back to none")
+                going, back = fills(mark).values()
+                self.assertTrue(0.05 < going[-1] < 0.95, going)
+                self.assertAlmostEqual(back[0], going[-1], places=3)
+                # As for rising, test movement up to the first target sample.
+                # Rounded logs and predicted frames can repeat the endpoint
+                # before wall-clock retirement; the fade must stay there.
+                falling = back[:back.index(0.0) + 1]
+                self.assertTrue(all(b < a for a, b in zip(falling, falling[1:])), back)
+                self.assertTrue(all(v == 0.0 for v in back[len(falling):]), back)
+                self.assertLessEqual(len(falling) - 1, 120 * hz / 1000 + 1, back)
+
+
+FILL = re.compile(r"animation: close-hover #(\d+) fill ([\d.]+)")

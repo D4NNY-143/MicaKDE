@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Brando Giuffrida
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Mica's functional tests, for ctest.
+
+    run.py              every module (ctest runs each on its own, as
+                        functional-<module>)
+    run.py test_shell   only these modules
+    run.py --sharpness  the bit-for-bit test of scripts/test-sharpness.sh
+
+Needs a GPU with Vulkan 1.4: the renderer has no software fallback. Without
+one (such as on CI servers) it exits with 77, which ctest counts as a
+skipped test, not a failed one."""
+
+import fnmatch
+import os
+import subprocess
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+SKIP = 77
+
+sys.path.insert(0, HERE)
+from harness import gpu_available # noqa: E402
+
+
+def unittest_result_exit_code(result, strict=False):
+    """CTest must not treat an internally skipped unittest suite as a GPU pass."""
+    if strict and not result.testsRun:
+        print("::error::No Python unittest cases executed", file=sys.stderr)
+        return 1
+    if strict and result.skipped:
+        for case, reason in result.skipped:
+            print(f"::error::Python unittest skipped: {case}: {reason}", file=sys.stderr)
+        return 1
+    return 0 if result.wasSuccessful() else 1
+
+
+def _cases(suite):
+    for test in suite:
+        if isinstance(test, unittest.TestSuite):
+            yield from _cases(test)
+        else:
+            yield test
+
+
+def main():
+    if not gpu_available():
+        print("No GPU (/dev/dri/renderD*): functional tests skipped.")
+        return SKIP
+    if "--sharpness" in sys.argv:
+        # Match the CTest-selected interpreter even if PATH resolves python3
+        # to a different installation without NumPy or Pillow.
+        if subprocess.run([sys.executable, "-c", "import numpy, PIL"], capture_output=True).returncode != 0:
+            print(f"{sys.executable} needs numpy and Pillow: sharpness test skipped.")
+            return SKIP
+        env = {key: value for key, value in os.environ.items() if key not in ("WAYLAND_DISPLAY", "DISPLAY")}
+        env["MICA_TEST_MARK"] = "menu"
+        env["MICA_TEST_PYTHON"] = sys.executable
+        return subprocess.run(["sh", "scripts/test-sharpness.sh"], cwd=ROOT, env=env).returncode
+    modules = [argument for argument in sys.argv[1:] if not argument.startswith("-")]
+    loader = unittest.defaultTestLoader
+    if modules:
+        suite = loader.loadTestsFromNames(modules)
+    else:
+        suite = loader.loadTestsFromNames(sorted(name[:-3] for name in os.listdir(HERE)
+                                                 if name.startswith("test_") and name.endswith(".py")))
+    # MICA_TEST_FILTER=snipping: only the tests with that in their ids, as
+    # unittest's -k (the GPU workflows' test_filter), methods named on the
+    # command line included.
+    if pattern := os.environ.get("MICA_TEST_FILTER"):
+        pattern = pattern if "*" in pattern else f"*{pattern}*"
+        suite = unittest.TestSuite(test for test in _cases(suite) if fnmatch.fnmatchcase(test.id(), pattern))
+    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    return unittest_result_exit_code(result, strict=os.environ.get("MICA_GPU_CI_STRICT") == "1")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

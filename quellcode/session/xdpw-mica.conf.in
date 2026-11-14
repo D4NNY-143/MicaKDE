@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Brando Giuffrida
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# xdg-desktop-portal-wlr inside Mica (screen sharing). When an app asks to
+# share, Mica's shell shows what can be chosen: a whole output or a window,
+# with previews. It answers "Monitor: <output>" or "Window: <identifier>", or
+# nothing when cancelled.
+[screencast]
+chooser_type=simple
+chooser_cmd=@CMAKE_INSTALL_FULL_BINDIR@/mica-shell --choose-source

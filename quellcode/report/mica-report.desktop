@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Mica Report
+Comment=Create a diagnostic report to share with the Mica maintainer
+Exec=mica-report --gui
+Icon=tools-report-bug
+Terminal=false
+Categories=System;Utility;

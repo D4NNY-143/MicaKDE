@@ -1,0 +1,22 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Brando Giuffrida
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# The Mica session, started by SDDM (mica.desktop) or from a console. Each
+# session's log stays in ~/.local/state/mica/ (the last and the previous one),
+# to understand what happened if something goes wrong.
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/mica"
+mkdir -p "$STATE_DIR"
+[ -f "$STATE_DIR/mica.log" ] && mv -f "$STATE_DIR/mica.log" "$STATE_DIR/mica.log.old"
+
+# --supervise: if the compositor crashes it's restarted, and Qt and KDE apps
+# reconnect (see compositor/src/supervisor.c).
+# Mica hat keinen eigenen Aktualisierungsdienst mehr: Settings >
+# Updates ruft pacman selbst auf. Der Compositor startet deshalb
+# keinen Daemon (docs/configuration.md, MICA_UPDATE_DAEMON).
+export MICA_UPDATE_DAEMON=0
+exec 2> "$STATE_DIR/mica.log"
+printf 'mica-session: started_at=%s boot_id=%s\n' \
+    "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$(cat /proc/sys/kernel/random/boot_id)" >&2
+exec "@CMAKE_INSTALL_FULL_BINDIR@/mica-compositor" --supervise -s "@CMAKE_INSTALL_FULL_BINDIR@/mica-shell" "$@"

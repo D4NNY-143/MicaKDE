@@ -1,0 +1,4487 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="it_IT" sourcelanguage="en">
+<context>
+    <name>About</name>
+    <message>
+        <source> GB (usable)</source>
+        <translation> GB (utilizzabile)</translation>
+    </message>
+    <message>
+        <source>Device name</source>
+        <translation>Nome dispositivo</translation>
+    </message>
+    <message>
+        <source>Processor</source>
+        <translation>Processore</translation>
+    </message>
+    <message>
+        <source>Installed RAM</source>
+        <translation>RAM installata</translation>
+    </message>
+    <message>
+        <source>Graphics card</source>
+        <translation>Scheda video</translation>
+    </message>
+    <message>
+        <source>Model</source>
+        <translation>Modello</translation>
+    </message>
+    <message>
+        <source>Device ID</source>
+        <translation>ID dispositivo</translation>
+    </message>
+    <message>
+        <source>System type</source>
+        <translation>Tipo sistema</translation>
+    </message>
+    <message>
+        <source>%1-bit operating system, %2 processor</source>
+        <translation>Sistema operativo a %1 bit, processore %2</translation>
+    </message>
+    <message>
+        <source>Operating system</source>
+        <translation>Sistema operativo</translation>
+    </message>
+    <message>
+        <source>Installed on</source>
+        <translation>Data installazione</translation>
+    </message>
+    <message>
+        <source>The name can only contain letters, numbers and hyphens.</source>
+        <translation>Il nome può contenere solo lettere, numeri e trattini.</translation>
+    </message>
+    <message>
+        <source>Couldn't rename the PC: </source>
+        <translation>Non è stato possibile rinominare il PC:</translation>
+    </message>
+    <message>
+        <source>Device specifications
+</source>
+        <translation>Specifiche dispositivo</translation>
+    </message>
+    <message>
+        <source>
+System specifications
+</source>
+        <translation>
+Specifiche sistema</translation>
+    </message>
+</context>
+<context>
+    <name>AboutPage</name>
+    <message>
+        <source>Rename this PC</source>
+        <translation>Rinomina questo PC</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copia</translation>
+    </message>
+    <message>
+        <source>Device specifications</source>
+        <translation>Specifiche dispositivo</translation>
+    </message>
+    <message>
+        <source>System specifications</source>
+        <translation>Specifiche sistema</translation>
+    </message>
+    <message>
+        <source>A fork of Vela Desktop</source>
+        <translation>Un fork di Vela-Desktop</translation>
+    </message>
+    <message>
+        <source>Related settings</source>
+        <translation>Impostazioni correlate</translation>
+    </message>
+    <message>
+        <source>Detailed system information</source>
+        <translation>Informazioni dettagliate sul sistema</translation>
+    </message>
+    <message>
+        <source>Hardware, drivers, firmware</source>
+        <translation>Hardware, driver, firmware</translation>
+    </message>
+    <message>
+        <source>Task manager</source>
+        <translation>Gestione attività</translation>
+    </message>
+    <message>
+        <source>Processes, performance, CPU and memory usage</source>
+        <translation>Processi, prestazioni, uso di CPU e memoria</translation>
+    </message>
+    <message>
+        <source>Rename your PC</source>
+        <translation>Rinomina il PC</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Avanti</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Your PC's current name is </source>
+        <translation>Il nome attuale del PC è</translation>
+    </message>
+    <message>
+        <source>. You can use letters, numbers and hyphens.</source>
+        <translation>. Puoi usare lettere, numeri e trattini.</translation>
+    </message>
+    <message>
+        <source>Couldn't rename the PC</source>
+        <translation>Impossibile rinominare il PC</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+</context>
+<context>
+    <name>AccessibilityPage</name>
+    <message>
+        <source>Grayscale</source>
+        <translation>Scala di grigi</translation>
+    </message>
+    <message>
+        <source>Red-green (green weak, deuteranopia)</source>
+        <translation>Rosso-verde (verde debole, deuteranopia)</translation>
+    </message>
+    <message>
+        <source>Red-green (red weak, protanopia)</source>
+        <translation>Rosso-verde (rosso debole, protanopia)</translation>
+    </message>
+    <message>
+        <source>Blue-yellow (tritanopia)</source>
+        <translation>Blu-giallo (tritanopia)</translation>
+    </message>
+    <message>
+        <source>Vision</source>
+        <translation>Vista</translation>
+    </message>
+    <message>
+        <source>Magnifier</source>
+        <translation>Lente di ingrandimento</translation>
+    </message>
+    <message>
+        <source>Win+Plus opens the magnifier and zooms in, Win+Minus zooms out, Win+Esc closes it</source>
+        <translation>Win+più apre la lente e ingrandisce, Win+meno riduce, Win+Esc la chiude</translation>
+    </message>
+    <message>
+        <source>Zoom increment</source>
+        <translation>Incremento dello zoom</translation>
+    </message>
+    <message>
+        <source>How much each press of Win+Plus zooms in</source>
+        <translation>Di quanto ingrandisce ogni pressione di Win+più</translation>
+    </message>
+    <message>
+        <source>Color filters</source>
+        <translation>Filtri colore</translation>
+    </message>
+    <message>
+        <source>To see photos and colors better, or to tell colors apart with color blindness</source>
+        <translation>Per vedere meglio foto e colori, o distinguere i colori con il daltonismo</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>Filtro</translation>
+    </message>
+    <message>
+        <source>Keyboard shortcut for color filters</source>
+        <translation>Scelta rapida da tastiera per i filtri colore</translation>
+    </message>
+    <message>
+        <source>Win+Ctrl+C turns them on and off</source>
+        <translation>Win+Ctrl+C li accende e li spegne</translation>
+    </message>
+    <message>
+        <source>Interaction</source>
+        <translation>Interazione</translation>
+    </message>
+    <message>
+        <source>Visual effects</source>
+        <translation>Effetti visivi</translation>
+    </message>
+    <message>
+        <source>Animation effects</source>
+        <translation>Effetti di animazione</translation>
+    </message>
+    <message>
+        <source>Animation duration</source>
+        <translation>Durata delle animazioni</translation>
+    </message>
+    <message>
+        <source>How long they take, compared with Mica's suggested durations (the mark). Double-click the knob to go back to them</source>
+        <translation>Quanto durano, rispetto alle durate consigliate da Mica (la tacca). Doppio clic sul cursore per tornarci</translation>
+    </message>
+    <message>
+        <source>%1% (suggested)</source>
+        <translation>%1% (consigliata)</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <source>Windows and panels move as they open, close and change. Off, they only fade, briefly</source>
+        <translation>Finestre e pannelli si muovono quando si aprono, si chiudono e cambiano. Disattivati, svaniscono soltanto, in breve</translation>
+    </message>
+    <message>
+        <source>Sticky keys</source>
+        <translation>Sticky keys</translation>
+    </message>
+    <message>
+        <source>Shift, Ctrl, Alt and Win pressed and released apply to the next key: shortcuts are typed one key at a time. Pressed twice, they stay locked</source>
+        <translation>Maiusc, Ctrl, Alt e Win premuti e lasciati valgono per il tasto dopo: le scorciatoie si fanno un tasto alla volta. Premuti due volte restano bloccati</translation>
+    </message>
+</context>
+<context>
+    <name>Accounts</name>
+    <message>
+        <source>No account</source>
+        <translation>Nessun account</translation>
+    </message>
+    <message>
+        <source>Your name was changed</source>
+        <translation>Il tuo nome è stato modificato</translation>
+    </message>
+    <message>
+        <source>Your username was changed</source>
+        <translation>Il tuo nome utente è stato modificato</translation>
+    </message>
+    <message>
+        <source>Your password was changed</source>
+        <translation>La tua password è stata modificata</translation>
+    </message>
+    <message>
+        <source>A username is needed</source>
+        <translation>Serve un nome utente</translation>
+    </message>
+    <message>
+        <source>The account was created</source>
+        <translation>L'account è stato creato</translation>
+    </message>
+</context>
+<context>
+    <name>AccountsPage</name>
+    <message>
+        <source>That didn't work: %1</source>
+        <translation>Non ha funzionato: %1</translation>
+    </message>
+    <message>
+        <source>Your account</source>
+        <translation>Il tuo account</translation>
+    </message>
+    <message>
+        <source>Account</source>
+        <translation>Account</translation>
+    </message>
+    <message>
+        <source>Administrator · %1</source>
+        <translation>Amministratore · %1</translation>
+    </message>
+    <message>
+        <source>Standard user · %1</source>
+        <translation>Utente standard · %1</translation>
+    </message>
+    <message>
+        <source>Change your account name</source>
+        <translation>Cambia il nome del tuo account</translation>
+    </message>
+    <message>
+        <source>The name shown on the sign-in screen and in Settings</source>
+        <translation>Il nome mostrato nella schermata di accesso e in Impostazioni</translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation>Cambia</translation>
+    </message>
+    <message>
+        <source>Change your password</source>
+        <translation>Cambia la tua password</translation>
+    </message>
+    <message>
+        <source>A new password for %1</source>
+        <translation>Una nuova password per %1</translation>
+    </message>
+    <message>
+        <source>Other users</source>
+        <translation>Altri utenti</translation>
+    </message>
+    <message>
+        <source>Add someone else to this PC</source>
+        <translation>Aggiungi un'altra persona a questo PC</translation>
+    </message>
+    <message>
+        <source>Create a local account for another person</source>
+        <translation>Crea un account locale per un'altra persona</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Your name</source>
+        <translation>Il tuo nome</translation>
+    </message>
+    <message>
+        <source>The two passwords must match</source>
+        <translation>Le due password devono coincidere</translation>
+    </message>
+    <message>
+        <source>New password</source>
+        <translation>Nuova password</translation>
+    </message>
+    <message>
+        <source>Confirm the password</source>
+        <translation>Conferma la password</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Aggiungi</translation>
+    </message>
+    <message>
+        <source>Username (for signing in)</source>
+        <translation>Nome utente (per l'accesso)</translation>
+    </message>
+    <message>
+        <source>Full name</source>
+        <translation>Nome completo</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Password</translation>
+    </message>
+    <message>
+        <source>Make this user an administrator</source>
+        <translation>Rendi questo utente un amministratore</translation>
+    </message>
+</context>
+<context>
+    <name>AdGuard</name>
+    <message>
+        <source>A DNS server has to be given</source>
+        <translation>Deve essere indicato un server DNS</translation>
+    </message>
+    <message>
+        <source>The DNS servers were set</source>
+        <translation>I server DNS sono stati impostati</translation>
+    </message>
+    <message>
+        <source>AdGuard Home could not be changed</source>
+        <translation>Non è stato possibile modificare AdGuard Home</translation>
+    </message>
+    <message>
+        <source>AdGuard Home is running</source>
+        <translation>AdGuard Home è in esecuzione</translation>
+    </message>
+    <message>
+        <source>AdGuard Home is stopped</source>
+        <translation>AdGuard Home è arrestato</translation>
+    </message>
+    <message>
+        <source>AdGuard Home starts with the system</source>
+        <translation>AdGuard Home si avvia con il sistema</translation>
+    </message>
+    <message>
+        <source>AdGuard Home does not start with the system</source>
+        <translation>AdGuard Home non si avvia con il sistema</translation>
+    </message>
+    <message>
+        <source>AdGuard Home did not accept the change</source>
+        <translation>AdGuard Home non ha accettato la modifica</translation>
+    </message>
+    <message>
+        <source>The filter is on</source>
+        <translation>Il filtro è attivo</translation>
+    </message>
+    <message>
+        <source>The filter is off</source>
+        <translation>Il filtro è disattivato</translation>
+    </message>
+    <message>
+        <source>The filter list could not be changed</source>
+        <translation>Non è stato possibile modificare l'elenco di filtri</translation>
+    </message>
+    <message>
+        <source>The filter list was changed</source>
+        <translation>L'elenco di filtri è stato modificato</translation>
+    </message>
+    <message>
+        <source>The filter lists could not be updated</source>
+        <translation>Non è stato possibile aggiornare gli elenchi di filtri</translation>
+    </message>
+    <message>
+        <source>The filter lists are up to date</source>
+        <translation>Gli elenchi di filtri sono aggiornati</translation>
+    </message>
+</context>
+<context>
+    <name>AdGuardPage</name>
+    <message>
+        <source>That didn't work: %1</source>
+        <translation>Non ha funzionato: %1</translation>
+    </message>
+    <message>
+        <source>AdGuard Home account</source>
+        <translation>Account AdGuard Home</translation>
+    </message>
+    <message>
+        <source>Sign in to the panel</source>
+        <translation>Accedi al pannello</translation>
+    </message>
+    <message>
+        <source>The user and password AdGuard Home asks for. They are kept in mica.conf.</source>
+        <translation>L'utente e la password richiesti da AdGuard Home. Sono conservati in mica.conf.</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>Utente</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Password</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Accedi</translation>
+    </message>
+    <message>
+        <source>AdGuard Home</source>
+        <translation>AdGuard Home</translation>
+    </message>
+    <message>
+        <source>The DNS resolver of this computer. It runs and comes back with the system on its own.</source>
+        <translation>Il resolver DNS di questo computer. Viene eseguito e si riavvia con il sistema da solo.</translation>
+    </message>
+    <message>
+        <source>Running</source>
+        <translation>In esecuzione</translation>
+    </message>
+    <message>
+        <source>Starting…</source>
+        <translation>Avvio…</translation>
+    </message>
+    <message>
+        <source>DNS servers</source>
+        <translation>Server DNS</translation>
+    </message>
+    <message>
+        <source>Primary and secondary DNS</source>
+        <translation>DNS primario e secondario</translation>
+    </message>
+    <message>
+        <source>Where every lookup goes first. Two are recommended, the second is used when the first does not answer.</source>
+        <translation>Dove va prima ogni risoluzione. Ne sono consigliati due, il secondo viene usato quando il primo non risponde.</translation>
+    </message>
+    <message>
+        <source>Primary DNS server</source>
+        <translation>Server DNS primario</translation>
+    </message>
+    <message>
+        <source>Secondary DNS server</source>
+        <translation>Server DNS secondario</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Salva</translation>
+    </message>
+    <message>
+        <source>AdGuard DNS</source>
+        <translation>AdGuard DNS</translation>
+    </message>
+    <message>
+        <source>Cloudflare</source>
+        <translation>Cloudflare</translation>
+    </message>
+    <message>
+        <source>Quad9</source>
+        <translation>Quad9</translation>
+    </message>
+    <message>
+        <source>Protection</source>
+        <translation>Protezione</translation>
+    </message>
+    <message>
+        <source>Block ads and trackers</source>
+        <translation>Blocca annunci e tracker</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>Attivato</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Disattivato</translation>
+    </message>
+    <message>
+        <source>%1 DNS queries</source>
+        <translation>%1 query DNS</translation>
+    </message>
+    <message>
+        <source>%1 of them were blocked (%2 %)</source>
+        <translation>%1 di esse sono state bloccate (%2 %)</translation>
+    </message>
+    <message>
+        <source>Filter lists</source>
+        <translation>Elenchi di filtri</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n rules</source>
+        <translation>
+            <numerusform>%n regola</numerusform>
+            <numerusform>%n regole</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Update the filter lists</source>
+        <translation>Aggiorna gli elenchi di filtri</translation>
+    </message>
+    <message>
+        <source>Ask the lists' addresses for their newest rules</source>
+        <translation>Chiedi alle liste dei filtri le loro regole più recenti</translation>
+    </message>
+    <message>
+        <source>Related</source>
+        <translation>Correlati</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Esci</translation>
+    </message>
+    <message>
+        <source>Forget the user and password kept in mica.conf</source>
+        <translation>Dimentica l'utente e la password conservati in mica.conf</translation>
+    </message>
+</context>
+<context>
+    <name>AddDeviceDialog</name>
+    <message>
+        <source>Add a device</source>
+        <translation>Aggiungi un dispositivo</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Make sure your device is turned on and discoverable. Select it below to add it.</source>
+        <translation>Assicurati che il dispositivo sia acceso e individuabile. Selezionalo qui sotto per aggiungerlo.</translation>
+    </message>
+    <message>
+        <source>Discoverable as "%1"</source>
+        <translation>Individuabile come "%1"</translation>
+    </message>
+    <message>
+        <source>Another app is searching for devices, so this PC isn't made visible. Pairing from this PC still works.</source>
+        <translation>Un'altra app sta cercando dispositivi, quindi questo PC non viene reso visibile. L'associazione da questo PC funziona comunque.</translation>
+    </message>
+    <message>
+        <source>Wait for %1 to finish pairing.</source>
+        <translation>Attendi che %1 finisca l'associazione.</translation>
+    </message>
+    <message>
+        <source>Looking for devices...</source>
+        <translation>Ricerca dei dispositivi...</translation>
+    </message>
+    <message>
+        <source>No devices found</source>
+        <translation>Nessun dispositivo trovato</translation>
+    </message>
+    <message>
+        <source>Search again</source>
+        <translation>Cerca di nuovo</translation>
+    </message>
+</context>
+<context>
+    <name>Antivirus</name>
+    <message>
+        <source>The protection service could not be changed</source>
+        <translation>Non è stato possibile modificare il servizio di protezione</translation>
+    </message>
+    <message>
+        <source>On-access protection turned off</source>
+        <translation>Protezione all'accesso disattivata</translation>
+    </message>
+    <message>
+        <source>On-access protection turned on</source>
+        <translation>Protezione all'accesso attivata</translation>
+    </message>
+    <message>
+        <source>The definitions are up to date</source>
+        <translation>Le definizioni sono aggiornate</translation>
+    </message>
+    <message>
+        <source>The definitions were updated</source>
+        <translation>Le definizioni sono state aggiornate</translation>
+    </message>
+    <message>
+        <source>The definitions could not be updated</source>
+        <translation>Non è stato possibile aggiornare le definizioni</translation>
+    </message>
+    <message>
+        <source>ClamAV is not installed</source>
+        <translation>ClamAV non è installato</translation>
+    </message>
+    <message>
+        <source>No threats found. %1 files checked.</source>
+        <translation>Nessuna minaccia trovata. %1 file controllati.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n threats found.</source>
+        <translation>
+            <numerusform>%n minaccia trovata</numerusform>
+            <numerusform>%n minacce trovate</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The scan could not be finished</source>
+        <translation>Non è stato possibile completare la scansione</translation>
+    </message>
+</context>
+<context>
+    <name>AppsPage</name>
+    <message>
+        <source>Installed apps</source>
+        <translation>App installate</translation>
+    </message>
+    <message>
+        <source>Uninstall and search apps</source>
+        <translation>Disinstalla e cerca le app</translation>
+    </message>
+    <message>
+        <source>Default apps</source>
+        <translation>App predefinite</translation>
+    </message>
+    <message>
+        <source>The apps that open web pages, mail, music, photos and other files</source>
+        <translation>Le app che aprono pagine web, posta, musica, foto e altri file</translation>
+    </message>
+</context>
+<context>
+    <name>BackgroundPage</name>
+    <message>
+        <source>Personalize your background</source>
+        <translation>Personalizza lo sfondo</translation>
+    </message>
+    <message>
+        <source>One picture fills every screen</source>
+        <translation>Un'immagine riempie ogni schermo</translation>
+    </message>
+    <message>
+        <source>Picture</source>
+        <translation>Immagine</translation>
+    </message>
+    <message>
+        <source>Recent images</source>
+        <translation>Immagini recenti</translation>
+    </message>
+    <message>
+        <source>Choose a photo</source>
+        <translation>Scegli una foto</translation>
+    </message>
+    <message>
+        <source>Browse photos</source>
+        <translation>Sfoglia foto</translation>
+    </message>
+    <message>
+        <source>System backgrounds</source>
+        <translation>Sfondi del sistema</translation>
+    </message>
+    <message>
+        <source>Images (*.jpg *.jpeg *.png *.webp *.bmp *.gif *.svg *.avif *.jxl)</source>
+        <translation>Immagini (*.jpg *.jpeg *.png *.webp *.bmp *.gif *.svg *.avif *.jxl)</translation>
+    </message>
+</context>
+<context>
+    <name>BluetoothDevice</name>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>Disconnetti</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Connetti</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Rinomina</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
+    </message>
+    <message>
+        <source>Sound settings</source>
+        <translation>Impostazioni audio</translation>
+    </message>
+</context>
+<context>
+    <name>BluetoothPage</name>
+    <message>
+        <source>There's no Bluetooth adapter, or the bluetooth service isn't running.</source>
+        <translation>Non c'è un adattatore Bluetooth, o il servizio bluetooth non è attivo.</translation>
+    </message>
+    <message>
+        <source>Bluetooth</source>
+        <translation>Bluetooth</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Disattivato</translation>
+    </message>
+    <message>
+        <source>Devices</source>
+        <translation>Dispositivi</translation>
+    </message>
+    <message>
+        <source>Mouse, keyboard, pen, audio, displays and docks, other devices</source>
+        <translation>Mouse, tastiera, penna, audio, schermi e dock, altri dispositivi</translation>
+    </message>
+    <message>
+        <source>Add device</source>
+        <translation>Aggiungi dispositivo</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
+    </message>
+    <message>
+        <source>Related settings</source>
+        <translation>Impostazioni correlate</translation>
+    </message>
+    <message>
+        <source>Bluetooth isn't available on this PC</source>
+        <translation>Il Bluetooth non è disponibile su questo PC</translation>
+    </message>
+    <message>
+        <source>Discoverable as "%1"</source>
+        <translation>Individuabile come "%1"</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>Attivato</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>Avanzate</translation>
+    </message>
+    <message>
+        <source>Bluetooth adapter</source>
+        <translation>Adattatore Bluetooth</translation>
+    </message>
+    <message>
+        <source>The one this PC uses</source>
+        <translation>Quello che usa questo PC</translation>
+    </message>
+    <message>
+        <source>Mouse</source>
+        <translation>Mouse</translation>
+    </message>
+    <message>
+        <source>Buttons, pointer speed, scrolling</source>
+        <translation>Pulsanti, velocità del puntatore, scorrimento</translation>
+    </message>
+    <message>
+        <source>Touchpad</source>
+        <translation>Touchpad</translation>
+    </message>
+    <message>
+        <source>Taps, gestures, scrolling</source>
+        <translation>Tocchi, gesti, scorrimento</translation>
+    </message>
+    <message>
+        <source>Sound</source>
+        <translation>Audio</translation>
+    </message>
+    <message>
+        <source>Where sound from connected devices goes</source>
+        <translation>Dove va il suono dei dispositivi collegati</translation>
+    </message>
+    <message>
+        <source>Remove this device?</source>
+        <translation>Rimuovere il dispositivo?</translation>
+    </message>
+    <message>
+        <source>To use %1 again, you'll need to pair it once more.</source>
+        <translation>Per usare di nuovo %1 dovrai associarlo un'altra volta.</translation>
+    </message>
+    <message>
+        <source>Rename this device</source>
+        <translation>Rinomina questo dispositivo</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Rinomina</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+</context>
+<context>
+    <name>BluetoothQuestion</name>
+    <message>
+        <source>Does %1 show this code?</source>
+        <translation>%1 mostra questo codice?</translation>
+    </message>
+    <message>
+        <source>%1 wants to pair with this PC.</source>
+        <translation>%1 vuole associarsi a questo PC.</translation>
+    </message>
+    <message>
+        <source>Allow %1 to use %2?</source>
+        <translation>Consentire a %1 di usare %2?</translation>
+    </message>
+    <message>
+        <source>Type the 6-digit code shown on %1.</source>
+        <translation>Digita il codice di 6 cifre mostrato su %1.</translation>
+    </message>
+    <message>
+        <source>Type the PIN for %1.</source>
+        <translation>Digita il PIN di %1.</translation>
+    </message>
+    <message>
+        <source>Type this code on %1, then press Enter on it.</source>
+        <translation>Digita questo codice su %1, poi premi Invio sul dispositivo.</translation>
+    </message>
+    <message>
+        <source>Code %1</source>
+        <translation>Codice %1</translation>
+    </message>
+    <message>
+        <source>%1 of 6 digits typed</source>
+        <translation>%1 cifre su 6 digitate</translation>
+    </message>
+    <message>
+        <source>Code</source>
+        <translation>Codice</translation>
+    </message>
+    <message>
+        <source>PIN</source>
+        <translation>PIN</translation>
+    </message>
+    <message>
+        <source>Time left: %1 s</source>
+        <translation>Tempo rimasto: %1 s</translation>
+    </message>
+    <message>
+        <source>Allow</source>
+        <translation>Consenti</translation>
+    </message>
+    <message>
+        <source>Pair</source>
+        <translation>Associa</translation>
+    </message>
+    <message>
+        <source>Deny</source>
+        <translation>Nega</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+</context>
+<context>
+    <name>BrightnessCard</name>
+    <message>
+        <source>Brightness is controlled by the display's buttons. If its menu has a DDC/CI option, turning it on lets Mica control it.</source>
+        <translation>La luminosità si regola con i tasti dello schermo. Se il suo menu ha un'opzione DDC/CI, attivandola Mica potrà regolarla.</translation>
+    </message>
+    <message>
+        <source>This display doesn't allow changing its brightness</source>
+        <translation>Questo schermo non permette di cambiare la luminosità</translation>
+    </message>
+    <message>
+        <source>Mica can't reach this display. The installation may be incomplete</source>
+        <translation>Mica non riesce a comunicare con questo schermo. L'installazione potrebbe essere incompleta</translation>
+    </message>
+    <message>
+        <source>Brightness</source>
+        <translation>Luminosità</translation>
+    </message>
+    <message>
+        <source>This display isn't responding</source>
+        <translation>Questo schermo non risponde</translation>
+    </message>
+    <message>
+        <source>The display didn't accept the change</source>
+        <translation>Lo schermo non ha accettato la modifica</translation>
+    </message>
+    <message>
+        <source>Adjust the brightness of this display</source>
+        <translation>Regola la luminosità di questo schermo</translation>
+    </message>
+</context>
+<context>
+    <name>ClipboardPage</name>
+    <message>
+        <source>Clipboard history</source>
+        <translation>Cronologia degli Appunti</translation>
+    </message>
+    <message>
+        <source>Save multiple items to the clipboard to use later. Press Win+V to see and paste them</source>
+        <translation>Salva più elementi negli Appunti da usare in seguito. Premi Win+V per vederli e incollarli</translation>
+    </message>
+    <message>
+        <source>Clear clipboard data</source>
+        <translation>Cancella dati degli Appunti</translation>
+    </message>
+    <message>
+        <source>Everything except pinned items</source>
+        <translation>Tutto tranne gli elementi fissati</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Cancella</translation>
+    </message>
+    <message>
+        <source>Related settings</source>
+        <translation>Impostazioni correlate</translation>
+    </message>
+    <message>
+        <source>Snipping Tool</source>
+        <translation>Strumento di cattura</translation>
+    </message>
+    <message>
+        <source>Win+Shift+S or Print Screen: a rectangle, a window or the full screen, copied to the clipboard and saved in Pictures &gt; Screenshot</source>
+        <translation>Win+Maiusc+S o Stamp: un rettangolo, una finestra o lo schermo intero, copiati negli Appunti e salvati in Immagini &gt; Screenshot</translation>
+    </message>
+</context>
+<context>
+    <name>ColorsPage</name>
+    <message>
+        <source>Choose your mode</source>
+        <translation>Scegli la modalità</translation>
+    </message>
+    <message>
+        <source>Change the colors of Mica and your apps (light or dark)</source>
+        <translation>Cambia i colori di Mica e delle app (chiaro o scuro)</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Chiaro</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Scuro</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Personalizzato</translation>
+    </message>
+    <message>
+        <source>Choose your default Mica mode</source>
+        <translation>Scegli la modalità predefinita di Mica</translation>
+    </message>
+    <message>
+        <source>Taskbar, Start menu, menus and panels</source>
+        <translation>Barra delle applicazioni, menu Start, menu e pannelli</translation>
+    </message>
+    <message>
+        <source>Choose your default app mode</source>
+        <translation>Scegli la modalità predefinita delle app</translation>
+    </message>
+    <message>
+        <source>App windows, File Explorer and Settings</source>
+        <translation>Le finestre delle app, Esplora e le Impostazioni</translation>
+    </message>
+    <message>
+        <source>Accent color</source>
+        <translation>Colore principale</translation>
+    </message>
+    <message>
+        <source>Buttons, selections, active items in the taskbar and menus</source>
+        <translation>Pulsanti, selezioni, elementi attivi della barra delle applicazioni e dei menu</translation>
+    </message>
+    <message>
+        <source>Colors</source>
+        <translation>Colori</translation>
+    </message>
+</context>
+<context>
+    <name>DateTimePage</name>
+    <message>
+        <source>Set time automatically</source>
+        <translation>Imposta automaticamente l'ora</translation>
+    </message>
+    <message>
+        <source>Sync the clock with a time server on the Internet</source>
+        <translation>Sincronizza l'orologio con un server dell'ora su Internet</translation>
+    </message>
+    <message>
+        <source>No time sync service installed</source>
+        <translation>Nessun servizio di sincronizzazione installato</translation>
+    </message>
+    <message>
+        <source>Time zone</source>
+        <translation>Fuso orario</translation>
+    </message>
+    <message>
+        <source>Related settings</source>
+        <translation>Impostazioni correlate</translation>
+    </message>
+    <message>
+        <source>Additional clock settings</source>
+        <translation>Altre impostazioni dell'orologio</translation>
+    </message>
+    <message>
+        <source>Set the date and time manually, hardware clock</source>
+        <translation>Impostare data e ora a mano, orologio hardware</translation>
+    </message>
+</context>
+<context>
+    <name>DefaultAppPage</name>
+    <message>
+        <source>It's the default app for every type it can open</source>
+        <translation>È l'app predefinita per tutti i tipi che sa aprire</translation>
+    </message>
+    <message>
+        <source>Make it the default app for every file and link type it can open</source>
+        <translation>Rendila l'app predefinita per tutti i tipi di file e collegamenti che sa aprire</translation>
+    </message>
+    <message>
+        <source>Set as default</source>
+        <translation>Imposta come predefinita</translation>
+    </message>
+    <message>
+        <source>File and link types</source>
+        <translation>Tipi di file e collegamenti</translation>
+    </message>
+    <message>
+        <source>Opens with this app</source>
+        <translation>Si apre con quest'app</translation>
+    </message>
+    <message>
+        <source>Currently opens with </source>
+        <translation>Ora si apre con</translation>
+    </message>
+    <message>
+        <source>No default app</source>
+        <translation>Nessuna app predefinita</translation>
+    </message>
+    <message>
+        <source>Use this app</source>
+        <translation>Usa quest'app</translation>
+    </message>
+</context>
+<context>
+    <name>DefaultApps</name>
+    <message>
+        <source>Web browser</source>
+        <translation>Browser web</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>Posta elettronica</translation>
+    </message>
+    <message>
+        <source>Music</source>
+        <translation>Musica</translation>
+    </message>
+    <message>
+        <source>Video</source>
+        <translation>Video</translation>
+    </message>
+    <message>
+        <source>Photos</source>
+        <translation>Foto</translation>
+    </message>
+    <message>
+        <source>PDF</source>
+        <translation>PDF</translation>
+    </message>
+    <message>
+        <source>Text files</source>
+        <translation>File di testo</translation>
+    </message>
+    <message>
+        <source>Folders</source>
+        <translation>Cartelle</translation>
+    </message>
+    <message>
+        <source>Compressed archives</source>
+        <translation>Archivi compressi</translation>
+    </message>
+    <message>
+        <source>Documents</source>
+        <translation>Documenti</translation>
+    </message>
+    <message>
+        <source>Spreadsheets</source>
+        <translation>Fogli di calcolo</translation>
+    </message>
+    <message>
+        <source>Presentations</source>
+        <translation>Presentazioni</translation>
+    </message>
+    <message>
+        <source>E-books</source>
+        <translation>Libri elettronici</translation>
+    </message>
+    <message>
+        <source>Calendar</source>
+        <translation>Calendario</translation>
+    </message>
+    <message>
+        <source>Torrent</source>
+        <translation>Torrent</translation>
+    </message>
+    <message>
+        <source>%1 links:</source>
+        <translation>Collegamenti %1:</translation>
+    </message>
+</context>
+<context>
+    <name>DefaultAppsPage</name>
+    <message>
+        <source>Choose the apps that open web pages, mail, music, videos, photos, PDFs and other files. Your choices apply to every app.</source>
+        <translation>Scegli le app che aprono le pagine web, la posta, la musica, i video, le foto, i PDF e gli altri file. Le scelte valgono per tutte le app.</translation>
+    </message>
+    <message>
+        <source>Set a default for a file type or link type</source>
+        <translation>Imposta un valore predefinito per un tipo di file o di collegamento</translation>
+    </message>
+    <message>
+        <source>File type or link type</source>
+        <translation>Tipo di file o di collegamento</translation>
+    </message>
+    <message>
+        <source>For example .pdf, mp3, .mkv or mailto</source>
+        <translation>Per esempio .pdf, mp3, .mkv o mailto</translation>
+    </message>
+    <message>
+        <source>Type a file type</source>
+        <translation>Scrivi un tipo</translation>
+    </message>
+    <message>
+        <source>Choose an app</source>
+        <translation>Scegli un'app</translation>
+    </message>
+    <message>
+        <source>No app opens it</source>
+        <translation>Nessuna app lo apre</translation>
+    </message>
+    <message>
+        <source>No type found for «</source>
+        <translation>Nessun tipo trovato per «</translation>
+    </message>
+    <message>
+        <source>Try the file extension (.pdf) or the name of a link type (mailto, https).</source>
+        <translation>Prova con l'estensione del file (.pdf) o con il nome di un collegamento (mailto, https).</translation>
+    </message>
+    <message>
+        <source>Common uses</source>
+        <translation>Usi comuni</translation>
+    </message>
+    <message>
+        <source>No app chosen</source>
+        <translation>Nessuna app scelta</translation>
+    </message>
+    <message>
+        <source>No installed app opens it</source>
+        <translation>Nessuna app installata lo apre</translation>
+    </message>
+    <message>
+        <source>Apps</source>
+        <translation>App</translation>
+    </message>
+    <message>
+        <source>Search apps</source>
+        <translation>Cerca app</translation>
+    </message>
+    <message>
+        <source>Opens 1 file or link type</source>
+        <translation>Apre 1 tipo di file o di collegamento</translation>
+    </message>
+    <message>
+        <source>Opens </source>
+        <translation>Apre</translation>
+    </message>
+    <message>
+        <source> file and link types</source>
+        <translation> tipi di file e collegamenti</translation>
+    </message>
+</context>
+<context>
+    <name>DeviceState</name>
+    <message>
+        <source>Waiting for you...</source>
+        <translation>In attesa di una tua risposta...</translation>
+    </message>
+    <message>
+        <source>Pairing...</source>
+        <translation>Associazione in corso...</translation>
+    </message>
+    <message>
+        <source>Connecting...</source>
+        <translation>Connessione in corso...</translation>
+    </message>
+    <message>
+        <source>Disconnecting...</source>
+        <translation>Disconnessione in corso...</translation>
+    </message>
+    <message>
+        <source>Removing...</source>
+        <translation>Rimozione in corso...</translation>
+    </message>
+    <message>
+        <source>Renaming...</source>
+        <translation>Ridenominazione in corso...</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Connesso</translation>
+    </message>
+    <message>
+        <source>Paired</source>
+        <translation>Associato</translation>
+    </message>
+    <message>
+        <source>Battery %1%</source>
+        <translation>Batteria %1%</translation>
+    </message>
+</context>
+<context>
+    <name>Dialog</name>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+</context>
+<context>
+    <name>DisplayPage</name>
+    <message>
+        <source>Automatic</source>
+        <translation>Automatico</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <comment>direct scanout</comment>
+        <translation>Disattivato</translation>
+    </message>
+    <message>
+        <source>Make this my main display</source>
+        <translation>Imposta come schermo principale</translation>
+    </message>
+    <message>
+        <source>Show notifications and the main taskbar on this display</source>
+        <translation>Mostra le notifiche e la barra delle applicazioni principale su questo schermo</translation>
+    </message>
+    <message>
+        <source>Main display</source>
+        <translation>Schermo principale</translation>
+    </message>
+    <message>
+        <source>Make main</source>
+        <translation>Imposta come principale</translation>
+    </message>
+    <message>
+        <source>Landscape</source>
+        <translation>Orizzontale</translation>
+    </message>
+    <message>
+        <source>Portrait</source>
+        <translation>Verticale</translation>
+    </message>
+    <message>
+        <source>Landscape (flipped)</source>
+        <translation>Orizzontale (capovolto)</translation>
+    </message>
+    <message>
+        <source>Portrait (flipped)</source>
+        <translation>Verticale (capovolto)</translation>
+    </message>
+    <message>
+        <source>Display settings are unavailable</source>
+        <translation>Le impostazioni degli schermi non sono disponibili</translation>
+    </message>
+    <message>
+        <source>This session does not support safe display changes.</source>
+        <translation>Questa sessione non supporta modifiche sicure agli schermi.</translation>
+    </message>
+    <message>
+        <source>Could not change display settings</source>
+        <translation>Impossibile modificare le impostazioni degli schermi</translation>
+    </message>
+    <message>
+        <source>Brightness &amp; color</source>
+        <translation>Luminosità e colore</translation>
+    </message>
+    <message>
+        <source>Night light</source>
+        <translation>Night light</translation>
+    </message>
+    <message>
+        <source>Use warmer colors to help you sleep</source>
+        <translation>Usa colori più caldi per aiutarti a dormire</translation>
+    </message>
+    <message>
+        <source>Scale &amp; layout</source>
+        <translation>Scala e layout</translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation>Scala</translation>
+    </message>
+    <message>
+        <source>Change the size of text, apps and other items</source>
+        <translation>Modifica le dimensioni di testo, app e altri elementi</translation>
+    </message>
+    <message>
+        <source> (recommended)</source>
+        <comment>scale</comment>
+        <translation> (consigliato)</translation>
+    </message>
+    <message>
+        <source>% (custom)</source>
+        <translation>% (personalizzata)</translation>
+    </message>
+    <message>
+        <source>Display resolution</source>
+        <translation>Risoluzione dello schermo</translation>
+    </message>
+    <message>
+        <source>Adjust the resolution to fit your connected display</source>
+        <translation>Modifica la risoluzione per adattarla allo schermo collegato</translation>
+    </message>
+    <message>
+        <source> × </source>
+        <translation> ×</translation>
+    </message>
+    <message>
+        <source> (recommended)</source>
+        <comment>resolution</comment>
+        <translation> (consigliata)</translation>
+    </message>
+    <message>
+        <source>Display orientation</source>
+        <translation>Orientamento dello schermo</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>Avanzate</translation>
+    </message>
+    <message>
+        <source>Refresh rate</source>
+        <translation>Frequenza di aggiornamento</translation>
+    </message>
+    <message>
+        <source>A higher refresh rate makes motion smoother, but uses more power</source>
+        <translation>Una frequenza più alta rende il movimento più fluido, ma consuma più energia</translation>
+    </message>
+    <message>
+        <source>Disconnect this display</source>
+        <translation>Disconnetti questo schermo</translation>
+    </message>
+    <message>
+        <source>Use this display</source>
+        <translation>Usa questo schermo</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>Disconnetti</translation>
+    </message>
+    <message>
+        <source>Turn on</source>
+        <translation>Attiva</translation>
+    </message>
+    <message>
+        <source>Gaming</source>
+        <translation>Giochi</translation>
+    </message>
+    <message>
+        <source>Variable refresh rate</source>
+        <translation>Frequenza di aggiornamento variabile</translation>
+    </message>
+    <message>
+        <source>The monitor follows the game's frames (VRR, FreeSync, G-Sync): no stutter or tearing. With some monitors the desktop can flicker, which is why it's usually for full screen only</source>
+        <translation>Il monitor si adegua ai fotogrammi del gioco (VRR, FreeSync, G-Sync): niente scatti né strappi. Con alcuni monitor il desktop può sfarfallare: per questo di solito solo a schermo intero</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Disattivata</translation>
+    </message>
+    <message>
+        <source>Full-screen games</source>
+        <translation>Giochi a schermo intero</translation>
+    </message>
+    <message>
+        <source>Always</source>
+        <translation>Sempre</translation>
+    </message>
+    <message>
+        <source>Show every frame right away in full-screen games</source>
+        <translation>Mostra subito ogni fotogramma nei giochi a schermo intero</translation>
+    </message>
+    <message>
+        <source>Games that ask for it reach the screen without waiting for the monitor: less latency, with some tearing in the picture</source>
+        <translation>I giochi che lo chiedono vanno sullo schermo senza aspettare il monitor: meno latenza, con qualche strappo nell'immagine (tearing)</translation>
+    </message>
+    <message>
+        <source>Unavailable while direct scanout is off. Full-screen games are composited and cannot use asynchronous tearing</source>
+        <translation>Non disponibile quando lo scanout diretto è disattivato. I giochi a schermo intero vengono composti e non possono usare il tearing asincrono</translation>
+    </message>
+    <message>
+        <source>Direct scanout</source>
+        <translation>Scanout diretto</translation>
+    </message>
+    <message>
+        <source>Direct scanout is forced off by MICA_SCANOUT=0. Remove the override and restart Mica to enable it</source>
+        <translation>Lo scanout diretto è disattivato forzatamente da MICA_SCANOUT=0. Rimuovi l'override e riavvia Mica per abilitarlo</translation>
+    </message>
+    <message>
+        <source>Unavailable: MICA_SCANOUT=0 forces compositing and disables asynchronous tearing</source>
+        <translation>Non disponibile: MICA_SCANOUT=0 forza il compositing e disabilita il tearing asincrono</translation>
+    </message>
+    <message>
+        <source>A full-screen game goes to the screen without being redrawn. If a game shows a black screen or garbled pictures, turn it off</source>
+        <translation>Un gioco a schermo intero va sullo schermo senza essere ridisegnato. Se un gioco mostra schermo nero o immagini corrotte, disattivalo</translation>
+    </message>
+    <message>
+        <source>Related settings</source>
+        <translation>Impostazioni correlate</translation>
+    </message>
+    <message>
+        <source>Background</source>
+        <translation>Sfondo</translation>
+    </message>
+    <message>
+        <source>Keep these display settings?</source>
+        <translation>Mantenere queste impostazioni dello schermo?</translation>
+    </message>
+    <message>
+        <source>Keep changes</source>
+        <translation>Mantieni le modifiche</translation>
+    </message>
+    <message>
+        <source>Revert</source>
+        <translation>Ripristina</translation>
+    </message>
+    <message>
+        <source>Reverting to the previous display settings in </source>
+        <translation>Ripristino delle impostazioni precedenti dello schermo tra</translation>
+    </message>
+    <message>
+        <source> seconds.</source>
+        <translation> secondi.</translation>
+    </message>
+</context>
+<context>
+    <name>Displays</name>
+    <message>
+        <source>Move this display to make room before changing its size or orientation.</source>
+        <translation>Sposta questo schermo per creare spazio prima di modificarne le dimensioni o l’orientamento.</translation>
+    </message>
+    <message>
+        <source>The display connection was lost. Reopen Settings to try again.</source>
+        <translation>La connessione agli schermi è stata interrotta. Riapri Impostazioni per riprovare.</translation>
+    </message>
+    <message>
+        <source>Another display change is awaiting confirmation.</source>
+        <translation>Un’altra modifica agli schermi è in attesa di conferma.</translation>
+    </message>
+    <message>
+        <source>The display settings could not be applied. Try again.</source>
+        <translation>Impossibile applicare le impostazioni degli schermi. Riprova.</translation>
+    </message>
+    <message>
+        <source>The previous display settings could not be fully restored.</source>
+        <translation>Impossibile ripristinare completamente le impostazioni precedenti degli schermi.</translation>
+    </message>
+    <message>
+        <source>The display settings are active but could not be saved. They may be lost after restarting Mica.</source>
+        <translation>Le impostazioni degli schermi sono attive ma non è stato possibile salvarle. Potrebbero andare perse dopo il riavvio di Mica.</translation>
+    </message>
+    <message>
+        <source>The connected displays changed. Try again.</source>
+        <translation>Gli schermi collegati sono cambiati. Riprova.</translation>
+    </message>
+</context>
+<context>
+    <name>Ethernet</name>
+    <message>
+        <source>on</source>
+        <translation>attivo</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>disattivato</translation>
+    </message>
+    <message>
+        <source>yes</source>
+        <translation>sì</translation>
+    </message>
+    <message>
+        <source>no</source>
+        <translation>no</translation>
+    </message>
+    <message>
+        <source>Speed</source>
+        <translation>Velocità</translation>
+    </message>
+    <message>
+        <source>Duplex</source>
+        <translation>Duplex</translation>
+    </message>
+    <message>
+        <source>Auto-negotiation</source>
+        <translation>Negoziazione automatica</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Collegamento</translation>
+    </message>
+    <message>
+        <source>Driver</source>
+        <translation>Driver</translation>
+    </message>
+    <message>
+        <source>Bus</source>
+        <translation>Bus</translation>
+    </message>
+    <message>
+        <source>The setting could not be changed</source>
+        <translation>Non è stato possibile modificare l'impostazione</translation>
+    </message>
+    <message>
+        <source>Offload changed</source>
+        <translation>Offload modificato</translation>
+    </message>
+    <message>
+        <source>Ring buffers changed</source>
+        <translation>Ring buffer modificati</translation>
+    </message>
+    <message>
+        <source>Interrupt coalescing changed</source>
+        <translation>Coalescenza degli interrupt modificata</translation>
+    </message>
+    <message>
+        <source>Wake-on-LAN is on</source>
+        <translation>Wake-on-LAN è attivo</translation>
+    </message>
+    <message>
+        <source>Wake-on-LAN is off</source>
+        <translation>Wake-on-LAN è disattivato</translation>
+    </message>
+    <message>
+        <source>Energy-Efficient Ethernet is on</source>
+        <translation>Energy-Efficient Ethernet è attivo</translation>
+    </message>
+    <message>
+        <source>Energy-Efficient Ethernet is off</source>
+        <translation>Energy-Efficient Ethernet è disattivato</translation>
+    </message>
+    <message>
+        <source>MTU changed</source>
+        <translation>MTU modificato</translation>
+    </message>
+</context>
+<context>
+    <name>EthernetPage</name>
+    <message>
+        <source>That didn't work: %1</source>
+        <translation>Non ha funzionato: %1</translation>
+    </message>
+    <message>
+        <source>Connection</source>
+        <translation>Connessione</translation>
+    </message>
+    <message>
+        <source>Offloads</source>
+        <translation>Offload</translation>
+    </message>
+    <message>
+        <source>Fixed by the driver</source>
+        <translation>Fissati dal driver</translation>
+    </message>
+    <message>
+        <source>Buffers and timing</source>
+        <translation>Buffer e temporizzazione</translation>
+    </message>
+    <message>
+        <source>Ring buffers</source>
+        <translation>Ring buffer</translation>
+    </message>
+    <message>
+        <source>How many packets the card may hold at once (max %1 / %2)</source>
+        <translation>Quanti pacchetti può contenere la scheda alla volta (max %1 / %2)</translation>
+    </message>
+    <message>
+        <source>RX</source>
+        <translation>RX</translation>
+    </message>
+    <message>
+        <source>TX</source>
+        <translation>TX</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Applica</translation>
+    </message>
+    <message>
+        <source>Interrupt coalescing</source>
+        <translation>Coalescenza degli interrupt</translation>
+    </message>
+    <message>
+        <source>How long the card waits before it asks for the processor, in microseconds</source>
+        <translation>Quanto attende la scheda prima di richiedere il processore, in microsecondi</translation>
+    </message>
+    <message>
+        <source>Power and frames</source>
+        <translation>Alimentazione e frame</translation>
+    </message>
+    <message>
+        <source>Wake-on-LAN</source>
+        <translation>Wake-on-LAN</translation>
+    </message>
+    <message>
+        <source>Let the network start the computer</source>
+        <translation>Consenti alla rete di avviare il computer</translation>
+    </message>
+    <message>
+        <source>Energy-Efficient Ethernet</source>
+        <translation>Energy-Efficient Ethernet</translation>
+    </message>
+    <message>
+        <source>Lower power on idle, at a little latency</source>
+        <translation>Consumo ridotto in inattività, con un po' di latenza</translation>
+    </message>
+    <message>
+        <source>MTU</source>
+        <translation>MTU</translation>
+    </message>
+    <message>
+        <source>The largest packet the card sends (1500 is the usual, 9000 jumbo)</source>
+        <translation>Il pacchetto più grande inviato dalla scheda (1500 è il solito, 9000 jumbo)</translation>
+    </message>
+</context>
+<context>
+    <name>Firewall</name>
+    <message>
+        <source>The firewall is on</source>
+        <translation>Il firewall è attivo</translation>
+    </message>
+    <message>
+        <source>The firewall is off</source>
+        <translation>Il firewall è disattivato</translation>
+    </message>
+    <message>
+        <source>The firewall could not be changed</source>
+        <translation>Non è stato possibile modificare il firewall</translation>
+    </message>
+    <message>
+        <source>The rule was removed</source>
+        <translation>La regola è stata rimossa</translation>
+    </message>
+    <message>
+        <source>The rule was added</source>
+        <translation>La regola è stata aggiunta</translation>
+    </message>
+    <message>
+        <source>The rule could not be removed</source>
+        <translation>Non è stato possibile rimuovere la regola</translation>
+    </message>
+    <message>
+        <source>The rule could not be added</source>
+        <translation>Non è stato possibile aggiungere la regola</translation>
+    </message>
+</context>
+<context>
+    <name>FirewallPage</name>
+    <message>
+        <source>That didn't work: %1</source>
+        <translation>Non ha funzionato: %1</translation>
+    </message>
+    <message>
+        <source>Firewall</source>
+        <translation>Firewall</translation>
+    </message>
+    <message>
+        <source>UFW is not installed</source>
+        <translation>UFW non è installato</translation>
+    </message>
+    <message>
+        <source>On. Incoming connections are checked.</source>
+        <translation>Attivo. Le connessioni in entrata vengono controllate.</translation>
+    </message>
+    <message>
+        <source>Off. Turn it on to check incoming connections.</source>
+        <translation>Disattivato. Attivalo per controllare le connessioni in entrata.</translation>
+    </message>
+    <message>
+        <source>Default policies</source>
+        <translation>Criteri predefiniti</translation>
+    </message>
+    <message>
+        <source>Incoming connections</source>
+        <translation>Connessioni in entrata</translation>
+    </message>
+    <message>
+        <source>Blocked unless a rule allows them</source>
+        <translation>Bloccate a meno che una regola non le consenta</translation>
+    </message>
+    <message>
+        <source>Refused unless a rule allows them</source>
+        <translation>Rifiutate a meno che una regola non le consenta</translation>
+    </message>
+    <message>
+        <source>Allowed unless a rule blocks them</source>
+        <translation>Consentite a meno che una regola non le blocchi</translation>
+    </message>
+    <message>
+        <source>Outgoing connections</source>
+        <translation>Connessioni in uscita</translation>
+    </message>
+    <message>
+        <source>Allowed</source>
+        <translation>Consentite</translation>
+    </message>
+    <message>
+        <source>Firewall rules</source>
+        <translation>Regole del firewall</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
+    </message>
+    <message>
+        <source>Add a rule</source>
+        <translation>Aggiungi una regola</translation>
+    </message>
+    <message>
+        <source>Which connections the firewall should let through</source>
+        <translation>Quali connessioni il firewall deve lasciar passare</translation>
+    </message>
+    <message>
+        <source>Port</source>
+        <translation>Porta</translation>
+    </message>
+    <message>
+        <source>Allow</source>
+        <translation>Consenti</translation>
+    </message>
+    <message>
+        <source>Deny</source>
+        <translation>Nega</translation>
+    </message>
+    <message>
+        <source>From %1 · %2</source>
+        <translation>Da %1 · %2</translation>
+    </message>
+    <message>
+        <source>incoming</source>
+        <translation>in entrata</translation>
+    </message>
+    <message>
+        <source>outgoing</source>
+        <translation>in uscita</translation>
+    </message>
+</context>
+<context>
+    <name>FocusPage</name>
+    <message>
+        <source>Do not disturb</source>
+        <translation>Non disturbare</translation>
+    </message>
+    <message>
+        <source>Silence notifications while a focus session runs</source>
+        <translation>Silenzia le notifiche durante una sessione di concentrazione</translation>
+    </message>
+    <message>
+        <source>Notifications</source>
+        <translation>Notifiche</translation>
+    </message>
+    <message>
+        <source>Alerts from apps and the system</source>
+        <translation>Avvisi dalle app e dal sistema</translation>
+    </message>
+    <message>
+        <source>Notifications on the lock screen</source>
+        <translation>Notifiche sulla schermata di blocco</translation>
+    </message>
+    <message>
+        <source>Choose what shows while the screen is locked</source>
+        <translation>Scegli cosa mostrare quando lo schermo è bloccato</translation>
+    </message>
+</context>
+<context>
+    <name>Gaming</name>
+    <message>
+        <source>Proton-CachyOS</source>
+        <translation>Proton-CachyOS</translation>
+    </message>
+    <message>
+        <source>CachyOS' Proton, built for this distribution, with the latest fixes</source>
+        <translation>Proton di CachyOS, creato per questa distribuzione, con le ultime correzioni</translation>
+    </message>
+    <message>
+        <source>GloriousEggroll's Proton, with the extra patches and media codecs</source>
+        <translation>Proton di GloriousEggroll, con patch extra e codec multimediali</translation>
+    </message>
+    <message>
+        <source>Experimental Proton with FSR 4, Wine Wayland and further patches</source>
+        <translation>Proton sperimentale con FSR 4, Wine Wayland e ulteriori patch</translation>
+    </message>
+    <message>
+        <source>Proton with native Wayland support and better integration into the system</source>
+        <translation>Proton con supporto Wayland nativo e migliore integrazione nel sistema</translation>
+    </message>
+    <message>
+        <source>Dawn Winery's Proton with further game fixes</source>
+        <translation>Proton di Dawn Winery con ulteriori correzioni per i giochi</translation>
+    </message>
+    <message>
+        <source>Proton based on Experimental, with patches for VRChat and media playback</source>
+        <translation>Proton basato su Experimental, con patch per VRChat e riproduzione multimediale</translation>
+    </message>
+    <message>
+        <source>Valve's own Proton; it comes with Steam and is taken over from there</source>
+        <translation>Proton di Valve; arriva con Steam e viene ripreso da lì</translation>
+    </message>
+    <message>
+        <source>Show MangoHud's overlay</source>
+        <translation>Mostra l'overlay di MangoHud</translation>
+    </message>
+    <message>
+        <source>Show frame rate and frame times (DXVK)</source>
+        <translation>Mostra frame rate e frame time (DXVK)</translation>
+    </message>
+    <message>
+        <source>WineD3D instead of DXVK (older cards)</source>
+        <translation>WineD3D invece di DXVK (schede più vecchie)</translation>
+    </message>
+    <message>
+        <source>NVIDIA's DLSS (NVAPI)</source>
+        <translation>DLSS di NVIDIA (NVAPI)</translation>
+    </message>
+    <message>
+        <source>Upscale the image with FSR</source>
+        <translation>Ingrandisci l'immagine con FSR</translation>
+    </message>
+    <message>
+        <source>Build shaders in the background (fewer stutters)</source>
+        <translation>Compila gli shader in background (meno scatti)</translation>
+    </message>
+    <message>
+        <source>Turn off esync</source>
+        <translation>Disattiva esync</translation>
+    </message>
+    <message>
+        <source>Write a log into the home directory</source>
+        <translation>Scrivi un log nella directory home</translation>
+    </message>
+    <message>
+        <source>The version list could not be fetched</source>
+        <translation>Non è stato possibile recuperare l'elenco delle versioni</translation>
+    </message>
+    <message>
+        <source>This build comes from Steam and is taken over from there</source>
+        <translation>Questa build proviene da Steam e viene ripresa da lì</translation>
+    </message>
+    <message>
+        <source>No version given</source>
+        <translation>Nessuna versione indicata</translation>
+    </message>
+    <message>
+        <source>Looking for %1…</source>
+        <translation>Ricerca di %1…</translation>
+    </message>
+    <message>
+        <source>No file was found for this version</source>
+        <translation>Nessun file trovato per questa versione</translation>
+    </message>
+    <message>
+        <source>Downloading %1…</source>
+        <translation>Download di %1…</translation>
+    </message>
+    <message>
+        <source>The download failed</source>
+        <translation>Download non riuscito</translation>
+    </message>
+    <message>
+        <source>Checking the file…</source>
+        <translation>Verifica del file…</translation>
+    </message>
+    <message>
+        <source>The file does not match its checksum</source>
+        <translation>Il file non corrisponde al suo checksum</translation>
+    </message>
+    <message>
+        <source>Unpacking…</source>
+        <translation>Estrazione…</translation>
+    </message>
+    <message>
+        <source>The archive could not be read</source>
+        <translation>Non è stato possibile leggere l'archivio</translation>
+    </message>
+    <message>
+        <source>The archive held no Proton build</source>
+        <translation>L'archivio non conteneva alcuna build di Proton</translation>
+    </message>
+    <message>
+        <source>The build could not be moved into place</source>
+        <translation>Non è stato possibile spostare la build nella posizione corretta</translation>
+    </message>
+    <message>
+        <source>%1 is installed</source>
+        <translation>%1 è installato</translation>
+    </message>
+    <message>
+        <source>This build was not found</source>
+        <translation>Questa build non è stata trovata</translation>
+    </message>
+    <message>
+        <source>Taking over %1…</source>
+        <translation>Ripresa di %1…</translation>
+    </message>
+    <message>
+        <source>%1 was taken over</source>
+        <translation>%1 è stato ripreso</translation>
+    </message>
+    <message>
+        <source>The build could not be taken over</source>
+        <translation>Non è stato possibile riprendere la build</translation>
+    </message>
+    <message>
+        <source>Looked for updates</source>
+        <translation>Ricerca di aggiornamenti completata</translation>
+    </message>
+    <message>
+        <source>The build was removed</source>
+        <translation>La build è stata rimossa</translation>
+    </message>
+    <message>
+        <source>%1 is now the default</source>
+        <translation>%1 è ora il predefinito</translation>
+    </message>
+    <message>
+        <source>The default could not be set (is Steam running?)</source>
+        <translation>Non è stato possibile impostare il predefinito (Steam è in esecuzione?)</translation>
+    </message>
+    <message>
+        <source>Steam could not be installed</source>
+        <translation>Non è stato possibile installare Steam</translation>
+    </message>
+    <message>
+        <source>Steam was installed</source>
+        <translation>Steam è stato installato</translation>
+    </message>
+    <message>
+        <source>MangoHud could not be installed</source>
+        <translation>Non è stato possibile installare MangoHud</translation>
+    </message>
+    <message>
+        <source>MangoHud was installed</source>
+        <translation>MangoHud è stato installato</translation>
+    </message>
+    <message>
+        <source>MangoHud could not be removed</source>
+        <translation>Non è stato possibile rimuovere MangoHud</translation>
+    </message>
+    <message>
+        <source>MangoHud was removed</source>
+        <translation>MangoHud è stato rimosso</translation>
+    </message>
+    <message>
+        <source>Proton-GE</source>
+        <translation>Proton-GE</translation>
+    </message>
+    <message>
+        <source>Proton-EM</source>
+        <translation>Proton-EM</translation>
+    </message>
+    <message>
+        <source>Proton-Wineland</source>
+        <translation>Proton-Wineland</translation>
+    </message>
+    <message>
+        <source>DW-Proton</source>
+        <translation>DW-Proton</translation>
+    </message>
+    <message>
+        <source>Proton-RTSP</source>
+        <translation>Proton-RTSP</translation>
+    </message>
+    <message>
+        <source>Proton (Valve)</source>
+        <translation>Proton (Valve)</translation>
+    </message>
+</context>
+<context>
+    <name>GamingPage</name>
+    <message>
+        <source>The launch options are on the clipboard</source>
+        <translation>Le opzioni di avvio sono negli appunti</translation>
+    </message>
+    <message>
+        <source>Running…</source>
+        <translation>In esecuzione…</translation>
+    </message>
+    <message>
+        <source>That did not work</source>
+        <translation>Non ha funzionato</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Fatto</translation>
+    </message>
+    <message>
+        <source>MangoHud</source>
+        <translation>MangoHud</translation>
+    </message>
+    <message>
+        <source>Frame rate and hardware overlay</source>
+        <translation>Overlay di frame rate e hardware</translation>
+    </message>
+    <message>
+        <source>Installed. Put “mangohud %command%” into a game's launch options.</source>
+        <translation>Installato. Inserisci “mangohud %command%” nelle opzioni di avvio di un gioco.</translation>
+    </message>
+    <message>
+        <source>Shows frame rate, load and temperatures in the game.</source>
+        <translation>Mostra frame rate, carico e temperature nel gioco.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
+    </message>
+    <message>
+        <source>Install</source>
+        <translation>Installa</translation>
+    </message>
+    <message>
+        <source>Steam is missing</source>
+        <translation>Steam non è presente</translation>
+    </message>
+    <message>
+        <source>Without Steam the Proton builds are of no use. It is installed with the system's package manager.</source>
+        <translation>Senza Steam le build di Proton non servono a nulla. Si installa con il gestore di pacchetti del sistema.</translation>
+    </message>
+    <message>
+        <source>Recommended</source>
+        <translation>Consigliato</translation>
+    </message>
+    <message>
+        <source>Versions</source>
+        <translation>Versioni</translation>
+    </message>
+    <message>
+        <source>Install the newest</source>
+        <translation>Installa la più recente</translation>
+    </message>
+    <message>
+        <source>Take over</source>
+        <translation>Riprendi</translation>
+    </message>
+    <message>
+        <source>Installed builds</source>
+        <translation>Build installate</translation>
+    </message>
+    <message>
+        <source>Look for updates</source>
+        <translation>Cerca aggiornamenti</translation>
+    </message>
+    <message>
+        <source>Compares the installed builds with the newest versions from their source.</source>
+        <translation>Confronta le build installate con le versioni più recenti dalla loro origine.</translation>
+    </message>
+    <message>
+        <source>Looking…</source>
+        <translation>Ricerca…</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Cerca</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Predefinito</translation>
+    </message>
+    <message>
+        <source>no version given</source>
+        <translation>nessuna versione indicata</translation>
+    </message>
+    <message>
+        <source>Update available: %1</source>
+        <translation>Aggiornamento disponibile: %1</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>Make default</source>
+        <translation>Imposta come predefinito</translation>
+    </message>
+    <message>
+        <source>Launch options for Steam</source>
+        <translation>Opzioni di avvio per Steam</translation>
+    </message>
+    <message>
+        <source>Switches for Proton and DXVK</source>
+        <translation>Opzioni per Proton e DXVK</translation>
+    </message>
+    <message>
+        <source>What is switched on is joined into one line that belongs in Steam under “Launch Options”.</source>
+        <translation>Ciò che è attivato viene unito in un'unica riga da inserire in Steam sotto “Opzioni di avvio”.</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copia</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n version(s) found</source>
+        <translation>
+            <numerusform>%n versione trovata</numerusform>
+            <numerusform>%n versioni trovate</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>installed</source>
+        <translation>installata</translation>
+    </message>
+    <message>
+        <source>Steam</source>
+        <translation>Steam</translation>
+    </message>
+    <message>
+        <source>Proton</source>
+        <translation>Proton</translation>
+    </message>
+</context>
+<context>
+    <name>HomePage</name>
+    <message>
+        <source>Rename</source>
+        <translation>Rinomina</translation>
+    </message>
+    <message>
+        <source>Recommended settings</source>
+        <translation>Impostazioni consigliate</translation>
+    </message>
+    <message>
+        <source>Background</source>
+        <translation>Sfondo</translation>
+    </message>
+    <message>
+        <source>Pictures, colors and photos for your desktop</source>
+        <translation>Immagini, colori e foto per il desktop</translation>
+    </message>
+    <message>
+        <source>Colors</source>
+        <translation>Colori</translation>
+    </message>
+    <message>
+        <source>Accent color, light or dark mode for apps</source>
+        <translation>Colore principale, modalità chiara o scura per le app</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Schermo</translation>
+    </message>
+    <message>
+        <source>Resolution, scale, refresh rate</source>
+        <translation>Risoluzione, scala, frequenza di aggiornamento</translation>
+    </message>
+    <message>
+        <source>Bluetooth devices</source>
+        <translation>Dispositivi Bluetooth</translation>
+    </message>
+    <message>
+        <source>Bluetooth</source>
+        <translation>Bluetooth</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Disattivato</translation>
+    </message>
+    <message>
+        <source>Discoverable as "%1"</source>
+        <translation>Individuabile come "%1"</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>Attivato</translation>
+    </message>
+    <message>
+        <source>View all devices</source>
+        <translation>Visualizza tutti i dispositivi</translation>
+    </message>
+    <message>
+        <source>Connection</source>
+        <translation>Connessione</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Connesso</translation>
+    </message>
+    <message>
+        <source>Not connected</source>
+        <translation>Non connesso</translation>
+    </message>
+    <message>
+        <source>Wi-Fi · Connected, secured</source>
+        <translation>Wi-Fi · Connesso, protetto</translation>
+    </message>
+    <message>
+        <source>Ethernet · Connected</source>
+        <translation>Ethernet · Connesso</translation>
+    </message>
+    <message>
+        <source>No Internet connection</source>
+        <translation>Nessuna connessione a Internet</translation>
+    </message>
+</context>
+<context>
+    <name>InstalledAppsPage</name>
+    <message>
+        <source>Search apps</source>
+        <translation>Cerca app</translation>
+    </message>
+    <message>
+        <source> app found</source>
+        <translation> app trovata</translation>
+    </message>
+    <message>
+        <source> apps found</source>
+        <translation> app trovate</translation>
+    </message>
+    <message>
+        <source>Uninstall</source>
+        <translation>Disinstalla</translation>
+    </message>
+    <message>
+        <source>Uninstall </source>
+        <translation>Disinstalla</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>This app and its related info will be uninstalled. You may be asked for your password.</source>
+        <translation>L'app e le sue informazioni correlate verranno disinstallate. Potrebbe essere chiesta la password.</translation>
+    </message>
+</context>
+<context>
+    <name>KeyboardPage</name>
+    <message>
+        <source>Keyboard layout</source>
+        <translation>Layout di tastiera</translation>
+    </message>
+    <message>
+        <source>The system's</source>
+        <translation>Quello del sistema</translation>
+    </message>
+    <message>
+        <source>Installed layouts</source>
+        <translation>Layout installati</translation>
+    </message>
+    <message>
+        <source>Win+Space to switch between layouts</source>
+        <translation>Win+Spazio per passare da un layout all'altro</translation>
+    </message>
+    <message>
+        <source>Chosen by localectl or KDE</source>
+        <translation>Scelto da localectl o da KDE</translation>
+    </message>
+    <message>
+        <source>Add a keyboard</source>
+        <translation>Aggiungi una tastiera</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Predefinito</translation>
+    </message>
+    <message>
+        <source>Move up</source>
+        <translation>Sposta su</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
+    </message>
+    <message>
+        <source>Key repeat</source>
+        <translation>Ripetizione dei tasti</translation>
+    </message>
+    <message>
+        <source>Repeat delay</source>
+        <translation>Ritardo di ripetizione</translation>
+    </message>
+    <message>
+        <source>How long to hold a key before it repeats: </source>
+        <translation>Quanto tenere premuto un tasto prima che si ripeta:</translation>
+    </message>
+    <message>
+        <source>Repeat rate</source>
+        <translation>Velocità di ripetizione</translation>
+    </message>
+    <message>
+        <source> characters per second</source>
+        <translation> caratteri al secondo</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>Prova</translation>
+    </message>
+    <message>
+        <source>Hold a key down here</source>
+        <translation>Tieni premuto un tasto qui</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Search (e.g. Italian, English)</source>
+        <translation>Cerca (es. Italian, English)</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <source>Direct scanout</source>
+        <translation>Scanout diretto</translation>
+    </message>
+    <message>
+        <source>direct scanout black screen glitch game full screen flicker</source>
+        <translation>scanout diretto schermo nero glitch gioco schermo intero sfarfallio</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Impostazioni</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>Sistema</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Schermo</translation>
+    </message>
+    <message>
+        <source>Sound</source>
+        <translation>Audio</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation>Proprietà</translation>
+    </message>
+    <message>
+        <source>Volume mixer</source>
+        <translation>Mixer volume</translation>
+    </message>
+    <message>
+        <source>Notifications</source>
+        <translation>Notifiche</translation>
+    </message>
+    <message>
+        <source>Power</source>
+        <translation>Alimentazione</translation>
+    </message>
+    <message>
+        <source>About</source>
+        <translation>Informazioni</translation>
+    </message>
+    <message>
+        <source>Focus</source>
+        <translation>Concentrazione</translation>
+    </message>
+    <message>
+        <source>Power &amp; battery</source>
+        <translation>Alimentazione e batteria</translation>
+    </message>
+    <message>
+        <source>Storage</source>
+        <translation>Archiviazione</translation>
+    </message>
+    <message>
+        <source>Nearby sharing</source>
+        <translation>Condivisione nelle vicinanze</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>Aggiornamenti</translation>
+    </message>
+    <message>
+        <source>Bluetooth &amp; devices</source>
+        <translation>Bluetooth e dispositivi</translation>
+    </message>
+    <message>
+        <source>Network &amp; internet</source>
+        <translation>Rete e Internet</translation>
+    </message>
+    <message>
+        <source>Personalization</source>
+        <translation>Personalizzazione</translation>
+    </message>
+    <message>
+        <source>Background</source>
+        <translation>Sfondo</translation>
+    </message>
+    <message>
+        <source>Colors</source>
+        <translation>Colori</translation>
+    </message>
+    <message>
+        <source>Taskbar</source>
+        <translation>Barra delle applicazioni</translation>
+    </message>
+    <message>
+        <source>Apps</source>
+        <translation>App</translation>
+    </message>
+    <message>
+        <source>Installed apps</source>
+        <translation>App installate</translation>
+    </message>
+    <message>
+        <source>Default apps</source>
+        <translation>App predefinite</translation>
+    </message>
+    <message>
+        <source>Accounts</source>
+        <translation>Account</translation>
+    </message>
+    <message>
+        <source>Time &amp; language</source>
+        <translation>Ora e lingua</translation>
+    </message>
+    <message>
+        <source>Date &amp; time</source>
+        <translation>Data e ora</translation>
+    </message>
+    <message>
+        <source>Keyboard</source>
+        <translation>Tastiera</translation>
+    </message>
+    <message>
+        <source>Gaming</source>
+        <translation>Giochi</translation>
+    </message>
+    <message>
+        <source>Mouse</source>
+        <translation>Mouse</translation>
+    </message>
+    <message>
+        <source>Touchpad</source>
+        <translation>Touchpad</translation>
+    </message>
+    <message>
+        <source>Clipboard</source>
+        <translation>Appunti</translation>
+    </message>
+    <message>
+        <source>Night light</source>
+        <translation>Night light</translation>
+    </message>
+    <message>
+        <source>Accessibility</source>
+        <translation>Accessibilità</translation>
+    </message>
+    <message>
+        <source>Privacy &amp; security</source>
+        <translation>Privacy e sicurezza</translation>
+    </message>
+    <message>
+        <source>Security at a glance</source>
+        <translation>Sicurezza a colpo d'occhio</translation>
+    </message>
+    <message>
+        <source>Virus &amp; threat protection</source>
+        <translation>Protezione da virus e minacce</translation>
+    </message>
+    <message>
+        <source>Firewall &amp; network protection</source>
+        <translation>Firewall e protezione di rete</translation>
+    </message>
+    <message>
+        <source>AdGuard Home</source>
+        <translation>AdGuard Home</translation>
+    </message>
+    <message>
+        <source>Ethernet</source>
+        <translation>Ethernet</translation>
+    </message>
+    <message>
+        <source>resolution scale refresh rate hz orientation monitor multiple displays arrangement</source>
+        <translation>risoluzione scala frequenza aggiornamento hz orientamento monitor più schermi disposizione</translation>
+    </message>
+    <message>
+        <source>Change the screen resolution</source>
+        <translation>Modifica la risoluzione dello schermo</translation>
+    </message>
+    <message>
+        <source>resolution</source>
+        <translation>risoluzione</translation>
+    </message>
+    <message>
+        <source>Change the scale</source>
+        <translation>Modifica la scala</translation>
+    </message>
+    <message>
+        <source>scale size text dpi zoom</source>
+        <translation>scala dimensione testo dpi zoom</translation>
+    </message>
+    <message>
+        <source>Refresh rate</source>
+        <translation>Frequenza di aggiornamento</translation>
+    </message>
+    <message>
+        <source>hz refresh rate frequency</source>
+        <translation>hz refresh frequenza</translation>
+    </message>
+    <message>
+        <source>Change the brightness</source>
+        <translation>Cambia la luminosità</translation>
+    </message>
+    <message>
+        <source>brightness backlight dim bright monitor ddc</source>
+        <translation>luminosità retroilluminazione scuro luminoso monitor schermo ddc</translation>
+    </message>
+    <message>
+        <source>volume speakers headphones microphone output input sound</source>
+        <translation>volume altoparlanti cuffie microfono uscita ingresso suono</translation>
+    </message>
+    <message>
+        <source>Choose your output device</source>
+        <translation>Scegli il dispositivo di output</translation>
+    </message>
+    <message>
+        <source>output speakers headphones</source>
+        <translation>uscita altoparlanti cuffie</translation>
+    </message>
+    <message>
+        <source>Microphone</source>
+        <translation>Microfono</translation>
+    </message>
+    <message>
+        <source>input recording level test</source>
+        <translation>ingresso input registrazione livello prova test</translation>
+    </message>
+    <message>
+        <source>app volume apps sound output input per app mixer reset</source>
+        <translation>app volume applicazioni audio uscita ingresso output input per app mixer ripristina reimposta</translation>
+    </message>
+    <message>
+        <source>Sample rate</source>
+        <translation>Frequenza di campionamento</translation>
+    </message>
+    <message>
+        <source>sample rate hz khz format bit depth quality resampling bit-perfect</source>
+        <translation>frequenza campionamento hz khz formato bit profondità qualità ricampionamento conversione bit-perfect</translation>
+    </message>
+    <message>
+        <source>Restart audio</source>
+        <translation>Riavvia l'audio</translation>
+    </message>
+    <message>
+        <source>restart audio sound stuck pipewire wireplumber reset</source>
+        <translation>riavvia audio suono bloccato pipewire wireplumber ripristina</translation>
+    </message>
+    <message>
+        <source>do not disturb alerts</source>
+        <translation>non disturbare avvisi</translation>
+    </message>
+    <message>
+        <source>Do not disturb</source>
+        <translation>Non disturbare</translation>
+    </message>
+    <message>
+        <source>silent notifications</source>
+        <translation>silenzioso notifiche</translation>
+    </message>
+    <message>
+        <source>screen off sleep idle battery energy saver lock</source>
+        <translation>schermo spento sospensione inattività batteria risparmio energia blocco</translation>
+    </message>
+    <message>
+        <source>Turn off the screen after</source>
+        <translation>Spegni lo schermo dopo</translation>
+    </message>
+    <message>
+        <source>idle timeout</source>
+        <translation>inattività timeout</translation>
+    </message>
+    <message>
+        <source>Power mode</source>
+        <translation>Modalità di risparmio energia</translation>
+    </message>
+    <message>
+        <source>profile performance balanced</source>
+        <translation>profilo prestazioni bilanciato</translation>
+    </message>
+    <message>
+        <source>specifications processor ram memory pc name rename version kernel graphics card</source>
+        <translation>specifiche processore ram memoria nome pc rinomina versione kernel scheda video</translation>
+    </message>
+    <message>
+        <source>Rename this PC</source>
+        <translation>Rinomina questo PC</translation>
+    </message>
+    <message>
+        <source>device name hostname</source>
+        <translation>nome dispositivo hostname</translation>
+    </message>
+    <message>
+        <source>update upgrade new version install check release channel beta experimental</source>
+        <translation>aggiornamento aggiornare aggiorna nuova versione installa controlla release canale beta sperimentale update</translation>
+    </message>
+    <message>
+        <source>Check for updates</source>
+        <translation>Controlla aggiornamenti</translation>
+    </message>
+    <message>
+        <source>update check new version</source>
+        <translation>aggiornamento controlla verifica nuova versione update</translation>
+    </message>
+    <message>
+        <source>Update channel</source>
+        <translation>Canale di aggiornamento</translation>
+    </message>
+    <message>
+        <source>beta experimental channel branch commit development</source>
+        <translation>beta sperimentale canale branch commit sviluppo</translation>
+    </message>
+    <message>
+        <source>Bluetooth</source>
+        <translation>Bluetooth</translation>
+    </message>
+    <message>
+        <source>devices headphones mouse keyboard pair add</source>
+        <translation>dispositivi cuffie mouse tastiera associa aggiungi</translation>
+    </message>
+    <message>
+        <source>Add device</source>
+        <translation>Aggiungi dispositivo</translation>
+    </message>
+    <message>
+        <source>pair bluetooth new</source>
+        <translation>associa bluetooth nuovo</translation>
+    </message>
+    <message>
+        <source>wifi wi-fi ethernet cable ip dns connection</source>
+        <translation>wifi wi-fi ethernet cavo ip dns connessione</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
+    </message>
+    <message>
+        <source>wireless network password</source>
+        <translation>wireless rete senza fili password</translation>
+    </message>
+    <message>
+        <source>theme appearance</source>
+        <translation>tema aspetto</translation>
+    </message>
+    <message>
+        <source>picture desktop photo wallpaper</source>
+        <translation>immagine desktop foto wallpaper</translation>
+    </message>
+    <message>
+        <source>accent color theme dark light mode</source>
+        <translation>accento colore principale tema scuro chiaro modalità</translation>
+    </message>
+    <message>
+        <source>Choose your mode</source>
+        <translation>Scegli la modalità</translation>
+    </message>
+    <message>
+        <source>dark light theme apps mode</source>
+        <translation>scuro chiaro dark light tema app</translation>
+    </message>
+    <message>
+        <source>taskbar alignment left center end task</source>
+        <translation>taskbar allineamento sinistra centro termina attività</translation>
+    </message>
+    <message>
+        <source>programs applications</source>
+        <translation>programmi applicazioni</translation>
+    </message>
+    <message>
+        <source>uninstall remove programs</source>
+        <translation>disinstalla rimuovi programmi</translation>
+    </message>
+    <message>
+        <source>browser mail player open with default</source>
+        <translation>browser posta lettore apri con predefinito</translation>
+    </message>
+    <message>
+        <source>Choose the app for a file type</source>
+        <translation>Scegli l'app per un tipo di file</translation>
+    </message>
+    <message>
+        <source>pdf mp3 video music photos images extension file type link mailto archives zip documents</source>
+        <translation>pdf mp3 video musica foto immagini estensione tipo di file collegamento mailto archivi zip documenti</translation>
+    </message>
+    <message>
+        <source>Default browser</source>
+        <translation>Browser predefinito</translation>
+    </message>
+    <message>
+        <source>web browser firefox chrome brave internet</source>
+        <translation>browser web firefox chrome brave internet</translation>
+    </message>
+    <message>
+        <source>clock time zone sync ntp</source>
+        <translation>orologio fuso orario sincronizza ntp</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Lingua</translation>
+    </message>
+    <message>
+        <source>language english german french spanish italian italiano deutsch francais espanol inglese traduccion translation</source>
+        <translation>language english german french spanish italian italiano deutsch francais espanol inglese traduccion translation</translation>
+    </message>
+    <message>
+        <source>layout language input typing key repeat</source>
+        <translation>layout lingua input digitazione ripetizione tasti</translation>
+    </message>
+    <message>
+        <source>pointer speed primary button left-handed wheel scrolling lines acceleration precision</source>
+        <translation>puntatore velocità pulsante principale mancino rotellina scorrimento righe accelerazione precisione</translation>
+    </message>
+    <message>
+        <source>tap click gestures fingers scrolling laptop trackpad</source>
+        <translation>tocco clic gesti dita scorrimento portatile trackpad</translation>
+    </message>
+    <message>
+        <source>Touchpad gestures</source>
+        <translation>Gesti del touchpad</translation>
+    </message>
+    <message>
+        <source>three fingers four fingers switch desktops apps</source>
+        <translation>tre dita quattro dita cambia desktop app</translation>
+    </message>
+    <message>
+        <source>clipboard history win+v copy paste</source>
+        <translation>cronologia appunti win+v copia incolla</translation>
+    </message>
+    <message>
+        <source>Snipping Tool</source>
+        <translation>Strumento di cattura</translation>
+    </message>
+    <message>
+        <source>screenshot capture print screen snip</source>
+        <translation>screenshot cattura stamp schermata ritaglio</translation>
+    </message>
+    <message>
+        <source>night warm colors blue evening schedule sunset</source>
+        <translation>notte colori caldi blu sera pianifica tramonto</translation>
+    </message>
+    <message>
+        <source>Tearing in games</source>
+        <translation>Tearing nei giochi</translation>
+    </message>
+    <message>
+        <source>games tearing latency full screen vsync</source>
+        <translation>giochi tearing latenza schermo intero vsync</translation>
+    </message>
+    <message>
+        <source>low vision color blindness</source>
+        <translation>ipovedenti daltonismo</translation>
+    </message>
+    <message>
+        <source>Magnifier</source>
+        <translation>Lente di ingrandimento</translation>
+    </message>
+    <message>
+        <source>zoom magnify magnifier</source>
+        <translation>zoom ingrandire magnifier</translation>
+    </message>
+    <message>
+        <source>Color filters</source>
+        <translation>Filtri colore</translation>
+    </message>
+    <message>
+        <source>grayscale color blindness deuteranopia protanopia tritanopia</source>
+        <translation>scala di grigi daltonismo deuteranopia protanopia tritanopia</translation>
+    </message>
+    <message>
+        <source>Sticky keys</source>
+        <translation>Sticky keys</translation>
+    </message>
+    <message>
+        <source>sticky keys shift ctrl alt keyboard</source>
+        <translation>sticky keys maiusc ctrl alt tastiera</translation>
+    </message>
+    <message>
+        <source>Animation effects</source>
+        <translation>Effetti di animazione</translation>
+    </message>
+    <message>
+        <source>animations motion reduce movement visual effects</source>
+        <translation>animazioni movimento ridurre effetti visivi</translation>
+    </message>
+    <message>
+        <source>Animation duration</source>
+        <translation>Durata delle animazioni</translation>
+    </message>
+    <message>
+        <source>animations speed slow fast duration</source>
+        <translation>animazioni velocità lente veloci durata</translation>
+    </message>
+    <message>
+        <source>Local account</source>
+        <translation>Account locale</translation>
+    </message>
+    <message>
+        <source>Find a setting</source>
+        <translation>Trova un'impostazione</translation>
+    </message>
+</context>
+<context>
+    <name>MoreMenu</name>
+    <message>
+        <source>More options</source>
+        <translation>Altre opzioni</translation>
+    </message>
+</context>
+<context>
+    <name>MousePage</name>
+    <message>
+        <source>Primary mouse button</source>
+        <translation>Pulsante del mouse principale</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Sinistro</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Destro</translation>
+    </message>
+    <message>
+        <source>Mouse pointer speed</source>
+        <translation>Velocità del puntatore del mouse</translation>
+    </message>
+    <message>
+        <source>Enhance pointer precision</source>
+        <translation>Migliora precisione puntatore</translation>
+    </message>
+    <message>
+        <source>The pointer goes further when you move the mouse faster (acceleration)</source>
+        <translation>Il puntatore va più lontano quando muovi il mouse più in fretta (accelerazione)</translation>
+    </message>
+    <message>
+        <source>Scrolling</source>
+        <translation>Scorrimento</translation>
+    </message>
+    <message>
+        <source>Lines to scroll at a time</source>
+        <translation>Righe da scorrere ogni volta</translation>
+    </message>
+    <message>
+        <source>For each notch of the wheel</source>
+        <translation>Per ogni scatto della rotellina</translation>
+    </message>
+    <message>
+        <source>Related settings</source>
+        <translation>Impostazioni correlate</translation>
+    </message>
+    <message>
+        <source>Touchpad</source>
+        <translation>Touchpad</translation>
+    </message>
+    <message>
+        <source>Taps, gestures, scrolling</source>
+        <translation>Tocchi, gesti, scorrimento</translation>
+    </message>
+    <message>
+        <source>Accessibility</source>
+        <translation>Accessibilità</translation>
+    </message>
+    <message>
+        <source>Magnifier, color filters, sticky keys</source>
+        <translation>Lente di ingrandimento, filtri colore, tasti permanenti</translation>
+    </message>
+</context>
+<context>
+    <name>NearbySharingPage</name>
+    <message>
+        <source>Nearby sharing</source>
+        <translation>Condivisione nelle vicinanze</translation>
+    </message>
+    <message>
+        <source>Share with the devices around you over the local network</source>
+        <translation>Condividi con i dispositivi intorno a te sulla rete locale</translation>
+    </message>
+    <message>
+        <source>Save the files I receive to</source>
+        <translation>Salva i file che ricevo in</translation>
+    </message>
+    <message>
+        <source>Downloads</source>
+        <translation>Download</translation>
+    </message>
+</context>
+<context>
+    <name>Network</name>
+    <message>
+        <source>Password required or incorrect. Enter the Wi-Fi password again.</source>
+        <translation>Password richiesta o errata. Inserisci di nuovo la password del Wi-Fi.</translation>
+    </message>
+    <message>
+        <source>Connection timed out. Please try again.</source>
+        <translation>Tempo di connessione scaduto. Riprova.</translation>
+    </message>
+    <message>
+        <source>Couldn't reconnect. Re-enter the Wi-Fi password or try again.</source>
+        <translation>Impossibile riconnettersi. Inserisci di nuovo la password del Wi-Fi o riprova.</translation>
+    </message>
+    <message>
+        <source>Couldn't connect to this network. Please try again.</source>
+        <translation>Impossibile connettersi a questa rete. Riprova.</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkPage</name>
+    <message>
+        <source>Connected</source>
+        <translation>Connesso</translation>
+    </message>
+    <message>
+        <source>Cable unplugged</source>
+        <translation>Cavo scollegato</translation>
+    </message>
+    <message>
+        <source>Not available</source>
+        <translation>Non disponibile</translation>
+    </message>
+    <message>
+        <source>Connecting...</source>
+        <translation>Connessione in corso...</translation>
+    </message>
+    <message>
+        <source>Disconnected</source>
+        <translation>Disconnesso</translation>
+    </message>
+    <message>
+        <source>Not connected</source>
+        <translation>Non connesso</translation>
+    </message>
+    <message>
+        <source>Connected to the Internet</source>
+        <translation>Connesso a Internet</translation>
+    </message>
+    <message>
+        <source>No connection</source>
+        <translation>Nessuna connessione</translation>
+    </message>
+    <message>
+        <source>NetworkManager isn't available</source>
+        <translation>NetworkManager non disponibile</translation>
+    </message>
+    <message>
+        <source>nmcli is needed to see and change connections.</source>
+        <translation>Serve nmcli per vedere e cambiare le connessioni.</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Connected to </source>
+        <translation>Connesso a</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Disattivato</translation>
+    </message>
+    <message>
+        <source>Available networks</source>
+        <translation>Reti disponibili</translation>
+    </message>
+    <message>
+        <source>Searching...</source>
+        <translation>Ricerca in corso...</translation>
+    </message>
+    <message>
+        <source> networks</source>
+        <translation> reti</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>Connected, </source>
+        <translation>Connesso,</translation>
+    </message>
+    <message>
+        <source>secured</source>
+        <translation>protetta</translation>
+    </message>
+    <message>
+        <source>open</source>
+        <translation>aperta</translation>
+    </message>
+    <message>
+        <source>Forget</source>
+        <translation>Dimentica</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>Disconnetti</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Connetti</translation>
+    </message>
+    <message>
+        <source>Ethernet</source>
+        <translation>Ethernet</translation>
+    </message>
+    <message>
+        <source>IPv4 address</source>
+        <translation>Indirizzo IPv4</translation>
+    </message>
+    <message>
+        <source>Gateway</source>
+        <translation>Gateway</translation>
+    </message>
+    <message>
+        <source>DNS servers</source>
+        <translation>Server DNS</translation>
+    </message>
+    <message>
+        <source>IPv6 address</source>
+        <translation>Indirizzo IPv6</translation>
+    </message>
+    <message>
+        <source>Physical address (MAC)</source>
+        <translation>Indirizzo fisico (MAC)</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation>Interfaccia</translation>
+    </message>
+    <message>
+        <source>More settings</source>
+        <translation>Altre impostazioni</translation>
+    </message>
+    <message>
+        <source>Advanced network settings</source>
+        <translation>Impostazioni di rete avanzate</translation>
+    </message>
+    <message>
+        <source>Connections</source>
+        <translation>Connessioni</translation>
+    </message>
+    <message>
+        <source>Static addresses, VPN, proxy and every connection option</source>
+        <translation>Indirizzi statici, VPN, proxy e tutte le opzioni delle connessioni</translation>
+    </message>
+    <message>
+        <source>Connect to </source>
+        <translation>Connetti a</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Avanti</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Enter the network security key</source>
+        <translation>Immetti la chiave di sicurezza di rete</translation>
+    </message>
+</context>
+<context>
+    <name>NightLightPage</name>
+    <message>
+        <source>Night light</source>
+        <translation>Night light</translation>
+    </message>
+    <message>
+        <source>Warmer colors in the evening, to ease eye strain and help you sleep</source>
+        <translation>Colori più caldi la sera, per affaticare meno la vista e aiutare il sonno</translation>
+    </message>
+    <message>
+        <source>Turn off now</source>
+        <translation>Disattiva ora</translation>
+    </message>
+    <message>
+        <source>Turn on now</source>
+        <translation>Attiva ora</translation>
+    </message>
+    <message>
+        <source>Color temperature</source>
+        <translation>Temperatura colore</translation>
+    </message>
+    <message>
+        <source>Lower is warmer; 6500 K is the screen's normal white</source>
+        <translation>Più è bassa, più è calda; 6500 K è il bianco normale dello schermo</translation>
+    </message>
+    <message>
+        <source>%1 K</source>
+        <translation>%1 K</translation>
+    </message>
+    <message>
+        <source>Experimental NVIDIA fix</source>
+        <translation>Correzione NVIDIA sperimentale</translation>
+    </message>
+    <message>
+        <source>Use Vulkan instead of the monitor's gamma LUT if Night light causes broken colors. May disable direct scanout.</source>
+        <translation>Usa Vulkan invece della LUT gamma del monitor se Night light causa colori errati. Può disattivare il direct scanout.</translation>
+    </message>
+    <message>
+        <source>Schedule night light</source>
+        <translation>Pianifica luce notturna</translation>
+    </message>
+    <message>
+        <source>Sunset to sunrise</source>
+        <translation>Dal tramonto all'alba</translation>
+    </message>
+    <message>
+        <source>Set hours</source>
+        <translation>Imposta ore</translation>
+    </message>
+    <message>
+        <source>Turn on</source>
+        <translation>Attiva</translation>
+    </message>
+    <message>
+        <source>Turn off</source>
+        <translation>Disattiva</translation>
+    </message>
+</context>
+<context>
+    <name>NotificationsPage</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Notifiche</translation>
+    </message>
+    <message>
+        <source>Alerts from apps and the system, in the bottom-right corner and in the notification center (Win+N)</source>
+        <translation>Avvisi dalle app e dal sistema, nell'angolo in basso a destra e nel centro notifiche (Win+N)</translation>
+    </message>
+    <message>
+        <source>Do not disturb</source>
+        <translation>Non disturbare</translation>
+    </message>
+    <message>
+        <source>Notifications go straight to the notification center, without popping up</source>
+        <translation>Le notifiche vanno direttamente nel centro notifiche, senza comparire</translation>
+    </message>
+</context>
+<context>
+    <name>PersonalizationPage</name>
+    <message>
+        <source>Background</source>
+        <translation>Sfondo</translation>
+    </message>
+    <message>
+        <source>Picture, color, slideshow for your desktop</source>
+        <translation>Immagine, colore e presentazione per il desktop</translation>
+    </message>
+    <message>
+        <source>Accent color, transparency effects, color mode</source>
+        <translation>Colore principale, effetti di trasparenza, modalità colore</translation>
+    </message>
+    <message>
+        <source>Themes</source>
+        <translation>Temi</translation>
+    </message>
+    <message>
+        <source>Install, create, manage</source>
+        <translation>Installa, crea, gestisci</translation>
+    </message>
+    <message>
+        <source>Dynamic lighting</source>
+        <translation>Illuminazione dinamica</translation>
+    </message>
+    <message>
+        <source>Connected devices, effects, app settings</source>
+        <translation>Dispositivi connessi, effetti, impostazioni delle app</translation>
+    </message>
+    <message>
+        <source>Lock screen</source>
+        <translation>Schermata di blocco</translation>
+    </message>
+    <message>
+        <source>Lock screen pictures, apps, animations</source>
+        <translation>Immagini, app e animazioni della schermata di blocco</translation>
+    </message>
+    <message>
+        <source>Text input</source>
+        <translation>Immissione di testo</translation>
+    </message>
+    <message>
+        <source>Touch keyboard, speech input, emoji and more, input method editor</source>
+        <translation>Tastiera touch, input vocale, emoji e altro, editor del metodo di input</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Start</translation>
+    </message>
+    <message>
+        <source>Recently used apps and items, folders</source>
+        <translation>App e elementi usati di recente, cartelle</translation>
+    </message>
+    <message>
+        <source>Taskbar behaviors, pinned system items</source>
+        <translation>Comportamenti della barra delle applicazioni, elementi di sistema aggiunti</translation>
+    </message>
+    <message>
+        <source>Colors</source>
+        <translation>Colori</translation>
+    </message>
+    <message>
+        <source>Taskbar</source>
+        <translation>Barra delle applicazioni</translation>
+    </message>
+</context>
+<context>
+    <name>PowerPage</name>
+    <message>
+        <source>Never</source>
+        <translation>Mai</translation>
+    </message>
+    <message>
+        <source> minute</source>
+        <translation> minuto</translation>
+    </message>
+    <message>
+        <source> minutes</source>
+        <translation> minuti</translation>
+    </message>
+    <message>
+        <source> hour</source>
+        <translation> ora</translation>
+    </message>
+    <message>
+        <source> hours</source>
+        <translation> ore</translation>
+    </message>
+    <message>
+        <source>Energy saver</source>
+        <translation>Risparmio energia</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>Bilanciata</translation>
+    </message>
+    <message>
+        <source>Best performance</source>
+        <translation>Prestazioni migliori</translation>
+    </message>
+    <message>
+        <source>Charging</source>
+        <translation>In carica</translation>
+    </message>
+    <message>
+        <source>On battery</source>
+        <translation>A batteria</translation>
+    </message>
+    <message>
+        <source>Power</source>
+        <translation>Alimentazione</translation>
+    </message>
+    <message>
+        <source>Screen and sleep</source>
+        <translation>Schermo e sospensione</translation>
+    </message>
+    <message>
+        <source>After this long without using the mouse or keyboard, the screen turns off</source>
+        <translation>Dopo questo tempo senza usare mouse e tastiera lo schermo si spegne</translation>
+    </message>
+    <message>
+        <source>Lock the screen when it turns off</source>
+        <translation>Blocca lo schermo quando si spegne</translation>
+    </message>
+    <message>
+        <source>You'll need your password to get back in</source>
+        <translation>Per tornare serve la password</translation>
+    </message>
+    <message>
+        <source>Power mode</source>
+        <translation>Modalità di alimentazione</translation>
+    </message>
+    <message>
+        <source>Optimize your device based on power use and performance</source>
+        <translation>Ottimizza il dispositivo in base al consumo di energia e alle prestazioni</translation>
+    </message>
+</context>
+<context>
+    <name>PrivacyPage</name>
+    <message>
+        <source>Check the security and integrity status of your device here and take the actions you need.</source>
+        <translation>Controlla qui lo stato di sicurezza e integrità del dispositivo e intraprendi le azioni necessarie.</translation>
+    </message>
+    <message>
+        <source>Virus &amp; threat protection</source>
+        <translation>Protezione da virus e minacce</translation>
+    </message>
+    <message>
+        <source>No action needed.</source>
+        <translation>Nessuna azione necessaria.</translation>
+    </message>
+    <message>
+        <source>ClamAV is not installed.</source>
+        <translation>ClamAV non è installato.</translation>
+    </message>
+    <message>
+        <source>On-access protection is off.</source>
+        <translation>La protezione all'accesso è disattivata.</translation>
+    </message>
+    <message>
+        <source>The definitions are old.</source>
+        <translation>Le definizioni sono obsolete.</translation>
+    </message>
+    <message>
+        <source>Threats were found.</source>
+        <translation>Sono state trovate minacce.</translation>
+    </message>
+    <message>
+        <source>Account protection</source>
+        <translation>Protezione dell'account</translation>
+    </message>
+    <message>
+        <source>Firewall &amp; network protection</source>
+        <translation>Firewall e protezione di rete</translation>
+    </message>
+    <message>
+        <source>UFW is not installed.</source>
+        <translation>UFW non è installato.</translation>
+    </message>
+    <message>
+        <source>The firewall is off.</source>
+        <translation>Il firewall è disattivato.</translation>
+    </message>
+    <message>
+        <source>App &amp; browser control</source>
+        <translation>Controllo di app e browser</translation>
+    </message>
+    <message>
+        <source>Device security</source>
+        <translation>Sicurezza del dispositivo</translation>
+    </message>
+    <message>
+        <source>Manage the hardware security features</source>
+        <translation>Gestisci le funzionalità di sicurezza hardware</translation>
+    </message>
+    <message>
+        <source>See the latest protections</source>
+        <translation>Vedi le protezioni più recenti</translation>
+    </message>
+    <message>
+        <source>Device performance &amp; health</source>
+        <translation>Prestazioni e integrità del dispositivo</translation>
+    </message>
+    <message>
+        <source>Family options</source>
+        <translation>Opzioni famiglia</translation>
+    </message>
+    <message>
+        <source>Manage how your family uses the devices.</source>
+        <translation>Gestisci come la tua famiglia usa i dispositivi.</translation>
+    </message>
+    <message>
+        <source>Protection history</source>
+        <translation>Cronologia protezione</translation>
+    </message>
+    <message>
+        <source>AdGuard Home</source>
+        <translation>AdGuard Home</translation>
+    </message>
+    <message>
+        <source>AdGuard Home is not installed.</source>
+        <translation>AdGuard Home non è installato.</translation>
+    </message>
+    <message>
+        <source>AdGuard Home is stopped.</source>
+        <translation>AdGuard Home è arrestato.</translation>
+    </message>
+    <message>
+        <source>The ad filter is paused.</source>
+        <translation>Il filtro degli annunci è in pausa.</translation>
+    </message>
+    <message>
+        <source>Related support</source>
+        <translation>Supporto correlato</translation>
+    </message>
+    <message>
+        <source>Help with Mica security</source>
+        <translation>Guida sulla sicurezza di Mica</translation>
+    </message>
+    <message>
+        <source>ClamAV's manual, on-access protection and what to do with a threat</source>
+        <translation>Il manuale di ClamAV, la protezione all'accesso e cosa fare in caso di minaccia</translation>
+    </message>
+</context>
+<context>
+    <name>Settings</name>
+    <message>
+        <source>Settings</source>
+        <translation>Impostazioni</translation>
+    </message>
+</context>
+<context>
+    <name>SoundDevicePage</name>
+    <message>
+        <source>Default output device</source>
+        <translation>Dispositivo di output predefinito</translation>
+    </message>
+    <message>
+        <source>Default input device</source>
+        <translation>Dispositivo di input predefinito</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Rinomina</translation>
+    </message>
+    <message>
+        <source>Set as default</source>
+        <translation>Imposta come predefinito</translation>
+    </message>
+    <message>
+        <source>This device isn't available</source>
+        <translation>Questo dispositivo non è disponibile</translation>
+    </message>
+    <message>
+        <source>Turned off. Turn it on to use it again.</source>
+        <translation>Spento. Accendilo per usarlo di nuovo.</translation>
+    </message>
+    <message>
+        <source>It may have been unplugged or turned off.</source>
+        <translation>Potrebbe essere stato scollegato o spento.</translation>
+    </message>
+    <message>
+        <source>Headset</source>
+        <translation>Cuffie con microfono</translation>
+    </message>
+    <message>
+        <source>Sound card</source>
+        <translation>Scheda audio</translation>
+    </message>
+    <message>
+        <source>Use this device</source>
+        <translation>Usa questo dispositivo</translation>
+    </message>
+    <message>
+        <source>Couldn't change it. The device may be busy.</source>
+        <translation>Impossibile modificarlo. Il dispositivo potrebbe essere occupato.</translation>
+    </message>
+    <message>
+        <source>Profile and codec</source>
+        <translation>Profilo e codec</translation>
+    </message>
+    <message>
+        <source>Profile</source>
+        <translation>Profilo</translation>
+    </message>
+    <message>
+        <source>High quality for listening, or calls with the headset's microphone</source>
+        <translation>Alta qualità per l'ascolto, o chiamate con il microfono delle cuffie</translation>
+    </message>
+    <message>
+        <source>Which outputs and inputs the sound card offers</source>
+        <translation>Quali output e input offre la scheda audio</translation>
+    </message>
+    <message>
+        <source>Output settings</source>
+        <translation>Impostazioni di output</translation>
+    </message>
+    <message>
+        <source>Input settings</source>
+        <translation>Impostazioni di input</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Volume</translation>
+    </message>
+    <message>
+        <source>Unmute</source>
+        <translation>Riattiva audio</translation>
+    </message>
+    <message>
+        <source>Mute</source>
+        <translation>Disattiva audio</translation>
+    </message>
+    <message>
+        <source>Balance</source>
+        <translation>Bilanciamento</translation>
+    </message>
+    <message>
+        <source>Turn the volume up to change the balance.</source>
+        <translation>Alza il volume per modificare il bilanciamento.</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Sinistra</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Destra</translation>
+    </message>
+    <message>
+        <source>Test sound</source>
+        <translation>Suono di prova</translation>
+    </message>
+    <message>
+        <source>A chime on the left, then on the right</source>
+        <translation>Un suono a sinistra, poi a destra</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Interrompi</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>Prova</translation>
+    </message>
+    <message>
+        <source>Input level</source>
+        <translation>Livello di input</translation>
+    </message>
+    <message>
+        <source>The microphone is muted</source>
+        <translation>Il microfono è disattivato</translation>
+    </message>
+    <message>
+        <source>Speak to test your microphone</source>
+        <translation>Parla per provare il microfono</translation>
+    </message>
+    <message>
+        <source>Follow the system</source>
+        <translation>Segui il sistema</translation>
+    </message>
+    <message>
+        <source>Always %1 Hz</source>
+        <translation>Sempre %1 Hz</translation>
+    </message>
+    <message>
+        <source>Best</source>
+        <translation>Il migliore</translation>
+    </message>
+    <message>
+        <source>%1 bit</source>
+        <translation>%1 bit</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Formato</translation>
+    </message>
+    <message>
+        <source>Changing the sample rate or format stops sound for about a second.</source>
+        <translation>Cambiare la frequenza o il formato interrompe l'audio per circa un secondo.</translation>
+    </message>
+    <message>
+        <source>Now</source>
+        <translation>Adesso</translation>
+    </message>
+    <message>
+        <source>Not playing</source>
+        <translation>Non sta riproducendo</translation>
+    </message>
+    <message>
+        <source>Not recording</source>
+        <translation>Non sta registrando</translation>
+    </message>
+    <message>
+        <source>%1 Hz, %2 bit</source>
+        <translation>%1 Hz, %2 bit</translation>
+    </message>
+    <message>
+        <source>%1 Hz</source>
+        <translation>%1 Hz</translation>
+    </message>
+    <message>
+        <source>No conversion</source>
+        <translation>Nessuna conversione</translation>
+    </message>
+    <message>
+        <source>%1 (%2 Hz)</source>
+        <translation>%1 (%2 Hz)</translation>
+    </message>
+    <message>
+        <source>Converted: %1</source>
+        <translation>Convertiti: %1</translation>
+    </message>
+    <message>
+        <source>Sample rate</source>
+        <translation>Frequenza di campionamento</translation>
+    </message>
+    <message>
+        <source>Following the system, it changes with what plays</source>
+        <translation>Seguendo il sistema, cambia in base a cosa suona</translation>
+    </message>
+    <message>
+        <source>Couldn't apply the sample rate. Please try again.</source>
+        <translation>Impossibile applicare la frequenza di campionamento. Riprova.</translation>
+    </message>
+    <message>
+        <source>Sample format</source>
+        <translation>Formato dei campioni</translation>
+    </message>
+    <message>
+        <source>Choose another one only if the device has trouble with the best</source>
+        <translation>Scegline un altro solo se il dispositivo ha problemi con il migliore</translation>
+    </message>
+    <message>
+        <source>Couldn't apply the sample format. Please try again.</source>
+        <translation>Impossibile applicare il formato dei campioni. Riprova.</translation>
+    </message>
+    <message>
+        <source>Rename device</source>
+        <translation>Rinomina il dispositivo</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Leave it empty to use the device's own name. Other apps show the new name after you sign in again.</source>
+        <translation>Lascialo vuoto per usare il nome del dispositivo. Le altre app mostrano il nuovo nome dopo il prossimo accesso.</translation>
+    </message>
+</context>
+<context>
+    <name>SoundPage</name>
+    <message>
+        <source>Default device</source>
+        <translation>Dispositivo predefinito</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Volume</translation>
+    </message>
+    <message>
+        <source>Sound isn't available</source>
+        <translation>Audio non disponibile</translation>
+    </message>
+    <message>
+        <source>Couldn't verify the selected device. Controls are disabled.</source>
+        <translation>Impossibile verificare il dispositivo selezionato. I controlli sono disattivati.</translation>
+    </message>
+    <message>
+        <source>Battery %1%</source>
+        <translation>Batteria %1%</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation>Proprietà</translation>
+    </message>
+    <message>
+        <source>Couldn't change mute. Check the device state.</source>
+        <translation>Impossibile attivare o disattivare l'audio. Controlla lo stato del dispositivo.</translation>
+    </message>
+    <message>
+        <source>Unmute</source>
+        <translation>Riattiva audio</translation>
+    </message>
+    <message>
+        <source>Mute</source>
+        <translation>Disattiva audio</translation>
+    </message>
+    <message>
+        <source>PipeWire isn't running. Mica keeps trying to reach it.</source>
+        <translation>PipeWire non è in esecuzione. Mica continua a provare a raggiungerlo.</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Output</translation>
+    </message>
+    <message>
+        <source>Choose where to play sound</source>
+        <translation>Scegli dove riprodurre l'audio</translation>
+    </message>
+    <message>
+        <source>Input</source>
+        <translation>Input</translation>
+    </message>
+    <message>
+        <source>Choose a device for speaking or recording</source>
+        <translation>Scegli un dispositivo per parlare o registrare</translation>
+    </message>
+    <message>
+        <source>Input level</source>
+        <translation>Livello di input</translation>
+    </message>
+    <message>
+        <source>The microphone is muted</source>
+        <translation>Il microfono è disattivato</translation>
+    </message>
+    <message>
+        <source>Speak to test your microphone</source>
+        <translation>Parla per provare il microfono</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>Avanzate</translation>
+    </message>
+    <message>
+        <source>Turned off</source>
+        <translation>Spento</translation>
+    </message>
+    <message>
+        <source>Volume mixer</source>
+        <translation>Mixer volume</translation>
+    </message>
+    <message>
+        <source>Each app's volume, and the devices it uses</source>
+        <translation>Il volume di ogni app e i dispositivi che usa</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automatica</translation>
+    </message>
+    <message>
+        <source>%1 Hz</source>
+        <translation>%1 Hz</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Personalizzata</translation>
+    </message>
+    <message>
+        <source>Sample rate</source>
+        <translation>Frequenza di campionamento</translation>
+    </message>
+    <message>
+        <source>Sound plays at its own rate, without conversion</source>
+        <translation>L'audio suona alla sua frequenza, senza conversioni</translation>
+    </message>
+    <message>
+        <source>All sound is converted to %1 Hz</source>
+        <translation>Tutto l'audio viene convertito a %1 Hz</translation>
+    </message>
+    <message>
+        <source>Couldn't apply the sample rate. Please try again.</source>
+        <translation>Impossibile applicare la frequenza di campionamento. Riprova.</translation>
+    </message>
+    <message>
+        <source>Set elsewhere: %1 Hz</source>
+        <translation>Impostata altrove: %1 Hz</translation>
+    </message>
+    <message>
+        <source>Restart audio</source>
+        <translation>Riavvia l'audio</translation>
+    </message>
+    <message>
+        <source>If sound is stuck. Sound stops for a few seconds, and apps reconnect.</source>
+        <translation>Se l'audio è bloccato. L'audio si interrompe per qualche secondo e le app si ricollegano.</translation>
+    </message>
+    <message>
+        <source>Couldn't restart audio. Check your systemd user services.</source>
+        <translation>Impossibile riavviare l'audio. Controlla i servizi systemd dell'utente.</translation>
+    </message>
+    <message>
+        <source>Restart</source>
+        <translation>Riavvia</translation>
+    </message>
+</context>
+<context>
+    <name>StillVisibleCard</name>
+    <message>
+        <source>Your PC is still visible to nearby devices</source>
+        <translation>Il PC è ancora visibile ai dispositivi vicini</translation>
+    </message>
+    <message>
+        <source>Another app is searching for devices.</source>
+        <translation>Un'altra app sta cercando dispositivi.</translation>
+    </message>
+    <message>
+        <source>Stop being visible</source>
+        <translation>Non essere più visibile</translation>
+    </message>
+</context>
+<context>
+    <name>StoragePage</name>
+    <message>
+        <source>Installed apps</source>
+        <translation>App installate</translation>
+    </message>
+    <message>
+        <source>Uninstall apps to free space</source>
+        <translation>Disinstalla app per liberare spazio</translation>
+    </message>
+    <message>
+        <source>Your files</source>
+        <translation>I tuoi file</translation>
+    </message>
+    <message>
+        <source>Documents, pictures, music and videos</source>
+        <translation>Documenti, immagini, musica e video</translation>
+    </message>
+    <message>
+        <source>Temporary files</source>
+        <translation>File temporanei</translation>
+    </message>
+    <message>
+        <source>Nothing to clean up right now</source>
+        <translation>Niente da pulire al momento</translation>
+    </message>
+</context>
+<context>
+    <name>Switch</name>
+    <message>
+        <source>On</source>
+        <translation>Attivato</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Disattivato</translation>
+    </message>
+</context>
+<context>
+    <name>System</name>
+    <message>
+        <source>; echo; read -r -p 'Press Enter to close' _</source>
+        <translation>; echo; read -r -p 'Premi Invio per chiudere' _</translation>
+    </message>
+</context>
+<context>
+    <name>SystemPage</name>
+    <message>
+        <source>Display</source>
+        <translation>Schermo</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Rinomina</translation>
+    </message>
+    <message>
+        <source>Monitors, brightness, night light, display profile</source>
+        <translation>Monitor, luminosità, night light, profilo del display</translation>
+    </message>
+    <message>
+        <source>Sound</source>
+        <translation>Audio</translation>
+    </message>
+    <message>
+        <source>Volume levels, output, input, sound devices</source>
+        <translation>Livelli del volume, output, input, dispositivi audio</translation>
+    </message>
+    <message>
+        <source>Notifications</source>
+        <translation>Notifiche</translation>
+    </message>
+    <message>
+        <source>Alerts from apps and the system, do not disturb</source>
+        <translation>Avvisi da app e sistema, Non disturbare</translation>
+    </message>
+    <message>
+        <source>Focus</source>
+        <translation>Concentrazione</translation>
+    </message>
+    <message>
+        <source>Lessen distractions</source>
+        <translation>Riduci le distrazioni</translation>
+    </message>
+    <message>
+        <source>Power &amp; battery</source>
+        <translation>Alimentazione e batteria</translation>
+    </message>
+    <message>
+        <source>Storage</source>
+        <translation>Archiviazione</translation>
+    </message>
+    <message>
+        <source>Storage space, drives, configuration rules</source>
+        <translation>Spazio di archiviazione, unità, regole di configurazione</translation>
+    </message>
+    <message>
+        <source>Nearby sharing</source>
+        <translation>Condivisione nelle vicinanze</translation>
+    </message>
+    <message>
+        <source>Discoverability, received files location</source>
+        <translation>Individuabilità, posizione dei file ricevuti</translation>
+    </message>
+    <message>
+        <source>Sleep, battery usage, energy saver</source>
+        <translation>Sospensione, utilizzo della batteria, risparmio energia</translation>
+    </message>
+    <message>
+        <source>Screen and sleep, power mode</source>
+        <translation>Schermo e sospensione, modalità di risparmio energia</translation>
+    </message>
+</context>
+<context>
+    <name>TaskbarPage</name>
+    <message>
+        <source>Taskbar items</source>
+        <translation>Elementi della barra delle applicazioni</translation>
+    </message>
+    <message>
+        <source>Task view</source>
+        <translation>Task view</translation>
+    </message>
+    <message>
+        <source>Open windows and virtual desktops (also with Win+Tab)</source>
+        <translation>Le finestre aperte e i desktop virtuali (anche con Win+Tab)</translation>
+    </message>
+    <message>
+        <source>Taskbar behaviors</source>
+        <translation>Comportamenti della barra delle applicazioni</translation>
+    </message>
+    <message>
+        <source>Taskbar alignment</source>
+        <translation>Allineamento della barra delle applicazioni</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation>Al centro</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>A sinistra</translation>
+    </message>
+    <message>
+        <source>Show the taskbar on all displays</source>
+        <translation>Mostra la barra delle applicazioni su tutti gli schermi</translation>
+    </message>
+    <message>
+        <source>With multiple monitors: Start, apps and the clock on each one; notification area on the main one</source>
+        <translation>Con più monitor: Start, le app e l'orologio su ognuno; area di notifica sul principale</translation>
+    </message>
+    <message>
+        <source>Show desktop from taskbar corner</source>
+        <translation>Mostra il desktop dall'angolo della barra delle applicazioni</translation>
+    </message>
+    <message>
+        <source>Click the far-right edge of any taskbar to show or restore your windows (also with Super+D)</source>
+        <translation>Fai clic sul bordo destro di una barra delle applicazioni per mostrare o ripristinare le finestre (anche con Super+D)</translation>
+    </message>
+    <message>
+        <source>End task</source>
+        <translation>Termina attività</translation>
+    </message>
+    <message>
+        <source>In the taskbar buttons' menu, to close an app that isn't responding right away</source>
+        <translation>Nel menu dei pulsanti della barra delle applicazioni, per chiudere subito un'app che non risponde</translation>
+    </message>
+</context>
+<context>
+    <name>TimeLanguagePage</name>
+    <message>
+        <source>Date &amp; time</source>
+        <translation>Data e ora</translation>
+    </message>
+    <message>
+        <source>Time zone, automatic clock settings</source>
+        <translation>Fuso orario, impostazioni automatiche dell'orologio</translation>
+    </message>
+    <message>
+        <source>Mica language</source>
+        <translation>Lingua di Mica</translation>
+    </message>
+    <message>
+        <source>The language of Mica's menus, windows and settings</source>
+        <translation>La lingua di menu, finestre e impostazioni di Mica</translation>
+    </message>
+    <message>
+        <source>Same as the system</source>
+        <translation>Come il sistema</translation>
+    </message>
+    <message>
+        <source>Keyboard</source>
+        <translation>Tastiera</translation>
+    </message>
+    <message>
+        <source>Keyboard layouts, key repeat</source>
+        <translation>Layout di tastiera, ripetizione dei tasti</translation>
+    </message>
+</context>
+<context>
+    <name>TouchpadPage</name>
+    <message>
+        <source>Switch apps and show the desktop</source>
+        <translation>Cambia app e mostra il desktop</translation>
+    </message>
+    <message>
+        <source>Switch desktops and show the desktop</source>
+        <translation>Cambia desktop e mostra il desktop</translation>
+    </message>
+    <message>
+        <source>Nothing</source>
+        <translation>Niente</translation>
+    </message>
+    <message>
+        <source>No touchpad</source>
+        <translation>Nessun touchpad</translation>
+    </message>
+    <message>
+        <source>These settings apply when there's a touchpad, for example on a laptop.</source>
+        <translation>Queste impostazioni valgono quando c'è un touchpad, per esempio su un portatile.</translation>
+    </message>
+    <message>
+        <source>Touchpad</source>
+        <translation>Touchpad</translation>
+    </message>
+    <message>
+        <source>Leave the touchpad on when a mouse is connected</source>
+        <translation>Lascia attivo il touchpad quando è collegato un mouse</translation>
+    </message>
+    <message>
+        <source>Cursor speed</source>
+        <translation>Velocità del cursore</translation>
+    </message>
+    <message>
+        <source>Taps and scrolling</source>
+        <translation>Tocchi e scorrimento</translation>
+    </message>
+    <message>
+        <source>Tap with a single finger to single-click</source>
+        <translation>Tocca con un dito per fare un solo clic</translation>
+    </message>
+    <message>
+        <source>Two fingers for a right-click, tap and drag to move things</source>
+        <translation>Con due dita il clic destro, con un tocco e trascinando si sposta</translation>
+    </message>
+    <message>
+        <source>Scrolling direction</source>
+        <translation>Direzione di scorrimento</translation>
+    </message>
+    <message>
+        <source>With two fingers: moving them down</source>
+        <translation>Con due dita: muovendole verso il basso</translation>
+    </message>
+    <message>
+        <source>Content goes up</source>
+        <translation>Il contenuto sale</translation>
+    </message>
+    <message>
+        <source>Content goes down</source>
+        <translation>Il contenuto scende</translation>
+    </message>
+    <message>
+        <source>Gestures</source>
+        <translation>Gesti</translation>
+    </message>
+    <message>
+        <source>Three-finger gestures</source>
+        <translation>Gesti con tre dita</translation>
+    </message>
+    <message>
+        <source>Up: Task view; down: the desktop; sideways:</source>
+        <translation>Verso l'alto: Visualizzazione attività; verso il basso: il desktop; di lato:</translation>
+    </message>
+    <message>
+        <source>Four-finger gestures</source>
+        <translation>Gesti con quattro dita</translation>
+    </message>
+</context>
+<context>
+    <name>Updates</name>
+    <message>
+        <source>No package manager was found</source>
+        <translation>Nessun gestore di pacchetti trovato</translation>
+    </message>
+    <message>
+        <source>Refreshing package sources</source>
+        <translation>Aggiornamento delle sorgenti dei pacchetti</translation>
+    </message>
+    <message>
+        <source>The package sources could not be refreshed</source>
+        <translation>Non è stato possibile aggiornare le sorgenti dei pacchetti</translation>
+    </message>
+    <message>
+        <source>Finding available updates</source>
+        <translation>Ricerca degli aggiornamenti disponibili</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n update(s) available</source>
+        <translation>
+            <numerusform>%n aggiornamento disponibile</numerusform>
+            <numerusform>%n aggiornamenti disponibili</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Everything is up to date</source>
+        <translation>Tutto è aggiornato</translation>
+    </message>
+    <message>
+        <source>Preparing the update</source>
+        <translation>Preparazione dell'aggiornamento</translation>
+    </message>
+    <message>
+        <source>Updating package databases</source>
+        <translation>Aggiornamento dei database dei pacchetti</translation>
+    </message>
+    <message>
+        <source>Preparing the system update</source>
+        <translation>Preparazione dell'aggiornamento di sistema</translation>
+    </message>
+    <message>
+        <source>Downloading packages</source>
+        <translation>Download dei pacchetti</translation>
+    </message>
+    <message>
+        <source>Checking packages</source>
+        <translation>Verifica dei pacchetti</translation>
+    </message>
+    <message>
+        <source>Running hooks</source>
+        <translation>Esecuzione degli hook</translation>
+    </message>
+    <message>
+        <source>There was nothing to do</source>
+        <translation>Non c'era nulla da fare</translation>
+    </message>
+    <message>
+        <source>Downloading %1 (%2 %)</source>
+        <translation>Download di %1 (%2 %)</translation>
+    </message>
+    <message>
+        <source>%1 (%2 of %3)</source>
+        <translation>%1 (%2 di %3)</translation>
+    </message>
+    <message>
+        <source>Computing dependencies</source>
+        <translation>Calcolo delle dipendenze</translation>
+    </message>
+    <message>
+        <source>Downloading %1</source>
+        <translation>Download di %1</translation>
+    </message>
+    <message>
+        <source>Unpacking %1</source>
+        <translation>Estrazione di %1</translation>
+    </message>
+    <message>
+        <source>Setting up %1</source>
+        <translation>Configurazione di %1</translation>
+    </message>
+    <message>
+        <source>Trigger: %1</source>
+        <translation>Trigger: %1</translation>
+    </message>
+    <message>
+        <source>Resolving dependencies</source>
+        <translation>Risoluzione delle dipendenze</translation>
+    </message>
+    <message>
+        <source>Running scripts</source>
+        <translation>Esecuzione degli script</translation>
+    </message>
+    <message>
+        <source>Transaction running</source>
+        <translation>Transazione in corso</translation>
+    </message>
+    <message>
+        <source>%1: %2 (%3 of %4)</source>
+        <translation>%1: %2 (%3 di %4)</translation>
+    </message>
+    <message>
+        <source>Reading package data</source>
+        <translation>Lettura dei dati dei pacchetti</translation>
+    </message>
+    <message>
+        <source>Installing %1</source>
+        <translation>Installazione di %1</translation>
+    </message>
+    <message>
+        <source>Updating the UKI</source>
+        <translation>Aggiornamento dell'UKI</translation>
+    </message>
+    <message>
+        <source>Building the initramfs</source>
+        <translation>Creazione dell'initramfs</translation>
+    </message>
+    <message>
+        <source>The package manager exited with code %1</source>
+        <translation>Il gestore di pacchetti è terminato con codice %1</translation>
+    </message>
+    <message>
+        <source>The update failed</source>
+        <translation>Aggiornamento non riuscito</translation>
+    </message>
+    <message>
+        <source>Cleaning the package cache</source>
+        <translation>Pulizia della cache dei pacchetti</translation>
+    </message>
+    <message>
+        <source>The update is complete</source>
+        <translation>Aggiornamento completato</translation>
+    </message>
+    <message>
+        <source>Hook: %1</source>
+        <translation>Hook: %1</translation>
+    </message>
+</context>
+<context>
+    <name>UpdatesPage</name>
+    <message>
+        <source>Looking for updates…</source>
+        <translation>Ricerca di aggiornamenti…</translation>
+    </message>
+    <message>
+        <source>Update running</source>
+        <translation>Aggiornamento in corso</translation>
+    </message>
+    <message>
+        <source>That did not work</source>
+        <translation>Non ha funzionato</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n update(s) available</source>
+        <translation>
+            <numerusform>%n aggiornamento disponibile</numerusform>
+            <numerusform>%n aggiornamenti disponibili</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Everything is up to date</source>
+        <translation>Tutto è aggiornato</translation>
+    </message>
+    <message>
+        <source>Not looked yet</source>
+        <translation>Non ancora controllato</translation>
+    </message>
+    <message>
+        <source>Looks in the package sources for what can be updated.</source>
+        <translation>Cerca nelle sorgenti dei pacchetti cosa può essere aggiornato.</translation>
+    </message>
+    <message>
+        <source>Last looked: today, %1</source>
+        <translation>Ultimo controllo: oggi, %1</translation>
+    </message>
+    <message>
+        <source>Last looked: yesterday, %1</source>
+        <translation>Ultimo controllo: ieri, %1</translation>
+    </message>
+    <message>
+        <source>Last looked: %1, %2</source>
+        <translation>Ultimo controllo: %1, %2</translation>
+    </message>
+    <message>
+        <source>Install updates</source>
+        <translation>Installa aggiornamenti</translation>
+    </message>
+    <message>
+        <source>Look for updates</source>
+        <translation>Cerca aggiornamenti</translation>
+    </message>
+    <message>
+        <source>Package manager: %1</source>
+        <translation>Gestore di pacchetti: %1</translation>
+    </message>
+    <message>
+        <source>Sign out and back in to finish; until then the previous version keeps running.</source>
+        <translation>Esci e rientra per completare; fino ad allora la versione precedente continua a funzionare.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n package(s) will be updated:</source>
+        <translation>
+            <numerusform>%n pacchetto verrà aggiornato:</numerusform>
+            <numerusform>%n pacchetti verranno aggiornati:</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>VirusPage</name>
+    <message>
+        <source>That didn't work: %1</source>
+        <translation>Non ha funzionato: %1</translation>
+    </message>
+    <message>
+        <source>On-access protection</source>
+        <translation>Protezione all'accesso</translation>
+    </message>
+    <message>
+        <source>ClamAV is not installed</source>
+        <translation>ClamAV non è installato</translation>
+    </message>
+    <message>
+        <source>On. Files are checked as they are opened.</source>
+        <translation>Attivo. I file vengono controllati quando vengono aperti.</translation>
+    </message>
+    <message>
+        <source>Off. Turn it on to check files as they are opened.</source>
+        <translation>Disattivato. Attivalo per controllare i file quando vengono aperti.</translation>
+    </message>
+    <message>
+        <source>Virus definitions</source>
+        <translation>Definizioni dei virus</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>Versione %1</translation>
+    </message>
+    <message>
+        <source>No definitions yet</source>
+        <translation>Nessuna definizione ancora</translation>
+    </message>
+    <message>
+        <source>Last updated %1</source>
+        <translation>Ultimo aggiornamento %1</translation>
+    </message>
+    <message>
+        <source>ClamAV needs its definitions to recognise a virus</source>
+        <translation>ClamAV ha bisogno delle sue definizioni per riconoscere un virus</translation>
+    </message>
+    <message>
+        <source>Check for updates</source>
+        <translation>Controlla aggiornamenti</translation>
+    </message>
+    <message>
+        <source>Manual scan</source>
+        <translation>Scansione manuale</translation>
+    </message>
+    <message>
+        <source>Scan a folder</source>
+        <translation>Scansiona una cartella</translation>
+    </message>
+    <message>
+        <source>ClamAV checks the folder and everything under it</source>
+        <translation>ClamAV controlla la cartella e tutto il suo contenuto</translation>
+    </message>
+    <message>
+        <source>The folder to scan (empty: your home)</source>
+        <translation>La cartella da scansionare (vuoto: la tua home)</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Scan</source>
+        <translation>Scansiona</translation>
+    </message>
+    <message>
+        <source>%1 of %2 files · %3</source>
+        <translation>%1 di %2 file · %3</translation>
+    </message>
+    <message>
+        <source>?</source>
+        <translation>?</translation>
+    </message>
+    <message>
+        <source>Current threats</source>
+        <translation>Minacce attuali</translation>
+    </message>
+    <message>
+        <source>Forget the list</source>
+        <translation>Dimentica l'elenco</translation>
+    </message>
+    <message>
+        <source>The files are not touched; only this list is emptied</source>
+        <translation>I file non vengono toccati; viene svuotato solo questo elenco</translation>
+    </message>
+</context>
+<context>
+    <name>VolumeMixerPage</name>
+    <message>
+        <source>Default</source>
+        <translation>Predefinito</translation>
+    </message>
+    <message>
+        <source>Output device</source>
+        <translation>Dispositivo di output</translation>
+    </message>
+    <message>
+        <source>Input device</source>
+        <translation>Dispositivo di input</translation>
+    </message>
+    <message>
+        <source>Unmute</source>
+        <translation>Riattiva audio</translation>
+    </message>
+    <message>
+        <source>Mute</source>
+        <translation>Disattiva audio</translation>
+    </message>
+    <message>
+        <source>Sound isn't available</source>
+        <translation>Audio non disponibile</translation>
+    </message>
+    <message>
+        <source>PipeWire isn't running. Mica keeps trying to reach it.</source>
+        <translation>PipeWire non è in esecuzione. Mica continua a provare a raggiungerlo.</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>Sistema</translation>
+    </message>
+    <message>
+        <source>Apps</source>
+        <translation>App</translation>
+    </message>
+    <message>
+        <source>No apps are playing or recording sound</source>
+        <translation>Nessuna app sta riproducendo o registrando audio</translation>
+    </message>
+    <message>
+        <source>Apps appear here while they use sound.</source>
+        <translation>Le app compaiono qui mentre usano l'audio.</translation>
+    </message>
+    <message>
+        <source>Playing and recording</source>
+        <translation>In riproduzione e registrazione</translation>
+    </message>
+    <message>
+        <source>Recording</source>
+        <translation>In registrazione</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Reimposta</translation>
+    </message>
+    <message>
+        <source>Every app uses the default output and input again</source>
+        <translation>Ogni app torna a usare l'output e l'input predefiniti</translation>
+    </message>
+</context>
+<context>
+    <name>mica::bluetooth::Bluetooth</name>
+    <message>
+        <source>Bluetooth is busy. Try again in a moment.</source>
+        <translation>Il Bluetooth è occupato. Riprova tra un momento.</translation>
+    </message>
+    <message>
+        <source>Wait for %1 to finish pairing.</source>
+        <translation>Attendi che %1 finisca l'associazione.</translation>
+    </message>
+    <message>
+        <source>Bluetooth can't be changed while the screen is locked or another session is in use.</source>
+        <translation>Il Bluetooth non si può modificare mentre lo schermo è bloccato o è in uso un'altra sessione.</translation>
+    </message>
+    <message>
+        <source>This app isn't allowed to change Bluetooth.</source>
+        <translation>Questa app non può modificare il Bluetooth.</translation>
+    </message>
+    <message>
+        <source>There's no Bluetooth adapter.</source>
+        <translation>Non c'è nessun adattatore Bluetooth.</translation>
+    </message>
+    <message>
+        <source>The device isn't there anymore.</source>
+        <translation>Il dispositivo non c'è più.</translation>
+    </message>
+    <message>
+        <source>That code isn't valid.</source>
+        <translation>Il codice non è valido.</translation>
+    </message>
+    <message>
+        <source>That name can't be used. Use up to 248 characters, without control characters.</source>
+        <translation>Questo nome non si può usare. Usa al massimo 248 caratteri, senza caratteri di controllo.</translation>
+    </message>
+    <message>
+        <source>Bluetooth isn't responding.</source>
+        <translation>Il Bluetooth non risponde.</translation>
+    </message>
+</context>
+</TS>

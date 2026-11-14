@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Brando Giuffrida
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# What Mica answers for everything a file manager is for, for every user of
+# the machine: folders, the Recycle Bin, archives and applications open in
+# Mica Files — the same window everywhere. This is the system-wide admin file
+# (/etc/xdg/mimeapps.list, read after the user's own): on a machine that
+# already has one, these lines are added to it — a session's
+# "<desktop>-mimeapps.list" is not read by every tool.
+[Default Applications]
+inode/directory=mica-files.desktop
+x-directory/normal=mica-files.desktop
+x-scheme-handler/trash=mica-files.desktop
+application/zip=mica-files.desktop
+application/x-tar=mica-files.desktop
+application/x-compressed-tar=mica-files.desktop
+application/x-7z-compressed=mica-files.desktop
+application/x-rar=mica-files.desktop
+application/vnd.rar=mica-files.desktop
+application/gzip=mica-files.desktop
+application/x-bzip2=mica-files.desktop
+application/x-xz=mica-files.desktop
+application/zstd=mica-files.desktop
+application/x-lzma=mica-files.desktop
+application/x-lz4=mica-files.desktop
+application/x-lzip=mica-files.desktop
+application/x-desktop=mica-files.desktop
+application/x-executable=mica-files.desktop
+application/x-shellscript=mica-files.desktop

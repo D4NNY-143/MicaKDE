@@ -1,0 +1,63 @@
+// SPDX-FileCopyrightText: 2026 Brando Giuffrida
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import QtQuick
+import Mica.Controls
+
+// Personalization > Taskbar.
+Page {
+    PersonalizationPage.DesktopPreview {}
+
+    CardGroup {
+        title: qsTr("Taskbar items")
+        Card {
+            icon: "view-grid"
+            title: qsTr("Task view")
+            description: qsTr("Open windows and virtual desktops (also with Win+Tab)")
+            trailing: Switch {
+                checked: Prefs.taskView
+                onToggled: Prefs.taskView = checked
+            }
+        }
+    }
+
+    CardGroup {
+        title: qsTr("Taskbar behaviors")
+        Card {
+            icon: "format-justify-center"
+            title: qsTr("Taskbar alignment")
+            trailing: Choice {
+                model: [qsTr("Center"), qsTr("Left")]
+                currentIndex: Prefs.taskbarAlignment === "left" ? 1 : 0
+                onChosen: index => Prefs.taskbarAlignment = index === 1 ? "left" : "center"
+            }
+        }
+        Card {
+            icon: "video-display"
+            title: qsTr("Show the taskbar on all displays")
+            description: qsTr("With multiple monitors: Start, apps and the clock on each one; notification area on the main one")
+            trailing: Switch {
+                checked: Prefs.taskbarAllScreens
+                onToggled: Prefs.taskbarAllScreens = checked
+            }
+        }
+        Card {
+            icon: "user-desktop"
+            title: qsTr("Show desktop from taskbar corner")
+            description: qsTr("Click the far-right edge of any taskbar to show or restore your windows (also with Super+D)")
+            trailing: Switch {
+                checked: Prefs.showDesktopCorner
+                onToggled: Prefs.showDesktopCorner = checked
+            }
+        }
+        Card {
+            icon: "process-stop"
+            title: qsTr("End task")
+            description: qsTr("In the taskbar buttons' menu, to close an app that isn't responding right away")
+            trailing: Switch {
+                checked: Prefs.endTask
+                onToggled: Prefs.endTask = checked
+            }
+        }
+    }
+}

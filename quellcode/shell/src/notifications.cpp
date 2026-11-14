@@ -1,0 +1,438 @@
+// SPDX-FileCopyrightText: 2026 Brando Giuffrida
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "notifications.h"
+
+#include <QSettings>
+
+#include <QDBusArgument>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusMetaType>
+#include <QUrl>
+#include <QtDebug>
+
+namespace {
+
+constexpr int defaultTimeoutMs = 6000; // like Windows (about six seconds)
+constexpr int maxVisible = 4; // the oldest expire early
+
+// "image-data" (and the old "image_data" and "icon_data"): (iiibiiay).
+QImage decodeImage(const QVariant& value)
+{
+    if (!value.canConvert<QDBusArgument>()) {
+        return {};
+    }
+    const QDBusArgument argument = value.value<QDBusArgument>();
+    int width = 0;
+    int height = 0;
+    int rowStride = 0;
+    bool hasAlpha = false;
+    int bitsPerSample = 0;
+    int channels = 0;
+    QByteArray pixels;
+    argument.beginStructure();
+    argument >> width >> height >> rowStride >> hasAlpha >> bitsPerSample >> channels >> pixels;
+    argument.endStructure();
+    if (width <= 0 || height <= 0 || bitsPerSample != 8 || (channels != 3 && channels != 4)
+        || pixels.size() < qsizetype(rowStride) * (height - 1) + qsizetype(width) * channels) {
+        return {};
+    }
+    const QImage::Format format = channels == 4 ? QImage::Format_RGBA8888 : QImage::Format_RGB888;
+    return QImage(reinterpret_cast<const uchar*>(pixels.constData()), width, height, rowStride, format).copy();
+}
+
+// An icon for Image: file (path or file://) or theme name.
+QString iconSource(const QString& icon)
+{
+    if (icon.isEmpty()) {
+        return {};
+    }
+    if (icon.startsWith(QLatin1String("file://"))) {
+        return icon;
+    }
+    if (icon.startsWith(QLatin1Char('/'))) {
+        return QUrl::fromLocalFile(icon).toString();
+    }
+    return QStringLiteral("image://icon/") + QString::fromUtf8(QUrl::toPercentEncoding(icon));
+}
+
+} // namespace
+
+NotificationServer::NotificationServer(QObject* parent)
+    : QAbstractListModel(parent)
+{
+}
+
+NotificationServer::~NotificationServer() = default;
+
+bool NotificationServer::registerService()
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        return false;
+    }
+    if (!bus.registerObject(QStringLiteral("/org/freedesktop/Notifications"), this,
+            QDBusConnection::ExportScriptableSlots | QDBusConnection::ExportScriptableSignals)) {
+        return false;
+    }
+    if (!bus.registerService(QStringLiteral("org.freedesktop.Notifications"))) {
+        qInfo("mica-shell: another notification server is running (%s), notifications go to it",
+            qPrintable(bus.interface()->serviceOwner(QStringLiteral("org.freedesktop.Notifications")).value()));
+        bus.unregisterObject(QStringLiteral("/org/freedesktop/Notifications"));
+        return false;
+    }
+    return true;
+}
+
+// ---------------------------------------------------------------- model --
+
+int NotificationServer::rowCount(const QModelIndex& parent) const
+{
+    return parent.isValid() ? 0 : int(m_items.size());
+}
+
+QVariant NotificationServer::data(const QModelIndex& index, int role) const
+{
+    if (!index.isValid() || index.row() >= int(m_items.size())) {
+        return {};
+    }
+    const Notification& n = m_items[size_t(index.row())];
+    switch (role) {
+    case IdRole: return n.id;
+    case AppNameRole: return n.appName;
+    case IconRole: return n.icon;
+    case SummaryRole: return n.summary;
+    case BodyRole: return n.body;
+    case ActionsRole: return n.actions;
+    case HasDefaultActionRole: return n.hasDefault;
+    case CriticalRole: return n.critical;
+    }
+    return {};
+}
+
+QHash<int, QByteArray> NotificationServer::roleNames() const
+{
+    return {
+        { IdRole, "notificationId" },
+        { AppNameRole, "appName" },
+        { IconRole, "icon" },
+        { SummaryRole, "summary" },
+        { BodyRole, "body" },
+        { ActionsRole, "actions" },
+        { HasDefaultActionRole, "hasDefaultAction" },
+        { CriticalRole, "critical" },
+    };
+}
+
+int NotificationServer::rowOf(uint id) const
+{
+    for (size_t i = 0; i < m_items.size(); ++i) {
+        if (m_items[i].id == id) {
+            return int(i);
+        }
+    }
+    return -1;
+}
+
+// ------------------------------------------------------------------ QML --
+
+void NotificationServer::invoke(uint id, const QString& action)
+{
+    if (rowOf(id) < 0) {
+        return;
+    }
+    Q_EMIT ActionInvoked(id, action);
+    close(id, Reason::Dismissed);
+}
+
+void NotificationServer::dismiss(uint id)
+{
+    close(id, Reason::Dismissed);
+}
+
+void NotificationServer::collectPopups()
+{
+    std::vector<uint> ids;
+    for (const Notification& n : m_items) {
+        ids.push_back(n.id);
+    }
+    for (uint id : ids) {
+        close(id, Reason::Expired); // "expired": in the center, still alive
+    }
+}
+
+void NotificationServer::setHovered(bool hovered)
+{
+    // While being read they don't expire; when the mouse leaves they start
+    // over.
+    m_hovered = hovered;
+    for (Notification& n : m_items) {
+        if (n.timer) {
+            if (hovered) {
+                n.timer->stop();
+            } else {
+                n.timer->start();
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- D-Bus --
+
+QStringList NotificationServer::GetCapabilities()
+{
+    return { QStringLiteral("body"), QStringLiteral("body-markup"), QStringLiteral("body-hyperlinks"),
+        QStringLiteral("actions"), QStringLiteral("icon-static") };
+}
+
+QString NotificationServer::GetServerInformation(QString& vendor, QString& version, QString& spec_version)
+{
+    vendor = QStringLiteral("Mica");
+    version = QStringLiteral("0.1");
+    spec_version = QStringLiteral("1.2");
+    return QStringLiteral("Mica");
+}
+
+uint NotificationServer::Notify(const QString& app_name, uint replaces_id, const QString& app_icon,
+    const QString& summary, const QString& body, const QStringList& actions, const QVariantMap& hints,
+    int expire_timeout)
+{
+    const int existing = replaces_id ? rowOf(replaces_id) : -1;
+    const uint id = existing >= 0 ? replaces_id : m_nextId++;
+
+    Notification n;
+    n.id = id;
+    n.appName = app_name;
+    n.icon = iconFor(id, app_icon, hints);
+    n.summary = summary;
+    n.body = body;
+    n.hasDefault = false;
+    for (qsizetype i = 0; i + 1 < actions.size(); i += 2) {
+        if (actions[i] == QLatin1String("default")) {
+            n.hasDefault = true;
+        } else {
+            n.actions.append(QVariantMap { { QStringLiteral("key"), actions[i] }, { QStringLiteral("label"), actions[i + 1] } });
+        }
+    }
+    n.critical = hints.value(QStringLiteral("urgency")).toInt() == 2;
+    n.transient = hints.value(QStringLiteral("transient")).toBool();
+
+    // Already in the notification center (replaced): updated there.
+    if (const int old = replaces_id ? historyRow(replaces_id) : -1; old >= 0 && existing < 0) {
+        NotificationHistory::Item& item = m_history.m_items[size_t(old)];
+        item.icon = n.icon;
+        item.summary = n.summary;
+        item.body = n.body;
+        item.actions = n.actions;
+        item.hasDefault = n.hasDefault;
+        item.time = QDateTime::currentDateTime();
+        Q_EMIT m_history.dataChanged(m_history.index(old), m_history.index(old));
+        return id;
+    }
+    // Do not disturb: straight into the center, no popup (critical ones pass).
+    if (m_doNotDisturb && !n.critical) {
+        if (n.transient) {
+            Q_EMIT NotificationClosed(id, uint(Reason::Expired));
+        } else {
+            toHistory(n);
+        }
+        return id;
+    }
+
+    // Expiry: the requested one, or ours; 0 and critical ones stay.
+    const int timeout = expire_timeout < 0 ? defaultTimeoutMs : expire_timeout;
+    if (timeout > 0 && !n.critical) {
+        n.timer = std::make_unique<QTimer>();
+        n.timer->setSingleShot(true);
+        n.timer->setInterval(timeout);
+        connect(n.timer.get(), &QTimer::timeout, this, [this, id] { close(id, Reason::Expired); });
+        if (!m_hovered) {
+            n.timer->start();
+        }
+    }
+
+    if (existing >= 0) {
+        m_items[size_t(existing)] = std::move(n);
+        Q_EMIT dataChanged(index(existing), index(existing));
+    } else {
+        beginInsertRows({}, int(m_items.size()), int(m_items.size()));
+        m_items.push_back(std::move(n));
+        endInsertRows();
+        Q_EMIT countChanged();
+        while (int(m_items.size()) > maxVisible) {
+            close(m_items.front().id, Reason::Expired);
+        }
+    }
+    return id;
+}
+
+void NotificationServer::CloseNotification(uint id)
+{
+    close(id, Reason::Closed);
+}
+
+void NotificationServer::close(uint id, Reason reason)
+{
+    const int row = rowOf(id);
+    if (row < 0) {
+        // Maybe it's in the notification center (the app closes it, or it's
+        // closed from there).
+        if (const int old = historyRow(id); old >= 0) {
+            m_history.beginRemoveRows({}, old, old);
+            m_history.m_items.erase(m_history.m_items.begin() + old);
+            m_history.endRemoveRows();
+            Q_EMIT m_history.countChanged();
+            m_images.remove(id);
+            Q_EMIT NotificationClosed(id, uint(reason));
+        }
+        return;
+    }
+    // Expired from the popup: like on Windows it moves into the notification
+    // center, still alive (a click there runs its action).
+    const bool keep = reason == Reason::Expired && !m_items[size_t(row)].transient;
+    if (keep) {
+        toHistory(m_items[size_t(row)]);
+    }
+    beginRemoveRows({}, row, row);
+    m_items.erase(m_items.begin() + row);
+    endRemoveRows();
+    Q_EMIT countChanged();
+    if (!keep) {
+        m_images.remove(id);
+        Q_EMIT NotificationClosed(id, uint(reason));
+    }
+}
+
+void NotificationServer::toHistory(const Notification& n)
+{
+    m_history.beginInsertRows({}, 0, 0);
+    m_history.m_items.insert(m_history.m_items.begin(),
+        { n.id, n.appName, n.icon, n.summary, n.body, n.actions, n.hasDefault, QDateTime::currentDateTime() });
+    m_history.endInsertRows();
+    Q_EMIT m_history.countChanged();
+}
+
+int NotificationServer::historyRow(uint id) const
+{
+    for (size_t i = 0; i < m_history.m_items.size(); ++i) {
+        if (m_history.m_items[i].id == id) {
+            return int(i);
+        }
+    }
+    return -1;
+}
+
+void NotificationServer::setDoNotDisturb(bool on)
+{
+    if (on != m_doNotDisturb) {
+        m_doNotDisturb = on;
+        // Remembered, and shared with Settings (see config.cpp).
+        if (QSettings().value(QStringLiteral("notifications/doNotDisturb"), false).toBool() != on) {
+            QSettings().setValue(QStringLiteral("notifications/doNotDisturb"), on);
+        }
+        Q_EMIT doNotDisturbChanged();
+    }
+}
+
+void NotificationServer::invokeFromHistory(uint id, const QString& action)
+{
+    if (historyRow(id) >= 0) {
+        Q_EMIT ActionInvoked(id, action);
+        close(id, Reason::Dismissed);
+    }
+}
+
+void NotificationServer::dismissFromHistory(uint id)
+{
+    close(id, Reason::Dismissed);
+}
+
+void NotificationServer::clearHistory()
+{
+    std::vector<uint> ids;
+    for (const auto& item : m_history.m_items) {
+        ids.push_back(item.id);
+    }
+    for (uint id : ids) {
+        close(id, Reason::Dismissed);
+    }
+}
+
+// ---------------------------------------------------- NotificationHistory --
+
+int NotificationHistory::rowCount(const QModelIndex& parent) const
+{
+    return parent.isValid() ? 0 : int(m_items.size());
+}
+
+QVariant NotificationHistory::data(const QModelIndex& index, int role) const
+{
+    if (!index.isValid() || index.row() >= int(m_items.size())) {
+        return {};
+    }
+    const Item& n = m_items[size_t(index.row())];
+    switch (role) {
+    case NotificationServer::IdRole: return n.id;
+    case NotificationServer::AppNameRole: return n.appName;
+    case NotificationServer::IconRole: return n.icon;
+    case NotificationServer::SummaryRole: return n.summary;
+    case NotificationServer::BodyRole: return n.body;
+    case NotificationServer::ActionsRole: return n.actions;
+    case NotificationServer::HasDefaultActionRole: return n.hasDefault;
+    case Qt::UserRole + 100: return n.time;
+    default: return {};
+    }
+}
+
+QHash<int, QByteArray> NotificationHistory::roleNames() const
+{
+    return {
+        { NotificationServer::IdRole, "notificationId" },
+        { NotificationServer::AppNameRole, "appName" },
+        { NotificationServer::IconRole, "icon" },
+        { NotificationServer::SummaryRole, "summary" },
+        { NotificationServer::BodyRole, "body" },
+        { NotificationServer::ActionsRole, "actions" },
+        { NotificationServer::HasDefaultActionRole, "hasDefaultAction" },
+        { Qt::UserRole + 100, "time" },
+    };
+}
+
+QString NotificationServer::iconFor(uint id, const QString& appIcon, const QVariantMap& hints)
+{
+    // In order of preference (notification spec, 1.2).
+    for (const char* key : { "image-data", "image_data", "icon_data" }) {
+        const QImage image = decodeImage(hints.value(QLatin1String(key)));
+        if (!image.isNull()) {
+            m_images.insert(id, image);
+            static uint serial = 0;
+            return QStringLiteral("image://notification/%1/%2").arg(id).arg(++serial); // new at every replacement
+        }
+    }
+    for (const char* key : { "image-path", "image_path" }) {
+        const QString path = hints.value(QLatin1String(key)).toString();
+        if (!path.isEmpty()) {
+            return iconSource(path);
+        }
+    }
+    if (!appIcon.isEmpty()) {
+        return iconSource(appIcon);
+    }
+    const QString entry = hints.value(QStringLiteral("desktop-entry")).toString();
+    return iconSource(entry.isEmpty() ? QStringLiteral("dialog-information") : entry);
+}
+
+// ----------------------------------------------------------------- images --
+
+QImage NotificationImageProvider::requestImage(const QString& id, QSize* size, const QSize& requestedSize)
+{
+    const QImage image = m_server->image(id.section(QLatin1Char('/'), 0, 0).toUInt());
+    if (size) {
+        *size = image.size();
+    }
+    if (image.isNull() || !requestedSize.isValid()) {
+        return image;
+    }
+    return image.scaled(requestedSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+}

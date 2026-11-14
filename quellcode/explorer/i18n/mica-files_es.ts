@@ -1,0 +1,1169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="es_ES" sourcelanguage="en">
+<context>
+    <name>AddressBar</name>
+    <message>
+        <source>Home</source>
+        <translation>Inicio</translation>
+    </message>
+    <message>
+        <source>This PC</source>
+        <translation>Este equipo</translation>
+    </message>
+    <message>
+        <source>Recycle Bin</source>
+        <translation>Papelera de reciclaje</translation>
+    </message>
+    <message>
+        <source>Local Disk</source>
+        <translation>Disco local</translation>
+    </message>
+    <message>
+        <source>Back (Alt+Left Arrow)</source>
+        <translation>Atrás (Alt+Flecha izquierda)</translation>
+    </message>
+    <message>
+        <source>Forward (Alt+Right Arrow)</source>
+        <translation>Adelante (Alt+Flecha derecha)</translation>
+    </message>
+    <message>
+        <source>Up (Alt+Up Arrow)</source>
+        <translation>Subir (Alt+Flecha arriba)</translation>
+    </message>
+    <message>
+        <source>Refresh (F5)</source>
+        <translation>Actualizar (F5)</translation>
+    </message>
+    <message>
+        <source>No folders</source>
+        <translation>No hay carpetas</translation>
+    </message>
+    <message>
+        <source>Can&apos;t find &quot;</source>
+        <translation>No se encuentra &quot;</translation>
+    </message>
+    <message>
+        <source>&quot;. Check the spelling and try again.</source>
+        <translation>&quot;. Comprueba la ortografía e inténtalo de nuevo.</translation>
+    </message>
+    <message>
+        <source>Search &quot;%1&quot;</source>
+        <translation>Buscar &quot;%1&quot;</translation>
+    </message>
+</context>
+<context>
+    <name>CommandBar</name>
+    <message>
+        <source>New</source>
+        <translation>Nuevo</translation>
+    </message>
+    <message>
+        <source>Cut (Ctrl+X)</source>
+        <translation>Cortar (Ctrl+X)</translation>
+    </message>
+    <message>
+        <source>Copy (Ctrl+C)</source>
+        <translation>Copiar (Ctrl+C)</translation>
+    </message>
+    <message>
+        <source>Paste (Ctrl+V)</source>
+        <translation>Pegar (Ctrl+V)</translation>
+    </message>
+    <message>
+        <source>Rename (F2)</source>
+        <translation>Cambiar nombre (F2)</translation>
+    </message>
+    <message>
+        <source>Share</source>
+        <translation>Compartir</translation>
+    </message>
+    <message>
+        <source>Delete (Del)</source>
+        <translation>Eliminar (Supr)</translation>
+    </message>
+    <message>
+        <source>Empty Recycle Bin</source>
+        <translation>Vaciar la Papelera de reciclaje</translation>
+    </message>
+    <message>
+        <source>Restore the selected items</source>
+        <translation>Restaurar los elementos seleccionados</translation>
+    </message>
+    <message>
+        <source>Sort</source>
+        <translation>Ordenar</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Ver</translation>
+    </message>
+    <message>
+        <source>See more</source>
+        <translation>Ver más</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Detalles</translation>
+    </message>
+    <message>
+        <source>Details pane (Alt+Shift+P)</source>
+        <translation>Panel de detalles (Alt+Mayús+P)</translation>
+    </message>
+</context>
+<context>
+    <name>Desktop</name>
+    <message>
+        <source> - Shortcut.</source>
+        <translation> - Acceso directo.</translation>
+    </message>
+    <message>
+        <source> - Shortcut</source>
+        <translation> - Acceso directo</translation>
+    </message>
+    <message>
+        <source>Can&apos;t find the file &quot;%1&quot;.</source>
+        <translation>No se encuentra el archivo &quot;%1&quot;.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t create the shortcut here.</source>
+        <translation>No se pudo crear el acceso directo aquí.</translation>
+    </message>
+</context>
+<context>
+    <name>DetailsView</name>
+    <message>
+        <source>Name</source>
+        <translation>Nombre</translation>
+    </message>
+    <message>
+        <source>Location</source>
+        <translation>Ubicación</translation>
+    </message>
+    <message>
+        <source>Original location</source>
+        <translation>Ubicación original</translation>
+    </message>
+    <message>
+        <source>Date modified</source>
+        <translation>Fecha de modificación</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Tipo</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Tamaño</translation>
+    </message>
+    <message>
+        <source>No items match your search.</source>
+        <translation>Ningún elemento coincide con la búsqueda.</translation>
+    </message>
+    <message>
+        <source>This folder is empty.</source>
+        <translation>Esta carpeta está vacía.</translation>
+    </message>
+    <message>
+        <source>Can&apos;t find this folder.</source>
+        <translation>No se encuentra esta carpeta.</translation>
+    </message>
+</context>
+<context>
+    <name>Dialog</name>
+    <message>
+        <source>OK</source>
+        <translation>Aceptar</translation>
+    </message>
+</context>
+<context>
+    <name>Files</name>
+    <message>
+        <source>A drive is being ejected or the transfer lock is unavailable. Try again.</source>
+        <translation>Se está expulsando una unidad o el bloqueo de transferencia no está disponible. Inténtalo de nuevo.</translation>
+    </message>
+    <message>
+        <source>Invalid transfer request.</source>
+        <translation>Solicitud de transferencia no válida.</translation>
+    </message>
+    <message>
+        <source>The destination folder does not exist.</source>
+        <translation>La carpeta de destino no existe.</translation>
+    </message>
+    <message>
+        <source>The source files are no longer available.</source>
+        <translation>Los archivos de origen ya no están disponibles.</translation>
+    </message>
+    <message>
+        <source>Could not open the file transfer window.</source>
+        <translation>No se pudo abrir la ventana de transferencia de archivos.</translation>
+    </message>
+    <message>
+        <source>This drive is being ejected. Wait for ejection to finish before transferring files.</source>
+        <translation>Se está expulsando esta unidad. Espera a que finalice la expulsión antes de transferir archivos.</translation>
+    </message>
+    <message>
+        <source>Drive ejection is already in progress.</source>
+        <translation>Ya hay una expulsión de unidad en curso.</translation>
+    </message>
+    <message>
+        <source>A file transfer is using this drive. Wait for it to finish or cancel it before ejecting.</source>
+        <translation>Una transferencia de archivos está usando esta unidad. Espera a que termine o cancélala antes de expulsar.</translation>
+    </message>
+    <message>
+        <source> - Copy.</source>
+        <translation> - Copia.</translation>
+    </message>
+    <message>
+        <source> - Copy</source>
+        <translation> - Copia</translation>
+    </message>
+    <message>
+        <source>1 item</source>
+        <translation>1 elemento</translation>
+    </message>
+    <message>
+        <source>%1 items</source>
+        <translation>%1 elementos</translation>
+    </message>
+    <message>
+        <source>Moving %1 to %2</source>
+        <translation>Moviendo %1 a %2</translation>
+    </message>
+    <message>
+        <source>Copying %1 to %2</source>
+        <translation>Copiando %1 a %2</translation>
+    </message>
+    <message>
+        <source>Done: %1 to %2</source>
+        <translation>Completado: %1 a %2</translation>
+    </message>
+    <message>
+        <source>Move</source>
+        <translation>Mover</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copiar</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t create the link %1</source>
+        <translation>No se pudo crear el enlace %1</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t create the folder %1</source>
+        <translation>No se pudo crear la carpeta %1</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t read %1</source>
+        <translation>No se pudo leer %1</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t write to %1</source>
+        <translation>No se pudo escribir en %1</translation>
+    </message>
+    <message>
+        <source>Error reading %1</source>
+        <translation>Error al leer %1</translation>
+    </message>
+    <message>
+        <source>Out of space or error writing %1</source>
+        <translation>Espacio insuficiente o error al escribir %1</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t write %1</source>
+        <translation>No se pudo escribir %1</translation>
+    </message>
+    <message>
+        <source>Replaced %1, but couldn&apos;t remove the old item at %2</source>
+        <translation>Se reemplazó %1, pero no se pudo quitar el elemento antiguo en %2</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t remove the temporary item %1</source>
+        <translation>No se pudo quitar el elemento temporal %1</translation>
+    </message>
+    <message>
+        <source>Copied %1, but couldn&apos;t remove the source %2</source>
+        <translation>Se copió %1, pero no se pudo quitar el origen %2</translation>
+    </message>
+    <message>
+        <source>The destination folder is inside the source folder.</source>
+        <translation>La carpeta de destino está dentro de la carpeta de origen.</translation>
+    </message>
+    <message>
+        <source>Canceled</source>
+        <translation>Cancelado</translation>
+    </message>
+    <message>
+        <source>“%1” is a program, but it can&apos;t be run. In Properties, turn on “Allow executing as a program”.</source>
+        <translation>«%1» es un programa, pero no se puede ejecutar. En Propiedades, activa «Permitir ejecutar como programa».</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t start “%1”.</source>
+        <translation>No se pudo iniciar «%1».</translation>
+    </message>
+    <message>
+        <source>New folder</source>
+        <translation>Nueva carpeta</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t create a folder here.</source>
+        <translation>No se pudo crear una carpeta aquí.</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Nuevo</translation>
+    </message>
+    <message>
+        <source>New Text Document.txt</source>
+        <translation>Nuevo documento de texto.txt</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t create a file here.</source>
+        <translation>No se pudo crear un archivo aquí.</translation>
+    </message>
+    <message>
+        <source>!A name can&apos;t contain the / character</source>
+        <translation>!Un nombre no puede contener el carácter /</translation>
+    </message>
+    <message>
+        <source>!This folder already contains an item named &quot;%1&quot;.</source>
+        <translation>!Esta carpeta ya contiene un elemento llamado &quot;%1&quot;.</translation>
+    </message>
+    <message>
+        <source>!Couldn&apos;t rename &quot;%1&quot;.</source>
+        <translation>!No se pudo cambiar el nombre de &quot;%1&quot;.</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Cambiar nombre</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Eliminar</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t move &quot;%1&quot; to the Recycle Bin.</source>
+        <translation>No se pudo mover &quot;%1&quot; a la Papelera de reciclaje.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t delete &quot;%1&quot;.</source>
+        <translation>No se pudo eliminar &quot;%1&quot;.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t empty the Recycle Bin (%1 items could not be deleted).</source>
+        <translation>No se pudo vaciar la Papelera de reciclaje (no se pudieron eliminar %1 elementos).</translation>
+    </message>
+    <message>
+        <source>Compress</source>
+        <translation>Comprimir</translation>
+    </message>
+    <message>
+        <source>Extract</source>
+        <translation>Extraer</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t create a shortcut to &quot;%1&quot;.</source>
+        <translation>No se pudo crear un acceso directo a &quot;%1&quot;.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t create shortcuts here.</source>
+        <translation>No se pudieron crear accesos directos aquí.</translation>
+    </message>
+    <message>
+        <source>File folder</source>
+        <translation>Carpeta de archivos</translation>
+    </message>
+    <message>
+        <source>Application</source>
+        <translation>Aplicación</translation>
+    </message>
+    <message>
+        <source>%1 bytes</source>
+        <translation>%1 bytes</translation>
+    </message>
+    <message>
+        <source>Local Disk</source>
+        <translation>Disco local</translation>
+    </message>
+    <message>
+        <source>Recycle Bin</source>
+        <translation>Papelera de reciclaje</translation>
+    </message>
+    <message>
+        <source>Volume of </source>
+        <translation>Volumen de </translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t open the drive: </source>
+        <translation>No se pudo abrir la unidad: </translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t find the drive.</source>
+        <translation>No se encontró la unidad.</translation>
+    </message>
+    <message>
+        <source>The drive is in use: close any open files and try again.</source>
+        <translation>La unidad está en uso: cierra los archivos abiertos e inténtalo de nuevo.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t eject the drive: </source>
+        <translation>No se pudo expulsar la unidad: </translation>
+    </message>
+    <message>
+        <source>Select a file</source>
+        <translation>Seleccionar un archivo</translation>
+    </message>
+    <message>
+        <source>Save as</source>
+        <translation>Guardar como</translation>
+    </message>
+    <message>
+        <source>Select a folder</source>
+        <translation>Seleccionar una carpeta</translation>
+    </message>
+    <message>
+        <source>File:</source>
+        <translation>Archivo:</translation>
+    </message>
+    <message>
+        <source>File name:</source>
+        <translation>Nombre de archivo:</translation>
+    </message>
+    <message>
+        <source>Folder:</source>
+        <translation>Carpeta:</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Abrir</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Guardar</translation>
+    </message>
+    <message>
+        <source>Select folder</source>
+        <translation>Seleccionar carpeta</translation>
+    </message>
+</context>
+<context>
+    <name>HomePage</name>
+    <message>
+        <source>&amp;Open</source>
+        <translation>&amp;Abrir</translation>
+    </message>
+    <message>
+        <source>Open file &amp;location</source>
+        <translation>Abrir &amp;ubicación del archivo</translation>
+    </message>
+    <message>
+        <source>Remove from &amp;Favorites</source>
+        <translation>Quitar de &amp;Favoritos</translation>
+    </message>
+    <message>
+        <source>Add to &amp;Favorites</source>
+        <translation>Agregar a &amp;Favoritos</translation>
+    </message>
+    <message>
+        <source>&amp;Share</source>
+        <translation>&amp;Compartir</translation>
+    </message>
+    <message>
+        <source>Copy as &amp;path</source>
+        <translation>Copiar como &amp;ruta</translation>
+    </message>
+    <message>
+        <source>P&amp;roperties</source>
+        <translation>P&amp;ropiedades</translation>
+    </message>
+    <message>
+        <source>Quick access</source>
+        <translation>Acceso rápido</translation>
+    </message>
+    <message>
+        <source>Pinned</source>
+        <translation>Anclado</translation>
+    </message>
+    <message>
+        <source>Open in new &amp;tab</source>
+        <translation>Abrir en una &amp;pestaña nueva</translation>
+    </message>
+    <message>
+        <source>&amp;Unpin from Quick access</source>
+        <translation>&amp;Desanclar de Acceso rápido</translation>
+    </message>
+    <message>
+        <source>Favorites</source>
+        <translation>Favoritos</translation>
+    </message>
+    <message>
+        <source>After you&apos;ve added some files to Favorites, we&apos;ll show them here.</source>
+        <translation>Cuando agregues archivos a Favoritos, se mostrarán aquí.</translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <translation>Recientes</translation>
+    </message>
+    <message>
+        <source>Files you&apos;ve opened recently will show up here.</source>
+        <translation>Los archivos que hayas abierto recientemente aparecerán aquí.</translation>
+    </message>
+</context>
+<context>
+    <name>IconView</name>
+    <message>
+        <source>No items match your search.</source>
+        <translation>Ningún elemento coincide con la búsqueda.</translation>
+    </message>
+    <message>
+        <source>This folder is empty.</source>
+        <translation>Esta carpeta está vacía.</translation>
+    </message>
+    <message>
+        <source>Can&apos;t find this folder.</source>
+        <translation>No se encuentra esta carpeta.</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <source>File transfer in progress</source>
+        <translation>Transferencia de archivos en curso</translation>
+    </message>
+    <message>
+        <source>Keep copying</source>
+        <translation>Seguir copiando</translation>
+    </message>
+    <message>
+        <source>File Manager</source>
+        <translation>Administrador de archivos</translation>
+    </message>
+    <message>
+        <source>&amp;Duplicate tab</source>
+        <translation>&amp;Duplicar pestaña</translation>
+    </message>
+    <message>
+        <source>Move to new &amp;window</source>
+        <translation>Mover a una &amp;ventana nueva</translation>
+    </message>
+    <message>
+        <source>&amp;Close tab</source>
+        <translation>&amp;Cerrar pestaña</translation>
+    </message>
+    <message>
+        <source>Close &amp;other tabs</source>
+        <translation>Cerrar &amp;otras pestañas</translation>
+    </message>
+    <message>
+        <source>Files are still being copied or moved. Keep File Manager open until they finish, or cancel the transfer first.</source>
+        <translation>Los archivos aún se están copiando o moviendo. Mantén abierto el Administrador de archivos hasta que terminen o cancela primero la transferencia.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Replace or skip files</source>
+        <translation>Reemplazar u omitir archivos</translation>
+    </message>
+    <message>
+        <source>The destination already has a file named &quot;</source>
+        <translation>El destino ya tiene un archivo llamado &quot;</translation>
+    </message>
+    <message>
+        <source>The destination already has </source>
+        <translation>El destino ya tiene </translation>
+    </message>
+    <message>
+        <source> files with the same name (&quot;</source>
+        <translation> archivos con el mismo nombre (&quot;</translation>
+    </message>
+    <message>
+        <source>&quot; and others).</source>
+        <translation>&quot; y otros).</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Reemplazar</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>Omitir</translation>
+    </message>
+    <message>
+        <source>Keep both</source>
+        <translation>Conservar ambos</translation>
+    </message>
+</context>
+<context>
+    <name>NavPane</name>
+    <message>
+        <source>&amp;Open</source>
+        <translation>&amp;Abrir</translation>
+    </message>
+    <message>
+        <source>Open in new &amp;tab</source>
+        <translation>Abrir en una &amp;pestaña nueva</translation>
+    </message>
+    <message>
+        <source>Open in new &amp;window</source>
+        <translation>Abrir en una &amp;ventana nueva</translation>
+    </message>
+    <message>
+        <source>&amp;Unpin from Quick access</source>
+        <translation>&amp;Desanclar de Acceso rápido</translation>
+    </message>
+    <message>
+        <source>Pin to &amp;Quick access</source>
+        <translation>Anclar a &amp;Acceso rápido</translation>
+    </message>
+    <message>
+        <source>Open in &amp;Terminal</source>
+        <translation>Abrir en &amp;Terminal</translation>
+    </message>
+    <message>
+        <source>E&amp;ject</source>
+        <translation>E&amp;xpulsar</translation>
+    </message>
+    <message>
+        <source>P&amp;roperties</source>
+        <translation>P&amp;ropiedades</translation>
+    </message>
+    <message>
+        <source>&amp;Empty Recycle Bin</source>
+        <translation>&amp;Vaciar la Papelera de reciclaje</translation>
+    </message>
+    <message>
+        <source>This PC</source>
+        <translation>Este equipo</translation>
+    </message>
+    <message>
+        <source>Recycle Bin</source>
+        <translation>Papelera de reciclaje</translation>
+    </message>
+</context>
+<context>
+    <name>PeekMedia</name>
+    <message>
+        <source>Back 10 seconds</source>
+        <translation>Retroceder 10 segundos</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pausar</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Reproducir</translation>
+    </message>
+    <message>
+        <source>Forward 10 seconds</source>
+        <translation>Avanzar 10 segundos</translation>
+    </message>
+    <message>
+        <source>Speed</source>
+        <translation>Velocidad</translation>
+    </message>
+    <message>
+        <source>Unmute</source>
+        <translation>Activar sonido</translation>
+    </message>
+    <message>
+        <source>Mute</source>
+        <translation>Silenciar</translation>
+    </message>
+</context>
+<context>
+    <name>PickerBar</name>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+</context>
+<context>
+    <name>PreviewPane</name>
+    <message>
+        <source> items selected</source>
+        <translation> elementos seleccionados</translation>
+    </message>
+    <message>
+        <source>Select a file to preview.</source>
+        <translation>Selecciona un archivo para obtener una vista previa.</translation>
+    </message>
+    <message>
+        <source>No preview available.</source>
+        <translation>No hay vista previa disponible.</translation>
+    </message>
+    <message>
+        <source>Total size: </source>
+        <translation>Tamaño total: </translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation>Propiedades</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Tamaño</translation>
+    </message>
+    <message>
+        <source>Dimensions</source>
+        <translation>Dimensiones</translation>
+    </message>
+    <message>
+        <source> x </source>
+        <translation> x </translation>
+    </message>
+    <message>
+        <source>Items</source>
+        <translation>Elementos</translation>
+    </message>
+    <message>
+        <source>Date modified</source>
+        <translation>Fecha de modificación</translation>
+    </message>
+    <message>
+        <source>Date created</source>
+        <translation>Fecha de creación</translation>
+    </message>
+    <message>
+        <source>Target</source>
+        <translation>Destino</translation>
+    </message>
+    <message>
+        <source>Location</source>
+        <translation>Ubicación</translation>
+    </message>
+</context>
+<context>
+    <name>QuickPeek</name>
+    <message>
+        <source> items, </source>
+        <translation> elementos, </translation>
+    </message>
+    <message>
+        <source>Previous page (Page Up)</source>
+        <translation>Página anterior (Re Pág)</translation>
+    </message>
+    <message>
+        <source>Next page (Page Down)</source>
+        <translation>Página siguiente (Av Pág)</translation>
+    </message>
+    <message>
+        <source> x </source>
+        <translation> x </translation>
+    </message>
+    <message>
+        <source>first 64 KB</source>
+        <translation>primeros 64 KB</translation>
+    </message>
+</context>
+<context>
+    <name>StatusBar</name>
+    <message>
+        <source>item</source>
+        <translation>elemento</translation>
+    </message>
+    <message>
+        <source>items</source>
+        <translation>elementos</translation>
+    </message>
+    <message>
+        <source>item selected</source>
+        <translation>elemento seleccionado</translation>
+    </message>
+    <message>
+        <source>items selected</source>
+        <translation>elementos seleccionados</translation>
+    </message>
+    <message>
+        <source>      Loading...</source>
+        <translation>      Cargando...</translation>
+    </message>
+</context>
+<context>
+    <name>Switch</name>
+    <message>
+        <source>On</source>
+        <translation>Activado</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Desactivado</translation>
+    </message>
+</context>
+<context>
+    <name>System</name>
+    <message>
+        <source>; echo; read -r -p &apos;Press Enter to close&apos; _</source>
+        <translation>; echo; read -r -p &apos;Press Enter to close&apos; _</translation>
+    </message>
+</context>
+<context>
+    <name>TabPage</name>
+    <message>
+        <source>Home</source>
+        <translation>Inicio</translation>
+    </message>
+    <message>
+        <source>This PC</source>
+        <translation>Este equipo</translation>
+    </message>
+    <message>
+        <source>these </source>
+        <translation>estos </translation>
+    </message>
+    <message>
+        <source> items</source>
+        <translation> elementos</translation>
+    </message>
+    <message>
+        <source>Permanently delete </source>
+        <translation>Eliminar permanentemente </translation>
+    </message>
+    <message>
+        <source>This can&apos;t be undone.</source>
+        <translation>Esta acción no se puede deshacer.</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Eliminar</translation>
+    </message>
+    <message>
+        <source>Empty the Recycle Bin?</source>
+        <translation>¿Vaciar la Papelera de reciclaje?</translation>
+    </message>
+    <message>
+        <source>All the items in the Recycle Bin will be permanently deleted.</source>
+        <translation>Todos los elementos de la Papelera de reciclaje se eliminarán permanentemente.</translation>
+    </message>
+    <message>
+        <source>Empty</source>
+        <translation>Vaciar</translation>
+    </message>
+    <message>
+        <source>&amp;Folder</source>
+        <translation>&amp;Carpeta</translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+N</source>
+        <translation>Ctrl+Mayús+N</translation>
+    </message>
+    <message>
+        <source>&amp;Shortcut</source>
+        <translation>&amp;Acceso directo</translation>
+    </message>
+    <message>
+        <source>&amp;Text Document</source>
+        <translation>&amp;Documento de texto</translation>
+    </message>
+    <message>
+        <source>&amp;Name</source>
+        <translation>&amp;Nombre</translation>
+    </message>
+    <message>
+        <source>&amp;Date modified</source>
+        <translation>&amp;Fecha de modificación</translation>
+    </message>
+    <message>
+        <source>&amp;Type</source>
+        <translation>&amp;Tipo</translation>
+    </message>
+    <message>
+        <source>Si&amp;ze</source>
+        <translation>Tama&amp;ño</translation>
+    </message>
+    <message>
+        <source>&amp;Ascending</source>
+        <translation>&amp;Ascendente</translation>
+    </message>
+    <message>
+        <source>D&amp;escending</source>
+        <translation>D&amp;escendente</translation>
+    </message>
+    <message>
+        <source>&amp;Large icons</source>
+        <translation>Iconos &amp;grandes</translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+2</source>
+        <translation>Ctrl+Mayús+2</translation>
+    </message>
+    <message>
+        <source>&amp;Medium icons</source>
+        <translation>Iconos &amp;medianos</translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+3</source>
+        <translation>Ctrl+Mayús+3</translation>
+    </message>
+    <message>
+        <source>&amp;Small icons</source>
+        <translation>Iconos &amp;pequeños</translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+4</source>
+        <translation>Ctrl+Mayús+4</translation>
+    </message>
+    <message>
+        <source>&amp;Details</source>
+        <translation>&amp;Detalles</translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+6</source>
+        <translation>Ctrl+Mayús+6</translation>
+    </message>
+    <message>
+        <source>S&amp;how</source>
+        <translation>M&amp;ostrar</translation>
+    </message>
+    <message>
+        <source>&amp;Preview pane</source>
+        <translation>Panel de &amp;vista previa</translation>
+    </message>
+    <message>
+        <source>&amp;Details pane</source>
+        <translation>Panel de &amp;detalles</translation>
+    </message>
+    <message>
+        <source>Alt+Shift+P</source>
+        <translation>Alt+Mayús+P</translation>
+    </message>
+    <message>
+        <source>&amp;Hidden items</source>
+        <translation>Elementos &amp;ocultos</translation>
+    </message>
+    <message>
+        <source>Select &amp;all</source>
+        <translation>Seleccionar &amp;todo</translation>
+    </message>
+    <message>
+        <source>Select &amp;none</source>
+        <translation>Seleccionar &amp;nada</translation>
+    </message>
+    <message>
+        <source>&amp;Invert selection</source>
+        <translation>&amp;Invertir selección</translation>
+    </message>
+    <message>
+        <source>Open in &amp;Terminal</source>
+        <translation>Abrir en &amp;Terminal</translation>
+    </message>
+    <message>
+        <source>P&amp;roperties</source>
+        <translation>P&amp;ropiedades</translation>
+    </message>
+    <message>
+        <source>Alt+Enter</source>
+        <translation>Alt+Entrar</translation>
+    </message>
+    <message>
+        <source>&amp;Restore</source>
+        <translation>&amp;Restaurar</translation>
+    </message>
+    <message>
+        <source>Cu&amp;t</source>
+        <translation>Cor&amp;tar</translation>
+    </message>
+    <message>
+        <source>&amp;Delete permanently</source>
+        <translation>&amp;Eliminar permanentemente</translation>
+    </message>
+    <message>
+        <source>Del</source>
+        <translation>Supr</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Cortar</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copiar</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Cambiar nombre</translation>
+    </message>
+    <message>
+        <source>Share</source>
+        <translation>Compartir</translation>
+    </message>
+    <message>
+        <source>&amp;Open</source>
+        <translation>&amp;Abrir</translation>
+    </message>
+    <message>
+        <source>Enter</source>
+        <translation>Entrar</translation>
+    </message>
+    <message>
+        <source>Open in new &amp;tab</source>
+        <translation>Abrir en una &amp;pestaña nueva</translation>
+    </message>
+    <message>
+        <source>Open in new &amp;window</source>
+        <translation>Abrir en una &amp;ventana nueva</translation>
+    </message>
+    <message>
+        <source>Choose another app</source>
+        <translation>Elegir otra aplicación</translation>
+    </message>
+    <message>
+        <source>Open &amp;with</source>
+        <translation>Abrir &amp;con</translation>
+    </message>
+    <message>
+        <source>Open file &amp;location</source>
+        <translation>Abrir &amp;ubicación del archivo</translation>
+    </message>
+    <message>
+        <source>Remove from &amp;Favorites</source>
+        <translation>Quitar de &amp;Favoritos</translation>
+    </message>
+    <message>
+        <source>Add to &amp;Favorites</source>
+        <translation>Agregar a &amp;Favoritos</translation>
+    </message>
+    <message>
+        <source>Unpin from &amp;Quick access</source>
+        <translation>Desanclar de &amp;Acceso rápido</translation>
+    </message>
+    <message>
+        <source>Pin to &amp;Quick access</source>
+        <translation>Anclar a &amp;Acceso rápido</translation>
+    </message>
+    <message>
+        <source>Extract &amp;all...</source>
+        <translation>Extraer &amp;todo...</translation>
+    </message>
+    <message>
+        <source>Co&amp;mpress to</source>
+        <translation>Co&amp;mprimir en</translation>
+    </message>
+    <message>
+        <source>&amp;ZIP file</source>
+        <translation>Archivo &amp;ZIP</translation>
+    </message>
+    <message>
+        <source>&amp;7z file</source>
+        <translation>Archivo &amp;7z</translation>
+    </message>
+    <message>
+        <source>&amp;TAR file</source>
+        <translation>Archivo &amp;TAR</translation>
+    </message>
+    <message>
+        <source>Copy as &amp;path</source>
+        <translation>Copiar como &amp;ruta</translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+C</source>
+        <translation>Ctrl+Mayús+C</translation>
+    </message>
+    <message>
+        <source>Show more options</source>
+        <translation>Mostrar más opciones</translation>
+    </message>
+    <message>
+        <source>Shift+F10</source>
+        <translation>Mayús+F10</translation>
+    </message>
+    <message>
+        <source>&amp;Copy</source>
+        <translation>&amp;Copiar</translation>
+    </message>
+    <message>
+        <source>Create &amp;shortcut</source>
+        <translation>Crear &amp;acceso directo</translation>
+    </message>
+    <message>
+        <source>&amp;Delete</source>
+        <translation>&amp;Eliminar</translation>
+    </message>
+    <message>
+        <source>Re&amp;name</source>
+        <translation>Cambiar no&amp;mbre</translation>
+    </message>
+    <message>
+        <source>&amp;View</source>
+        <translation>&amp;Ver</translation>
+    </message>
+    <message>
+        <source>S&amp;ort by</source>
+        <translation>Ordenar &amp;por</translation>
+    </message>
+    <message>
+        <source>R&amp;efresh</source>
+        <translation>Actualiza&amp;r</translation>
+    </message>
+    <message>
+        <source>&amp;Empty Recycle Bin</source>
+        <translation>&amp;Vaciar la Papelera de reciclaje</translation>
+    </message>
+    <message>
+        <source>&amp;Undo </source>
+        <translation>&amp;Deshacer </translation>
+    </message>
+    <message>
+        <source>&amp;Paste</source>
+        <translation>&amp;Pegar</translation>
+    </message>
+    <message>
+        <source>&amp;New</source>
+        <translation>&amp;Nuevo</translation>
+    </message>
+    <message>
+        <source>Paste &amp;shortcut</source>
+        <translation>Pegar &amp;acceso directo</translation>
+    </message>
+    <message>
+        <source> drives</source>
+        <translation> unidades</translation>
+    </message>
+</context>
+<context>
+    <name>ThisPcPage</name>
+    <message>
+        <source>Folders</source>
+        <translation>Carpetas</translation>
+    </message>
+    <message>
+        <source>Devices and drives</source>
+        <translation>Dispositivos y unidades</translation>
+    </message>
+    <message>
+        <source>Opening...</source>
+        <translation>Abriendo...</translation>
+    </message>
+    <message>
+        <source>, not opened yet</source>
+        <translation>, aún no abierto</translation>
+    </message>
+    <message>
+        <source> free of </source>
+        <translation> libres de </translation>
+    </message>
+    <message>
+        <source>&amp;Open</source>
+        <translation>&amp;Abrir</translation>
+    </message>
+    <message>
+        <source>Open in new &amp;tab</source>
+        <translation>Abrir en una &amp;pestaña nueva</translation>
+    </message>
+    <message>
+        <source>Open in &amp;Terminal</source>
+        <translation>Abrir en &amp;Terminal</translation>
+    </message>
+    <message>
+        <source>E&amp;ject</source>
+        <translation>E&amp;xpulsar</translation>
+    </message>
+    <message>
+        <source>P&amp;roperties</source>
+        <translation>P&amp;ropiedades</translation>
+    </message>
+</context>
+</TS>

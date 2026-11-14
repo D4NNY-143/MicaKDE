@@ -1,0 +1,16 @@
+build/
+build-*/
+.cache/
+compile_commands.json
+*.user
+
+# Personal scripts for testing from a VT
+/start*.sh
+/logs/
+
+# What makepkg leaves next to the PKGBUILD
+/packaging/arch/src/
+/packaging/arch/pkg/
+/packaging/arch/mica/
+/packaging/arch/*.pkg.tar.*
+__pycache__/

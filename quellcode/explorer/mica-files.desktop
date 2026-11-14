@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Brando Giuffrida
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[Desktop Entry]
+Type=Application
+Name=File Manager
+Name[de]=Dateimanager
+Name[it]=Gestore di file
+GenericName=File Manager
+GenericName[de]=Dateimanager
+GenericName[it]=Gestore di file
+Comment=Browse and organize files and folders
+Comment[de]=Dateien und Ordner ansehen und ordnen
+Comment[it]=Sfoglia e organizza file e cartelle
+Exec=mica-files %U
+Icon=system-file-manager
+Categories=System;FileTools;FileManager;
+MimeType=inode/directory;x-directory/normal;x-scheme-handler/trash;application/zip;application/x-tar;application/x-compressed-tar;application/x-7z-compressed;application/x-rar;application/vnd.rar;application/gzip;application/x-bzip2;application/x-xz;application/zstd;application/x-lzma;application/x-lz4;application/x-lzip;application/vnd.debian.binary-package;application/x-desktop;application/x-executable;application/x-shellscript;
+Keywords=files;folders;explorer;browse;
+Keywords[it]=file;cartelle;esplora;explorer;
+StartupNotify=true

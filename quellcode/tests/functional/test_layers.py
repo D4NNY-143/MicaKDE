@@ -1,0 +1,136 @@
+# SPDX-FileCopyrightText: 2026 Brando Giuffrida
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Shell pieces (wlr-layer-shell) with mica-panel in place of the Qt shell:
+the wallpaper, the taskbar reserving its space and blurring what's behind it
+(ext-background-effect, docs/renderer.md §8.3); and damage: a frame drawn
+only where something changed must be identical to one redrawn in full
+(MICA_DEBUG_DAMAGE=1)."""
+
+import subprocess
+import time
+import unittest
+
+from harness import Session, tool
+
+BAR = 48
+
+
+def shell(mica, blur=True):
+    """Wallpaper and taskbar, and the time to appear."""
+    for args in (["wallpaper"], ["taskbar"] + (["--blur"] if blur else [])):
+        mica.clients.append(subprocess.Popen([tool("mica-panel"), *args], env=mica.client_env))
+    mica.wait_for(lambda s: s.output["frames"] > 0)
+    time.sleep(0.6)
+
+
+def drag_over_the_taskbar(mica):
+    """A decorated window dragged halfway over the taskbar; the screen at the end."""
+    mica.open_window(401, 301)
+    window = mica.open_window(300, 200, decorated=True)
+    w = mica.state().window(window)
+    out = mica.state().output
+    x, y = w["x"] + 60, w["y"] + 10
+    steps = ["move", x, y, "keydown", "super", "down"]
+    for i in range(1, 21):
+        steps += ["move", x + i * 7, y + i * (out["h"] - 120 - y) // 20, "sleep", "10"]
+    mica.input(*steps, "up", "keyup", "super", "move", 5, 5)
+    time.sleep(0.5)
+    return mica.pixels()
+
+
+class Layers(unittest.TestCase):
+    def test_taskbar_reserves_its_space(self):
+        with Session() as mica:
+            shell(mica)
+            window = mica.open_window()
+            mica.keys("super+Up")
+            state = mica.wait_for(lambda s: s.window(window)["maximized"], what="maximized")
+            w, out = state.window(window), state.output
+            self.assertEqual((w["y"], w["h"]), (out["y"], out["h"] - BAR))
+
+    def test_taskbar_blurs_what_is_behind(self):
+        with Session() as mica:
+            shell(mica, blur=False)
+            plain = mica.pixels()
+        with Session() as mica:
+            shell(mica, blur=True)
+            blurred = mica.pixels()
+        # The wallpaper has sharp bands every 24 rows: behind the bar, only
+        # when blurred does it become a gradient, with many colors.
+        column = lambda image: {image.at(900, y) for y in range(image.height - BAR, image.height)}
+        self.assertLessEqual(len(column(plain)), 4)
+        self.assertGreaterEqual(len(column(blurred)), 12)
+        # Outside the bar nothing changes.
+        self.assertEqual(plain.rows[:plain.height - BAR - 40], blurred.rows[:blurred.height - BAR - 40])
+
+
+class Damage(unittest.TestCase):
+    def check(self, scale):
+        with Session(scale=scale) as mica:
+            shell(mica)
+            partial = drag_over_the_taskbar(mica)
+        with Session(scale=scale, env={"MICA_DEBUG_DAMAGE": "1"}) as mica:
+            shell(mica)
+            full = drag_over_the_taskbar(mica)
+        different = sum(1 for y in range(full.height) if partial.rows[y] != full.rows[y])
+        self.assertEqual(different, 0, f"{different} rows differ from a full redraw")
+
+    def test_partial_redraw_equals_full_redraw(self):
+        self.check(1.0)
+
+    def test_partial_redraw_equals_full_redraw_at_125(self):
+        self.check(1.25)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+def to_linear(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def to_srgb(c):
+    c = max(0.0, c)
+    return round(255 * (c * 12.92 if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055))
+
+
+class BlurPolicy(unittest.TestCase):
+    """docs/visual-coherence.md §6.7: every client asking for blur gets the
+    blur; Mica's acrylic recipe (saturation 1.25 and the gray tint) is only for
+    Mica's surfaces, layer surfaces named mica-... Over a flat wallpaper the
+    blur leaves the color as it is, so each pixel under a 50% black panel is
+    computable: the wallpaper's for a client, the acrylic value for Mica."""
+
+    WALLPAPER = (0x40, 0x80, 0xc0)
+    TINT = (0.11, 0.11, 0.12, 0.55) # the dark shell's (scene.c), straight sRGB and amount
+
+    def expected(self, acrylic):
+        """Per channel, the lowest and highest value the dither allows: it adds
+        up to 1/255 either way in linear light, before the panel."""
+        c = [to_linear(v / 255) for v in self.WALLPAPER]
+        if acrylic:
+            luma = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+            c = [luma + (v - luma) * 1.25 for v in c]
+            amount = self.TINT[3]
+            c = [v * (1 - amount) + to_linear(t) * amount for v, t in zip(c, self.TINT[:3])]
+        under = 1 - 128 / 255 # the panel's black at 50%
+        return [(to_srgb((v - 1 / 255) * under) - 1, to_srgb((v + 1 / 255) * under) + 1) for v in c]
+
+    def test_acrylic_only_for_mica(self):
+        for namespace, acrylic in (("mica-test", True), ("test", False)):
+            with self.subTest(namespace=namespace), Session() as mica:
+                color = "%02x%02x%02x" % self.WALLPAPER
+                for args in (["wallpaper", "--color", color],
+                             ["taskbar", "--blur", "--clear", "--namespace", namespace]):
+                    mica.clients.append(subprocess.Popen([tool("mica-panel"), *args], env=mica.client_env))
+                mica.wait_for(lambda s: s.output["frames"] > 0)
+                time.sleep(0.6)
+                image = mica.pixels()
+                expected = self.expected(acrylic)
+                for y in range(image.height - BAR + 8, image.height - 8, 6):
+                    for x in range(40, image.width - 40, 97):
+                        pixel = image.at(x, y)
+                        self.assertTrue(all(lo <= v <= hi for v, (lo, hi) in zip(pixel, expected)),
+                                        f"{namespace} at ({x}, {y}): {pixel}, expected within {expected}")

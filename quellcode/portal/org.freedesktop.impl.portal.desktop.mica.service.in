@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Brando Giuffrida
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Mica's file dialogs for other applications, started by the portal frontend
+# when an app asks for one (session/mica-portals.conf: FileChooser=mica).
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.mica
+Exec=@CMAKE_INSTALL_FULL_LIBEXECDIR@/mica-portal

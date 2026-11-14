@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Brando Giuffrida
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[Desktop Entry]
+Name=Mica-Desktop
+Comment=A modern, fluid and sharp desktop
+Comment[it]=Un desktop moderno, fluido e nitido
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/mica-session
+TryExec=@CMAKE_INSTALL_FULL_BINDIR@/mica-compositor
+Type=Application
+DesktopNames=Mica;KDE;

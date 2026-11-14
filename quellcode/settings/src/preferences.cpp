@@ -1,0 +1,931 @@
+// SPDX-FileCopyrightText: 2026 Brando Giuffrida
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "preferences.h"
+#include "../../common/privatefile.h"
+
+extern "C" {
+#include "color.h"
+#include "legacy_names.h"
+}
+
+#include "iconprovider.h"
+
+#include <QDir>
+#include <QTime>
+#include <QJsonObject>
+#include <QJsonDocument>
+#include <QIcon>
+#include <QDirIterator>
+#include <QFile>
+#include <QFileInfo>
+#include <QLocalSocket>
+#include <QProcess>
+#include <QSaveFile>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QTextStream>
+#include <QUrl>
+
+#include <algorithm>
+#include <cmath>
+
+namespace {
+
+
+QSettings shellSettings()
+{
+    return QSettings(QStringLiteral("Mica"), QStringLiteral("mica-shell"));
+}
+
+QString compositorConfigPath()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/mica/mica.conf");
+}
+
+} // namespace
+
+void sendToCompositor(const QByteArray& command)
+{
+    const QString runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    const QString display = qEnvironmentVariable("WAYLAND_DISPLAY", QStringLiteral("wayland-0"));
+    QLocalSocket socket;
+    socket.connectToServer(runtimeDir + QStringLiteral("/mica-") + display + QStringLiteral(".sock"));
+    if (socket.waitForConnected(200)) {
+        socket.write(command + '\n');
+        socket.waitForBytesWritten(200);
+    }
+}
+
+Preferences::Preferences(QObject* parent)
+    : QObject(parent)
+{
+    reload();
+    // mica.conf changes outside of here too (the shell's quick settings).
+    m_debounce.setSingleShot(true);
+    m_debounce.setInterval(150);
+    connect(&m_debounce, &QTimer::timeout, this, [this] {
+        watchConfig();
+        reloadCompositor();
+    });
+    connect(&m_watcher, &QFileSystemWatcher::fileChanged, &m_debounce, qOverload<>(&QTimer::start));
+    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, &m_debounce, qOverload<>(&QTimer::start));
+    watchConfig();
+}
+
+void Preferences::watchConfig()
+{
+    const QString path = compositorConfigPath();
+    const QFileInfo info(path);
+    QDir().mkpath(info.absolutePath());
+    if (info.exists() && !m_watcher.files().contains(path)) {
+        m_watcher.addPath(path);
+    }
+    if (!m_watcher.directories().contains(info.absolutePath())) {
+        m_watcher.addPath(info.absolutePath());
+    }
+}
+
+void Preferences::reload()
+{
+    QSettings settings = shellSettings();
+    settings.sync();
+
+    QString wallpaper = settings.value(QStringLiteral("appearance/wallpaper")).toString();
+    if (wallpaper.isEmpty() || !QFileInfo::exists(wallpaper)) {
+        wallpaper = mica::defaults::wallpaper();
+    }
+    const QStringList recent = settings.value(QStringLiteral("appearance/recentWallpapers")).toStringList();
+    if (wallpaper != m_wallpaper || recent != m_recentWallpapers) {
+        m_wallpaper = wallpaper;
+        m_recentWallpapers = recent;
+        emit wallpaperChanged();
+    }
+
+    QColor accent(settings.value(QStringLiteral("appearance/accent")).toString());
+    if (!accent.isValid()) {
+        accent = mica::defaults::accent();
+    }
+    if (accent != m_accent) {
+        m_accent = accent;
+        emit accentChanged();
+    }
+
+    m_taskbarAlignment = settings.value(QStringLiteral("taskbar/alignment")).toString() == QLatin1String("left")
+        ? QStringLiteral("left")
+        : QStringLiteral("center");
+    m_endTask = settings.value(QStringLiteral("taskbar/endTask"), true).toBool();
+    m_taskView = settings.value(QStringLiteral("taskbar/taskView"), true).toBool();
+    m_taskbarAllScreens = settings.value(QStringLiteral("taskbar/allScreens"), true).toBool();
+    m_showDesktopCorner = settings.value(QStringLiteral("taskbar/showDesktopCorner"), true).toBool();
+    emit taskbarChanged();
+    m_doNotDisturb = settings.value(QStringLiteral("notifications/doNotDisturb"), false).toBool();
+    emit doNotDisturbChanged();
+    m_clipboardHistory = settings.value(QStringLiteral("clipboard/history"), false).toBool();
+    emit clipboardChanged();
+
+    // The mode: the one chosen here (mica-shell.conf); for apps, if not set
+    // yet, the one GTK and the portal already know.
+    QString appTheme = settings.value(QStringLiteral("appearance/appTheme")).toString();
+    if (appTheme.isEmpty()) {
+        QProcess gsettings;
+        gsettings.start(QStringLiteral("gsettings"),
+            { QStringLiteral("get"), QStringLiteral("org.gnome.desktop.interface"), QStringLiteral("color-scheme") });
+        appTheme = gsettings.waitForFinished(1000) && gsettings.readAllStandardOutput().contains("light")
+            ? QStringLiteral("light")
+            : QStringLiteral("dark");
+    }
+    m_appTheme = appTheme == QLatin1String("light") ? QStringLiteral("light") : QStringLiteral("dark");
+    m_shellTheme = settings.value(QStringLiteral("appearance/shellTheme")).toString() == QLatin1String("light")
+        ? QStringLiteral("light")
+        : QStringLiteral("dark");
+    emit appThemeChanged();
+
+    reloadCompositor();
+}
+
+namespace {
+
+// A mica.conf line with the current names (compositor/src/legacy_names.h).
+QString modernLine(const QString& line)
+{
+    const qsizetype eq = line.indexOf(u'=');
+    if (line.isEmpty() || line.startsWith(u'#') || eq < 0) {
+        return line;
+    }
+    const QByteArray key = line.left(eq).toUtf8();
+    const QByteArray value = line.mid(eq + 1).toUtf8();
+    const char* newKey = mica_legacy_key(key.constData());
+    const char* newValue = mica_legacy_value(newKey ? newKey : key.constData(), value.constData());
+    if (!newKey && !newValue) {
+        return line;
+    }
+    return QString::fromUtf8(newKey ? QByteArray(newKey) : key) + u'='
+        + QString::fromUtf8(newValue ? QByteArray(newValue) : value);
+}
+
+} // namespace
+
+/** Refresh compositor settings, including the Night Light backend toggle. */
+void Preferences::reloadCompositor()
+{
+    // mica.conf
+    m_compositor.clear();
+    QFile file(compositorConfigPath());
+    if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        QTextStream in(&file);
+        while (!in.atEnd()) {
+            const QString line = modernLine(in.readLine());
+            const qsizetype eq = line.indexOf(u'=');
+            if (!line.startsWith(u'#') && eq > 0) {
+                m_compositor.append({ line.left(eq), line.mid(eq + 1) });
+            }
+        }
+    }
+    auto value = [this](const QString& key, const QString& fallback) {
+        const QString v = compositorValue(key);
+        return v.isNull() ? fallback : v;
+    };
+    auto flag = [&](const QString& key, bool fallback) {
+        const QString v = value(key, fallback ? QStringLiteral("yes") : QStringLiteral("no"));
+        return v == QLatin1String("yes") || v == QLatin1String("1") || v == QLatin1String("true");
+    };
+    m_screenOffMinutes = value(QStringLiteral("screen-off"), QStringLiteral("10")).toInt();
+    const QString lock = value(QStringLiteral("lock-on-idle"), QStringLiteral("yes"));
+    m_lockOnIdle = lock != QLatin1String("0") && lock != QLatin1String("no");
+    emit idleChanged();
+    m_language = value(QStringLiteral("language"), {});
+    emit languageChanged();
+
+    m_layouts.clear();
+    const QStringList layouts = value(QStringLiteral("keyboard-layout"), {}).split(u',', Qt::SkipEmptyParts);
+    const QStringList variants = value(QStringLiteral("keyboard-variant"), {}).split(u',');
+    for (qsizetype i = 0; i < layouts.size(); ++i) {
+        m_layouts.append(QVariantMap { { QStringLiteral("layout"), layouts[i].trimmed() },
+            { QStringLiteral("variant"), i < variants.size() ? variants[i].trimmed() : QString() } });
+    }
+    m_repeatDelay = value(QStringLiteral("keyboard-repeat-delay"), QStringLiteral("400")).toInt();
+    m_repeatRate = value(QStringLiteral("keyboard-repeat-rate"), QStringLiteral("30")).toInt();
+    emit keyboardChanged();
+
+    m_nightLight = flag(QStringLiteral("night-light"), false);
+    {
+        const QByteArray temperature = value(QStringLiteral("night-light-temperature"), {}).toUtf8();
+        const QByteArray strength = value(QStringLiteral("night-light-strength"), {}).toUtf8();
+        m_nightTemperature = mica_night_temperature(temperature.constData(), strength.constData());
+    }
+    m_nightNvidiaFix = flag(QStringLiteral("night-light-nvidia-fix"), false);
+    m_nightSchedule = value(QStringLiteral("night-light-schedule"), QStringLiteral("no"));
+    m_nightFrom = value(QStringLiteral("night-light-from"), QStringLiteral("21:00"));
+    m_nightTo = value(QStringLiteral("night-light-to"), QStringLiteral("07:00"));
+    m_tearing = flag(QStringLiteral("tearing"), true);
+    m_vrr = value(QStringLiteral("variable-refresh"), QStringLiteral("games"));
+    // "yes" is a compatibility alias for "auto"; there is no force-on mode.
+    const QString scanoutMode = value(QStringLiteral("direct-scanout"), QStringLiteral("auto"));
+    m_directScanout = scanoutMode == QLatin1String("no") ? QStringLiteral("no") : QStringLiteral("auto");
+    m_colorFilter = flag(QStringLiteral("color-filters"), false);
+    m_colorFilterKind = value(QStringLiteral("color-filter"), QStringLiteral("grayscale"));
+    m_colorFilterShortcut = flag(QStringLiteral("color-filters-shortcut"), false);
+    m_magnifierStep = value(QStringLiteral("magnifier-step"), QStringLiteral("100")).toInt();
+    m_stickyKeys = flag(QStringLiteral("sticky-keys"), false);
+    m_animationEffects = flag(QStringLiteral("animation-effects"), true);
+    m_animationDuration = qBound(50, value(QStringLiteral("animation-duration"), QStringLiteral("100")).toInt(), 300);
+    m_mouseSpeed = std::clamp(value(QStringLiteral("mouse-speed"), QStringLiteral("10")).toInt(), 1, 20);
+    m_mousePrecision = flag(QStringLiteral("mouse-precision"), true);
+    m_mouseLeftHanded = value(QStringLiteral("mouse-primary-button"), QStringLiteral("left")) == QLatin1String("right");
+    m_wheelLines = std::clamp(value(QStringLiteral("mouse-scroll-lines"), QStringLiteral("3")).toInt(), 1, 20);
+    m_touchpad = flag(QStringLiteral("touchpad"), true);
+    m_touchpadWithMouse = flag(QStringLiteral("touchpad-with-mouse"), true);
+    m_touchpadSpeed = std::clamp(value(QStringLiteral("touchpad-speed"), QStringLiteral("10")).toInt(), 1, 20);
+    m_touchpadTap = flag(QStringLiteral("touchpad-tap"), true);
+    m_touchpadNatural = flag(QStringLiteral("touchpad-natural-scroll"), true);
+    m_threeFingers = value(QStringLiteral("touchpad-three-fingers"), QStringLiteral("app"));
+    m_fourFingers = value(QStringLiteral("touchpad-four-fingers"), QStringLiteral("desktop"));
+    emit inputChanged();
+    queryCompositor();
+    emit nightLightChanged();
+    emit accessibilityChanged();
+}
+
+QString Preferences::compositorValue(const QString& key) const
+{
+    for (const auto& [k, v] : std::as_const(m_compositor)) {
+        if (k == key) {
+            return v;
+        }
+    }
+    return {};
+}
+
+void Preferences::queryCompositor()
+{
+    // Query the actual compositor process: Settings may not inherit its
+    // environment (MICA_SCANOUT=0 is a session-level override).
+    const QString runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    const QString display = qEnvironmentVariable("WAYLAND_DISPLAY", QStringLiteral("wayland-0"));
+    const QString socketPath = runtimeDir + QStringLiteral("/mica-") + display + QStringLiteral(".sock");
+    auto query = [&socketPath](const QByteArray& command) -> QJsonObject {
+        QLocalSocket socket;
+        socket.connectToServer(socketPath);
+        if (!socket.waitForConnected(200)) {
+            return {};
+        }
+        socket.write(command + '\n');
+        if (!socket.waitForBytesWritten(200)) {
+            return {};
+        }
+        QByteArray reply;
+        while (!reply.contains('\n') && socket.waitForReadyRead(200)) {
+            reply += socket.readAll();
+        }
+        return QJsonDocument::fromJson(reply.trimmed()).object();
+    };
+
+    const QJsonObject state = query("accessibility");
+    if (!state.isEmpty()) {
+        m_magnifier = state[QStringLiteral("magnifier")].toBool();
+        m_hasTouchpad = state[QStringLiteral("touchpad")].toBool();
+        m_sunset = state[QStringLiteral("sunset")].toString();
+        m_sunrise = state[QStringLiteral("sunrise")].toString();
+    }
+    const QJsonObject policy = query("scanout-policy");
+    if (!policy.isEmpty()) {
+        m_scanoutOverridden = policy[QStringLiteral("envDisabled")].toBool();
+    }
+}
+
+void Preferences::setShell(const QString& key, const QVariant& value)
+{
+    QSettings settings = shellSettings();
+    settings.setValue(key, value);
+    settings.sync();
+}
+
+// ---------------------------------------------------------- wallpaper --
+
+QStringList Preferences::systemWallpapers() const
+{
+    // Installed wallpapers: KDE packages (a folder with
+    // contents/images/<resolution>.<ext>, of which the largest is taken) and
+    // loose images from GNOME and the like.
+    QStringList out;
+    const QStringList roots = QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, QStringLiteral("wallpapers"),
+        QStandardPaths::LocateDirectory)
+        + QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, QStringLiteral("backgrounds"),
+            QStandardPaths::LocateDirectory);
+    const QStringList images { QStringLiteral("*.jpg"), QStringLiteral("*.jpeg"), QStringLiteral("*.png"),
+        QStringLiteral("*.webp"), QStringLiteral("*.svg") };
+    for (const QString& root : roots) {
+        const QDir dir(root);
+        for (const QFileInfo& entry : dir.entryInfoList(QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot, QDir::Name)) {
+            if (entry.isDir()) {
+                QDir contents(entry.filePath() + QStringLiteral("/contents/images"));
+                QFileInfoList candidates = contents.entryInfoList(images, QDir::Files);
+                if (candidates.isEmpty()) {
+                    continue;
+                }
+                // The largest by area (names are "3840x2160.png").
+                auto area = [](const QFileInfo& f) {
+                    const QStringList wh = f.completeBaseName().split(u'x');
+                    return wh.size() == 2 ? wh[0].toLongLong() * wh[1].toLongLong() : 0LL;
+                };
+                std::sort(candidates.begin(), candidates.end(),
+                    [&](const QFileInfo& a, const QFileInfo& b) { return area(a) > area(b); });
+                out.append(candidates.first().filePath());
+            } else if (QDir::match(images, entry.fileName())) {
+                out.append(entry.filePath());
+            }
+        }
+    }
+    return out;
+}
+
+void Preferences::setWallpaper(const QString& pathOrUrl)
+{
+    const QUrl url(pathOrUrl);
+    const QString path = url.isLocalFile() ? url.toLocalFile() : pathOrUrl;
+    if (path.isEmpty()) {
+        return;
+    }
+    // Recent images, like Windows: the last five, without Mica's.
+    QStringList recent = m_recentWallpapers;
+    recent.removeAll(path);
+    if (!path.startsWith(u':')) {
+        recent.prepend(path);
+    }
+    while (recent.size() > 5) {
+        recent.removeLast();
+    }
+    QSettings settings = shellSettings();
+    settings.setValue(QStringLiteral("appearance/wallpaper"), path.startsWith(u':') ? QString() : path);
+    settings.setValue(QStringLiteral("appearance/recentWallpapers"), recent);
+    settings.sync();
+    m_wallpaper = path;
+    m_recentWallpapers = recent;
+    emit wallpaperChanged();
+}
+
+// --------------------------------------------------- colors and theme --
+
+void Preferences::setAccent(const QColor& color)
+{
+    if (!color.isValid() || color == m_accent) {
+        return;
+    }
+    m_accent = color;
+    setShell(QStringLiteral("appearance/accent"), color.name());
+    emit accentChanged();
+}
+
+void Preferences::setAppTheme(const QString& theme)
+{
+    if (theme == m_appTheme || (theme != QLatin1String("light") && theme != QLatin1String("dark"))) {
+        return;
+    }
+    m_appTheme = theme;
+    const bool light = theme == QLatin1String("light");
+    // The shell and the compositor (title bars), Explorer.
+    setShell(QStringLiteral("appearance/appTheme"), theme);
+    // GTK, the portal and whoever follows org.freedesktop.appearance.
+    QProcess::startDetached(QStringLiteral("gsettings"),
+        { QStringLiteral("set"), QStringLiteral("org.gnome.desktop.interface"), QStringLiteral("color-scheme"),
+            light ? QStringLiteral("prefer-light") : QStringLiteral("prefer-dark") });
+    // KDE and Qt apps: the light or dark Breeze color scheme, and matching
+    // icons.
+    if (!QStandardPaths::findExecutable(QStringLiteral("plasma-apply-colorscheme")).isEmpty()) {
+        QProcess::startDetached(QStringLiteral("plasma-apply-colorscheme"),
+            { light ? QStringLiteral("BreezeLight") : QStringLiteral("BreezeDark") });
+    }
+    const QString icons = QIcon::themeName();
+    applyIconTheme(light); // ours too
+    if (QIcon::themeName() != icons) {
+        const QString changer = QStringLiteral("/usr/lib/plasma-changeicons");
+        if (QFileInfo(changer).isExecutable()) {
+            QProcess::startDetached(changer, { QIcon::themeName() });
+        } else if (!QStandardPaths::findExecutable(QStringLiteral("kwriteconfig6")).isEmpty()) {
+            QProcess::startDetached(QStringLiteral("kwriteconfig6"),
+                { QStringLiteral("--file"), QStringLiteral("kdeglobals"), QStringLiteral("--group"), QStringLiteral("Icons"),
+                    QStringLiteral("--key"), QStringLiteral("Theme"), QIcon::themeName() });
+        }
+    }
+    emit appThemeChanged();
+}
+
+void Preferences::setShellTheme(const QString& theme)
+{
+    if (theme == m_shellTheme || (theme != QLatin1String("light") && theme != QLatin1String("dark"))) {
+        return;
+    }
+    m_shellTheme = theme;
+    setShell(QStringLiteral("appearance/shellTheme"), theme);
+    emit appThemeChanged();
+}
+
+// ------------------------------------------------------------ taskbar --
+
+void Preferences::setTaskbarAlignment(const QString& alignment)
+{
+    if (alignment != m_taskbarAlignment) {
+        m_taskbarAlignment = alignment;
+        setShell(QStringLiteral("taskbar/alignment"), alignment);
+        emit taskbarChanged();
+    }
+}
+
+void Preferences::setEndTask(bool on)
+{
+    if (on != m_endTask) {
+        m_endTask = on;
+        setShell(QStringLiteral("taskbar/endTask"), on);
+        emit taskbarChanged();
+    }
+}
+
+void Preferences::setTaskbarAllScreens(bool on)
+{
+    if (on != m_taskbarAllScreens) {
+        m_taskbarAllScreens = on;
+        setShell(QStringLiteral("taskbar/allScreens"), on);
+        emit taskbarChanged();
+    }
+}
+
+void Preferences::setShowDesktopCorner(bool on)
+{
+    if (on != m_showDesktopCorner) {
+        m_showDesktopCorner = on;
+        setShell(QStringLiteral("taskbar/showDesktopCorner"), on);
+        emit taskbarChanged();
+    }
+}
+
+void Preferences::setTaskView(bool on)
+{
+    if (on != m_taskView) {
+        m_taskView = on;
+        setShell(QStringLiteral("taskbar/taskView"), on);
+        emit taskbarChanged();
+    }
+}
+
+void Preferences::setDoNotDisturb(bool on)
+{
+    if (on != m_doNotDisturb) {
+        m_doNotDisturb = on;
+        setShell(QStringLiteral("notifications/doNotDisturb"), on);
+        emit doNotDisturbChanged();
+    }
+}
+
+// ------------------------------------------------------- compositor --
+
+void Preferences::saveCompositorKeys(const QStringList& keys)
+{
+    QList<QPair<QString, QString>> changes;
+    for (const QString& key : keys) {
+        if (key == QLatin1String("screen-off")) {
+            changes.append({ key, QString::number(m_screenOffMinutes) });
+        } else if (key == QLatin1String("lock-on-idle")) {
+            changes.append({ key, m_lockOnIdle ? QStringLiteral("yes") : QStringLiteral("no") });
+        } else if (key == QLatin1String("language")) {
+            changes.append({ key, m_language });
+        } else if (key == QLatin1String("keyboard-layout") || key == QLatin1String("keyboard-variant")) {
+            QStringList values;
+            for (const QVariant& value : std::as_const(m_layouts)) {
+                values << value.toMap()[key == QLatin1String("keyboard-layout") ? QStringLiteral("layout") : QStringLiteral("variant")].toString();
+            }
+            changes.append({ key, values.join(u',') });
+        } else if (key == QLatin1String("keyboard-repeat-delay")) {
+            changes.append({ key, QString::number(m_repeatDelay) });
+        } else if (key == QLatin1String("keyboard-repeat-rate")) {
+            changes.append({ key, QString::number(m_repeatRate) });
+        }
+    }
+    saveCompositor(changes);
+}
+
+void Preferences::saveCompositor(const QList<QPair<QString, QString>>& changes)
+{
+    // The file as it is now (the compositor may have changed it), with these
+    // new keys.
+    const QString path = compositorConfigPath();
+    QStringList lines;
+    {
+        QFile in(path);
+        if (in.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            lines = QString::fromUtf8(in.readAll()).split(u'\n');
+            for (QString& line : lines) {
+                line = modernLine(line); // the old Italian names, if the compositor hasn't changed them already
+            }
+            while (!lines.isEmpty() && lines.last().isEmpty()) {
+                lines.removeLast();
+            }
+        }
+    }
+    if (lines.isEmpty()) {
+        lines << QStringLiteral("# Mica settings (written by the Settings app)");
+    }
+    for (const auto& [key, value] : changes) {
+        bool found = false;
+        for (QString& line : lines) {
+            if (line.startsWith(key + u'=')) {
+                line = key + u'=' + value;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            lines << key + u'=' + value;
+        }
+    }
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QSaveFile file(path);
+    // Existing settings may have been created with mode 0644.
+    if (!mica::openPrivateFile(file, QIODevice::WriteOnly | QIODevice::Text)) {
+        return;
+    }
+    const QByteArray data = (lines.join(u'\n') + u'\n').toUtf8();
+    if (file.write(data) != data.size()) {
+        file.cancelWriting();
+        return;
+    }
+    if (file.commit()) {
+        // The compositor rereads (and our copy of the file updates from the
+        // watcher).
+        sendToCompositor("reload-config");
+    }
+}
+
+void Preferences::setScreenOffMinutes(int minutes)
+{
+    if (minutes != m_screenOffMinutes) {
+        m_screenOffMinutes = std::max(0, minutes);
+        saveCompositorKeys(QStringList { QStringLiteral("screen-off") });
+        emit idleChanged();
+    }
+}
+
+void Preferences::setLockOnIdle(bool on)
+{
+    if (on != m_lockOnIdle) {
+        m_lockOnIdle = on;
+        saveCompositorKeys(QStringList { QStringLiteral("lock-on-idle") });
+        emit idleChanged();
+    }
+}
+
+void Preferences::setLanguage(const QString& language)
+{
+    if (language != m_language) {
+        m_language = language;
+        saveCompositorKeys(QStringList { QStringLiteral("language") });
+        emit languageChanged();
+    }
+}
+
+void Preferences::saveLayouts()
+{
+    saveCompositorKeys(QStringList { QStringLiteral("keyboard-layout"), QStringLiteral("keyboard-variant") });
+    emit keyboardChanged();
+}
+
+void Preferences::addKeyboardLayout(const QString& layout, const QString& variant)
+{
+    for (const QVariant& value : std::as_const(m_layouts)) {
+        const QVariantMap entry = value.toMap();
+        if (entry[QStringLiteral("layout")] == layout && entry[QStringLiteral("variant")] == variant) {
+            return;
+        }
+    }
+    m_layouts.append(QVariantMap { { QStringLiteral("layout"), layout }, { QStringLiteral("variant"), variant } });
+    saveLayouts();
+}
+
+void Preferences::removeKeyboardLayout(int index)
+{
+    if (index >= 0 && index < m_layouts.size()) {
+        m_layouts.removeAt(index);
+        saveLayouts();
+    }
+}
+
+void Preferences::moveKeyboardLayoutUp(int index)
+{
+    if (index > 0 && index < m_layouts.size()) {
+        m_layouts.swapItemsAt(index, index - 1);
+        saveLayouts();
+    }
+}
+
+void Preferences::setRepeatDelay(int ms)
+{
+    if (ms != m_repeatDelay) {
+        m_repeatDelay = std::clamp(ms, 100, 2000);
+        saveCompositorKeys(QStringList { QStringLiteral("keyboard-repeat-delay") });
+        emit keyboardChanged();
+    }
+}
+
+void Preferences::setRepeatRate(int perSecond)
+{
+    if (perSecond != m_repeatRate) {
+        m_repeatRate = std::clamp(perSecond, 1, 100);
+        saveCompositorKeys(QStringList { QStringLiteral("keyboard-repeat-rate") });
+        emit keyboardChanged();
+    }
+}
+
+// ------------------------------------------- night light and accessibility --
+
+namespace {
+
+QString yesNo(bool on)
+{
+    return on ? QStringLiteral("yes") : QStringLiteral("no");
+}
+
+} // namespace
+
+void Preferences::setNightLight(bool on)
+{
+    if (on != m_nightLight) {
+        m_nightLight = on;
+        saveCompositor({ { QStringLiteral("night-light"), yesNo(on) } });
+        emit nightLightChanged();
+    }
+}
+
+void Preferences::setNightTemperature(int kelvin)
+{
+    kelvin = std::clamp((kelvin + 50) / 100 * 100, MICA_NIGHT_KELVIN_MIN, MICA_NIGHT_KELVIN_MAX);
+    if (kelvin != m_nightTemperature) {
+        m_nightTemperature = kelvin;
+        saveCompositor({ { QStringLiteral("night-light-temperature"), QString::number(kelvin) } });
+        emit nightLightChanged();
+    }
+}
+
+/** Persist the NVIDIA workaround setting and notify bindings in the UI. */
+void Preferences::setNightNvidiaFix(bool on)
+{
+    if (on != m_nightNvidiaFix) {
+        m_nightNvidiaFix = on;
+        saveCompositor({ { QStringLiteral("night-light-nvidia-fix"), yesNo(on) } });
+        emit nightLightChanged();
+    }
+}
+
+void Preferences::setNightSchedule(const QString& schedule)
+{
+    if (schedule != m_nightSchedule) {
+        m_nightSchedule = schedule;
+        saveCompositor({ { QStringLiteral("night-light-schedule"), schedule } });
+        emit nightLightChanged();
+    }
+}
+
+void Preferences::setNightFrom(const QString& time)
+{
+    if (time != m_nightFrom && QTime::fromString(time, QStringLiteral("HH:mm")).isValid()) {
+        m_nightFrom = time;
+        saveCompositor({ { QStringLiteral("night-light-from"), time } });
+        emit nightLightChanged();
+    }
+}
+
+void Preferences::setNightTo(const QString& time)
+{
+    if (time != m_nightTo && QTime::fromString(time, QStringLiteral("HH:mm")).isValid()) {
+        m_nightTo = time;
+        saveCompositor({ { QStringLiteral("night-light-to"), time } });
+        emit nightLightChanged();
+    }
+}
+
+void Preferences::setTearing(bool on)
+{
+    if (on != m_tearing) {
+        m_tearing = on;
+        saveCompositor({ { QStringLiteral("tearing"), yesNo(on) } });
+        emit accessibilityChanged();
+    }
+}
+
+void Preferences::setVrr(const QString& mode)
+{
+    if (mode != m_vrr) {
+        m_vrr = mode;
+        saveCompositor({ { QStringLiteral("variable-refresh"), mode } });
+        emit accessibilityChanged();
+    }
+}
+
+void Preferences::setDirectScanout(const QString& mode)
+{
+    if ((mode == QLatin1String("auto") || mode == QLatin1String("no")) && mode != m_directScanout) {
+        m_directScanout = mode;
+        saveCompositor({ { QStringLiteral("direct-scanout"), mode } });
+        emit accessibilityChanged();
+    }
+}
+
+void Preferences::setMagnifier(bool on)
+{
+    if (on != m_magnifier) {
+        m_magnifier = on;
+        sendToCompositor(on ? "magnifier on" : "magnifier off");
+        emit accessibilityChanged();
+    }
+}
+
+void Preferences::setMagnifierStep(int percent)
+{
+    if (percent != m_magnifierStep) {
+        m_magnifierStep = percent;
+        saveCompositor({ { QStringLiteral("magnifier-step"), QString::number(percent) } });
+        emit accessibilityChanged();
+    }
+}
+
+void Preferences::setColorFilter(bool on)
+{
+    if (on != m_colorFilter) {
+        m_colorFilter = on;
+        saveCompositor({ { QStringLiteral("color-filters"), yesNo(on) } });
+        emit accessibilityChanged();
+    }
+}
+
+void Preferences::setColorFilterKind(const QString& kind)
+{
+    if (kind != m_colorFilterKind) {
+        m_colorFilterKind = kind;
+        saveCompositor({ { QStringLiteral("color-filter"), kind } });
+        emit accessibilityChanged();
+    }
+}
+
+void Preferences::setColorFilterShortcut(bool on)
+{
+    if (on != m_colorFilterShortcut) {
+        m_colorFilterShortcut = on;
+        saveCompositor({ { QStringLiteral("color-filters-shortcut"), yesNo(on) } });
+        emit accessibilityChanged();
+    }
+}
+
+void Preferences::setStickyKeys(bool on)
+{
+    if (on != m_stickyKeys) {
+        m_stickyKeys = on;
+        saveCompositor({ { QStringLiteral("sticky-keys"), yesNo(on) } });
+        emit accessibilityChanged();
+    }
+}
+
+void Preferences::setAnimationEffects(bool on)
+{
+    if (on != m_animationEffects) {
+        m_animationEffects = on;
+        saveCompositor({ { QStringLiteral("animation-effects"), yesNo(on) } });
+        emit accessibilityChanged();
+    }
+}
+
+void Preferences::setAnimationDuration(int percent)
+{
+    percent = qBound(50, percent, 300);
+    if (percent != m_animationDuration) {
+        m_animationDuration = percent;
+        saveCompositor({ { QStringLiteral("animation-duration"), QString::number(percent) } });
+        emit accessibilityChanged();
+    }
+}
+
+// ---------------------------------------------------- mouse and touchpad --
+
+void Preferences::setMouseSpeed(int value)
+{
+    value = std::clamp(value, 1, 20);
+    if (value != m_mouseSpeed) {
+        m_mouseSpeed = value;
+        saveCompositor({ { QStringLiteral("mouse-speed"), QString::number(value) } });
+        emit inputChanged();
+    }
+}
+
+void Preferences::setMousePrecision(bool on)
+{
+    if (on != m_mousePrecision) {
+        m_mousePrecision = on;
+        saveCompositor({ { QStringLiteral("mouse-precision"), yesNo(on) } });
+        emit inputChanged();
+    }
+}
+
+void Preferences::setMouseLeftHanded(bool on)
+{
+    if (on != m_mouseLeftHanded) {
+        m_mouseLeftHanded = on;
+        saveCompositor({ { QStringLiteral("mouse-primary-button"), on ? QStringLiteral("right") : QStringLiteral("left") } });
+        emit inputChanged();
+    }
+}
+
+void Preferences::setWheelLines(int lines)
+{
+    lines = std::clamp(lines, 1, 20);
+    if (lines != m_wheelLines) {
+        m_wheelLines = lines;
+        saveCompositor({ { QStringLiteral("mouse-scroll-lines"), QString::number(lines) } });
+        emit inputChanged();
+    }
+}
+
+void Preferences::setTouchpad(bool on)
+{
+    if (on != m_touchpad) {
+        m_touchpad = on;
+        saveCompositor({ { QStringLiteral("touchpad"), yesNo(on) } });
+        emit inputChanged();
+    }
+}
+
+void Preferences::setTouchpadWithMouse(bool on)
+{
+    if (on != m_touchpadWithMouse) {
+        m_touchpadWithMouse = on;
+        saveCompositor({ { QStringLiteral("touchpad-with-mouse"), yesNo(on) } });
+        emit inputChanged();
+    }
+}
+
+void Preferences::setTouchpadSpeed(int value)
+{
+    value = std::clamp(value, 1, 20);
+    if (value != m_touchpadSpeed) {
+        m_touchpadSpeed = value;
+        saveCompositor({ { QStringLiteral("touchpad-speed"), QString::number(value) } });
+        emit inputChanged();
+    }
+}
+
+void Preferences::setTouchpadTap(bool on)
+{
+    if (on != m_touchpadTap) {
+        m_touchpadTap = on;
+        saveCompositor({ { QStringLiteral("touchpad-tap"), yesNo(on) } });
+        emit inputChanged();
+    }
+}
+
+void Preferences::setTouchpadNatural(bool on)
+{
+    if (on != m_touchpadNatural) {
+        m_touchpadNatural = on;
+        saveCompositor({ { QStringLiteral("touchpad-natural-scroll"), yesNo(on) } });
+        emit inputChanged();
+    }
+}
+
+void Preferences::setThreeFingers(const QString& action)
+{
+    if (action != m_threeFingers) {
+        m_threeFingers = action;
+        saveCompositor({ { QStringLiteral("touchpad-three-fingers"), action } });
+        emit inputChanged();
+    }
+}
+
+void Preferences::setFourFingers(const QString& action)
+{
+    if (action != m_fourFingers) {
+        m_fourFingers = action;
+        saveCompositor({ { QStringLiteral("touchpad-four-fingers"), action } });
+        emit inputChanged();
+    }
+}
+
+// --------------------------------------------------------------- clipboard --
+
+void Preferences::setClipboardHistory(bool on)
+{
+    if (on != m_clipboardHistory) {
+        m_clipboardHistory = on;
+        setShell(QStringLiteral("clipboard/history"), on);
+        emit clipboardChanged();
+    }
+}
+
+void Preferences::clearClipboard()
+{
+    // To the shell, on its socket.
+    const QString runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    const QString display = qEnvironmentVariable("WAYLAND_DISPLAY", QStringLiteral("wayland-0"));
+    QLocalSocket socket;
+    socket.connectToServer(runtimeDir + QStringLiteral("/mica-shell-") + display + QStringLiteral(".sock"));
+    if (socket.waitForConnected(200)) {
+        socket.write("clipboard-clear\n");
+        socket.waitForBytesWritten(200);
+    }
+}

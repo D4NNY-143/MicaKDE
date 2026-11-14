@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: 2026 Brando Giuffrida
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Mica's own file dialogs for other applications: the picker (mica-portal),
+# chosen for FileChooser in session/mica-portals.conf.
+[portal]
+DBusName=org.freedesktop.impl.portal.desktop.mica
+Interfaces=org.freedesktop.impl.portal.FileChooser;
+UseIn=mica

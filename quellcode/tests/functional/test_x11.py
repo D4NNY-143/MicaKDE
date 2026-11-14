@@ -1,0 +1,453 @@
+# SPDX-FileCopyrightText: 2026 Brando Giuffrida
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""X11 apps through Xwayland (xwayland.c): a managed window is a window like
+any other (centered, with Mica's title bar, maximized and closed from the
+keyboard); an override-redirect menu stays where the app puts it. The
+window is tools/mica-x11, which draws only on Expose; Xwayland starts with
+it, so its window is created while the X window manager is being set up."""
+
+import os
+import select
+import subprocess
+import time
+import unittest
+
+from harness import Session, tool
+
+ORANGE = (255, 128, 0)
+GREEN = (0, 192, 0)
+
+
+class X11(unittest.TestCase):
+    def setUp(self):
+        if not os.path.exists(tool("mica-x11")):
+            self.skipTest("mica-x11 not built (needs xcb)")
+        self.mica = Session()
+        self.mica.start()
+        if "Xwayland not available" in self.mica.log_text():
+            self.mica.stop()
+            self.skipTest("Xwayland not available")
+        display = self.mica.wait_for_log("Xwayland on DISPLAY=", lambda line: line.split("DISPLAY=")[1].split()[0])
+        self.env = dict(self.mica.client_env, DISPLAY=display)
+
+    def tearDown(self):
+        self.mica.stop()
+
+    def open_x11(self, *args):
+        before = {w["id"] for w in self.mica.state().windows}
+        self.mica.clients.append(subprocess.Popen([tool("mica-x11"), *map(str, args)], env=self.env))
+        state = self.mica.wait_for(lambda s: {w["id"] for w in s.windows} - before, timeout=15,
+                                   what="the X11 window")
+        window = next(iter({w["id"] for w in state.windows} - before))
+        self.mica.wait_still(window)
+        return window
+
+    def test_window_is_managed(self):
+        window = self.open_x11(300, 200)
+        state = self.mica.wait_for(lambda s: s["focused"] == window, what="the X11 window has focus")
+        w = state.window(window)
+        out = state.output
+        self.assertEqual((w["app"], w["title"]), ("mica.x11", "mica-x11"))
+        self.assertEqual(w["w"], 300)
+        self.assertEqual(w["x"], out["x"] + (out["w"] - 300) // 2)
+        # The app's content below Mica's title bar.
+        image = self.mica.pixels()
+        self.assertEqual(image.at(w["x"] + 150, w["y"] + w["h"] - 60), ORANGE)
+
+        self.mica.keys("super+Up")
+        state = self.mica.wait_for(lambda s: s.window(window)["maximized"], what="maximized")
+        self.assertEqual(state.window(window)["w"], out["w"])
+        self.mica.keys("super+Down")
+        state = self.mica.wait_for(lambda s: not s.window(window)["maximized"], what="restored")
+        self.assertEqual(state.window(window)["w"], 300)
+
+        self.mica.keys("alt+F4")
+        self.mica.wait_for(lambda s: not s.has(window), what="the X11 window closed")
+
+    def x11_control(self, *args):
+        subprocess.run([tool("mica-x11"), *map(str, args)], env=self.env, check=True)
+
+    def x11_geometry(self, xid):
+        # Query the X11 server, not the Wayland compositor's scene geometry.
+        # They can disagree when Mica resizes the X11 window *before* moving
+        # its scene node into the final fullscreen/restored position.
+        result = subprocess.check_output([tool("mica-x11"), "--geometry", xid],
+                                         env=self.env, text=True)
+        return tuple(map(int, result.split()))
+
+    def assert_x11_geometry_matches(self, view_id, xid, expected_size=True):
+        def matches(state):
+            w = state.window(view_id)
+            x, y, width, height = self.x11_geometry(xid)
+            # Mica's frame rectangle can include its server-side title bar.
+            # The X11 surface top-left must match horizontally, while in
+            # fullscreen (no title bar) it must also match vertically.
+            return x == w["x"] and (not expected_size or width == w["w"]) and (
+                not w["fullscreen"] or y == w["y"])
+        self.mica.wait_for(matches, timeout=3, what="X11 root coordinates agree with Mica scene")
+
+    def test_x11_fullscreen_on_primary_with_secondary_above(self):
+        # Mica's Wayland output space can use negative positions, but Wine's
+        # XRandR root must have an origin at zero and include both displays.
+        # The previously failing layout exposed (0,-1080) to XWayland and
+        # left Isaac rendering at the upper monitor's 1920x1080 resolution.
+        path = os.path.join(self.mica.directory, "negative-output-xid")
+        view_id = self.open_x11("--id-file", path, "--wine-style", "0x96000000",
+                                "--start-fullscreen", 300, 200)
+        with open(path, encoding="ascii") as f:
+            xid = f.read().strip()
+        self.mica.command("test-output add 1920x1080")
+        self.mica.wait_for(lambda s: len(s["outputs"]) == 2, what="second Xwayland output")
+        self.mica.randr("--output", "HEADLESS-2", "--pos", "0,-1080", "--scale", "1")
+        state = self.mica.wait_for(lambda s: any(
+            o["name"] == "HEADLESS-1" and o["y"] == 1080 for o in s["outputs"]),
+            what="root-aligned output positions")
+        self.assertEqual((state.window(view_id)["x"], state.window(view_id)["y"]), (0, 1080))
+        self.mica.wait_for(lambda s: subprocess.check_output(
+            [tool("mica-x11"), "--root-size"], env=self.env, text=True).strip() == "1920 2160",
+            what="Xwayland root covers both displays")
+        self.assertEqual(self.x11_geometry(xid), (0, 1080, 1920, 1080))
+        self.x11_control("--set-wine-style", xid, "0x16cf0000")
+        self.mica.wait_for(lambda s: not s.window(view_id)["fullscreen"], what="windowed above-layout Wine")
+        self.x11_control("--set-wine-style", xid, "0x96000000")
+        state = self.mica.wait_for(lambda s: s.window(view_id)["fullscreen"],
+                                   what="fullscreen above-layout Wine")
+        self.assertEqual((state.window(view_id)["x"], state.window(view_id)["y"]), (0, 1080))
+        self.assertEqual(self.x11_geometry(xid), (0, 1080, 1920, 1080))
+
+    def test_wine_popup_to_decorated_restores_fullscreen(self):
+        # Wine can toggle a Windows fullscreen popup into a normal decorated
+        # window without sending an EWMH fullscreen request or X11 resize.
+        path = os.path.join(self.mica.directory, "wine-xid")
+        view_id = self.open_x11("--id-file", path, "--wine-style", "0x96000000", 300, 200)
+        with open(path, encoding="ascii") as xids:
+            xid = xids.read().strip()
+        self.x11_control("--fullscreen", xid, "on")
+        self.mica.wait_for(lambda state: state.window(view_id)["fullscreen"], what="fullscreen popup")
+        self.assert_x11_geometry_matches(view_id, xid)
+
+        self.x11_control("--set-wine-style", xid, "0x16cf0000")
+        self.mica.wait_for(lambda state: not state.window(view_id)["fullscreen"],
+                           what="Wine changed popup to decorated window")
+        self.assertLess(self.mica.state().window(view_id)["w"], self.mica.state().output["w"])
+        self.assert_x11_geometry_matches(view_id, xid)
+
+        self.x11_control("--set-wine-style", xid, "0x96000000")
+        self.mica.wait_for(lambda state: state.window(view_id)["fullscreen"],
+                           what="Wine changed decorated window to fullscreen popup")
+        # Regression: previously the fullscreen buffer was configured at the
+        # OLD centered windowed coordinates while the scene node moved to 0,0.
+        self.assert_x11_geometry_matches(view_id, xid)
+
+    def test_managed_x11_maximize_and_restore_sync_native_position(self):
+        path = os.path.join(self.mica.directory, "maximize-xid")
+        view_id = self.open_x11("--id-file", path, 400, 320)
+        with open(path, encoding="ascii") as xids:
+            xid = xids.read().strip()
+        self.mica.keys("super+Up")
+        self.mica.wait_for(lambda state: state.window(view_id)["maximized"], what="maximized X11 window")
+        self.assert_x11_geometry_matches(view_id, xid)
+        self.mica.keys("super+Down")
+        self.mica.wait_for(lambda state: not state.window(view_id)["maximized"], what="restored X11 window")
+        self.assert_x11_geometry_matches(view_id, xid)
+
+    def assert_fullscreen_remains(self, view_id, expected):
+        # A single immediate state read can predate the asynchronous XWM
+        # PropertyNotify. Observe the state across multiple compositor ticks.
+        for _ in range(15):
+            self.assertEqual(self.mica.state().window(view_id)["fullscreen"], expected)
+            time.sleep(0.03)
+
+    def test_wine_redundant_fullscreen_off_does_not_disarm_return(self):
+        # Wine may echo an EWMH "off" when the compositor is already windowed.
+        path = os.path.join(self.mica.directory, "wine-xid")
+        view_id = self.open_x11("--id-file", path, "--wine-style", "0x96000000", 300, 200)
+        with open(path, encoding="ascii") as xids:
+            xid = xids.read().strip()
+        self.x11_control("--fullscreen", xid, "on")
+        self.mica.wait_for(lambda s: s.window(view_id)["fullscreen"], what="fullscreen Wine popup")
+        self.x11_control("--set-wine-style", xid, "0x16cf0000")
+        self.mica.wait_for(lambda s: not s.window(view_id)["fullscreen"], what="windowed Wine state")
+        self.x11_control("--fullscreen", xid, "off")
+        self.assert_fullscreen_remains(view_id, False)
+        self.x11_control("--set-wine-style", xid, "0x96000000")
+        self.mica.wait_for(lambda s: s.window(view_id)["fullscreen"],
+                           what="redundant EWMH off preserves Wine fullscreen return")
+
+    def test_wine_intermediate_style_does_not_disarm_return(self):
+        # Between WS_OVERLAPPEDWINDOW and WS_POPUP Wine may publish a style
+        # which is neither decorated nor popup.
+        path = os.path.join(self.mica.directory, "wine-xid")
+        view_id = self.open_x11("--id-file", path, "--wine-style", "0x96000000", 300, 200)
+        with open(path, encoding="ascii") as xids:
+            xid = xids.read().strip()
+        self.x11_control("--fullscreen", xid, "on")
+        self.mica.wait_for(lambda s: s.window(view_id)["fullscreen"], what="fullscreen popup")
+        self.x11_control("--set-wine-style", xid, "0x16cf0000")
+        self.mica.wait_for(lambda s: not s.window(view_id)["fullscreen"], what="windowed state")
+        self.x11_control("--set-wine-style", xid, "0x16000000")
+        self.assert_fullscreen_remains(view_id, False)
+        self.x11_control("--set-wine-style", xid, "0x96000000")
+        self.mica.wait_for(lambda s: s.window(view_id)["fullscreen"],
+                           what="Wine popup return after intermediate style")
+
+    def test_wine_initial_fullscreen_size_restores_to_window(self):
+        path = os.path.join(self.mica.directory, "wine-xid")
+        output = self.mica.state().output
+        view_id = self.open_x11("--id-file", path, "--wine-style", "0x96000000",
+                                "--start-fullscreen", output["w"], output["h"])
+        with open(path, encoding="ascii") as xids:
+            xid = xids.read().strip()
+        self.mica.wait_for(lambda state: state.window(view_id)["fullscreen"],
+                           what="window launched in fullscreen")
+        self.x11_control("--set-wine-style", xid, "0x16cf0000")
+        state = self.mica.wait_for(lambda s: not s.window(view_id)["fullscreen"],
+                                   what="fullscreen game became a window")
+        self.assertLess(state.window(view_id)["w"], output["w"])
+        self.assertLess(state.window(view_id)["h"], output["h"])
+
+    def test_wine_popup_is_not_automatically_fullscreen(self):
+        path = os.path.join(self.mica.directory, "wine-xid")
+        view_id = self.open_x11("--id-file", path, "--wine-style", "0x16cf0000", 300, 200)
+        with open(path, encoding="ascii") as xids:
+            xid = xids.read().strip()
+        self.x11_control("--set-wine-style", xid, "0x96000000")
+        self.assert_fullscreen_remains(view_id, False)
+
+    def test_wine_manual_fullscreen_override_clears_restore_hint(self):
+        path = os.path.join(self.mica.directory, "wine-xid")
+        view_id = self.open_x11("--id-file", path, "--wine-style", "0x96000000", 300, 200)
+        with open(path, encoding="ascii") as xids:
+            xid = xids.read().strip()
+        self.x11_control("--fullscreen", xid, "on")
+        self.mica.wait_for(lambda s: s.window(view_id)["fullscreen"], what="fullscreen Wine window")
+        self.x11_control("--set-wine-style", xid, "0x16cf0000")
+        self.mica.wait_for(lambda s: not s.window(view_id)["fullscreen"],
+                           what="Wine-driven fullscreen exit")
+
+        # A later explicit fullscreen on/off must disarm the old Wine hint.
+        self.x11_control("--fullscreen", xid, "on")
+        self.mica.wait_for(lambda s: s.window(view_id)["fullscreen"], what="manual fullscreen on")
+        self.x11_control("--fullscreen", xid, "off")
+        self.mica.wait_for(lambda s: not s.window(view_id)["fullscreen"], what="manual fullscreen off")
+        self.x11_control("--set-wine-style", xid, "0x96000000")
+        self.assert_fullscreen_remains(view_id, False)
+
+    def test_wine_deleted_style_invalidates_transition(self):
+        path = os.path.join(self.mica.directory, "wine-xid")
+        view_id = self.open_x11("--id-file", path, "--wine-style", "0x96000000", 300, 200)
+        with open(path, encoding="ascii") as xids:
+            xid = xids.read().strip()
+        self.x11_control("--delete-wine-style", xid)
+        # Do not infer a transition from a missing/unknown previous style.
+        self.assert_fullscreen_remains(view_id, False)
+        self.x11_control("--set-wine-style", xid, "0x16cf0000")
+        self.assert_fullscreen_remains(view_id, False)
+
+    def test_wine_non_popup_changes_do_not_override_fullscreen(self):
+        path = os.path.join(self.mica.directory, "wine-xid")
+        view_id = self.open_x11("--id-file", path, "--wine-style", "0x16cf0000", 300, 200)
+        with open(path, encoding="ascii") as xids:
+            xid = xids.read().strip()
+        self.x11_control("--fullscreen", xid, "on")
+        self.mica.wait_for(lambda state: state.window(view_id)["fullscreen"], what="fullscreen window")
+        # Changing unrelated style bits must not cancel fullscreen.
+        self.x11_control("--set-wine-style", xid, "0x16cf0008")
+        self.assert_fullscreen_remains(view_id, True)
+
+    def test_wine_backdrop_stays_below_the_fullscreen_game(self):
+        """Wine puts a black screen-sized window under a fullscreen game:
+        override-redirect first, then managed, fullscreen, skip-taskbar and
+        (after mapping) below. It must neither cover the game nor take its
+        keyboard, and Alt+Tab goes back to the game, not to it."""
+        self.mica.clients.append(subprocess.Popen(
+            [tool("mica-x11"), "--wine-backdrop", "300", "200"], env=self.env))
+        state = self.mica.wait_for(lambda s: len(s.windows) == 2 and all(w["fullscreen"] for w in s.windows),
+                                   timeout=15, what="the game and its backdrop, both managed and fullscreen")
+        game = next(w["id"] for w in state.windows if w["title"] == "mica-x11")
+        time.sleep(0.5)
+        state = self.mica.wait_for(lambda s: s["focused"] == game, what="the game keeps the keyboard")
+        out = state.output
+        for point in ((out["w"] // 2, out["h"] // 2), (5, 5), (out["w"] - 5, out["h"] - 5)):
+            self.mica.wait_for(lambda s: self.mica.pixels().at(*point) == ORANGE,
+                               what=f"the game is drawn at {point}")
+        other = self.mica.open_window(300, 200)
+        self.mica.wait_for(lambda s: s["focused"] == other, what="the other window has focus")
+        self.mica.keys("alt+Tab")
+        self.mica.wait_for(lambda s: s["focused"] == game, what="back to the game, not to its backdrop")
+        time.sleep(0.4)
+        self.assertEqual(self.mica.pixels().at(out["w"] // 2, out["h"] // 2), ORANGE)
+
+    def test_wine_below_backdrop_stays_under_game_when_demoted(self):
+        """A mapped BELOW backdrop must remain behind fullscreen when it
+        switches back to override-redirect, then to managed again."""
+        path = os.path.join(self.mica.directory, "backdrop-xid")
+        self.mica.clients.append(subprocess.Popen(
+            [tool("mica-x11"), "--wine-backdrop", "--backdrop-id-file", path, "300", "200"], env=self.env))
+        state = self.mica.wait_for(
+            lambda s: len(s.windows) == 2 and all(w["fullscreen"] for w in s.windows)
+            and any(w["below"] for w in s.windows),
+            timeout=15, what="fullscreen game and BELOW backdrop")
+        game = next(w["id"] for w in state.windows if w["title"] == "mica-x11")
+        out = state.output
+        points = ((out["w"] // 2, out["h"] // 2), (5, 5), (out["w"] - 5, out["h"] - 5))
+        def game_visible(state):
+            if state["focused"] != game:
+                return False
+            image = self.mica.pixels()
+            return all(image.at(*point) == ORANGE for point in points)
+
+        self.mica.wait_for(game_visible, what="game initially visible over managed backdrop")
+        with open(path, encoding="ascii") as ids:
+            backdrop = ids.read().strip()
+
+        frame = self.mica.state().output["frames"]
+        self.x11_control("--override-redirect", backdrop, "on")
+        self.mica.wait_for(lambda s: len(s.windows) == 1 and s.has(game),
+                           what="mapped BELOW backdrop became unmanaged")
+        # The backdrop is completely covered by the game. Changing its X11
+        # management mode need not damage any visible pixel, so the compositor
+        # may correctly stay idle. Request a real repaint with cursor damage
+        # before asserting the resulting composition instead of requiring an
+        # unsolicited frame for an invisible scene change.
+        self.mica.input("move", out["w"] // 3, out["h"] // 3)
+        self.mica.wait_for(lambda s: s.output["frames"] > frame,
+                           what="frame after cursor damage following backdrop demotion")
+        self.assertTrue(all(self.mica.pixels().at(*point) == ORANGE for point in points))
+        self.assertEqual(self.mica.state()["focused"], game)
+
+        self.x11_control("--override-redirect", backdrop, "off")
+        self.mica.wait_for(lambda s: len(s.windows) == 2 and any(
+            w["below"] for w in s.windows if w["id"] != game),
+            what="backdrop became managed and retained BELOW")
+        self.mica.wait_for(game_visible,
+                           what="game remains visible after backdrop promotion")
+
+    def test_x11_override_redirect_switches_kind_without_unmapping(self):
+        """An already mapped X11 surface can become unmanaged and managed
+        again without a new Wayland buffer or an X11 unmap/map cycle."""
+        path = os.path.join(self.mica.directory, "override-redirect-xid")
+        original = self.open_x11("--id-file", path, 300, 200)
+        with open(path, encoding="ascii") as xids:
+            xid = xids.read().strip()
+
+        position = self.mica.state().window(original)
+        point = (position["x"] + 150, position["y"] + position["h"] - 60)
+        self.assertEqual(self.mica.pixels().at(*point), ORANGE)
+
+        # The test helper changes the X11 attribute and issues a genuine
+        # ConfigureWindow: ChangeWindowAttributes alone has no XWM event.
+        # No X11 unmap/map occurs; the existing Wayland surface must survive.
+        self.x11_control("--override-redirect", xid, "on")
+        self.mica.wait_for(lambda s: not s.has(original),
+                           what="mapped X11 window became an unmanaged surface")
+        # It is still the same live X11 surface, with its old pixels.
+        self.mica.wait_for(lambda s: self.mica.pixels().at(*point) == ORANGE,
+                           what="the unmanaged surface is visible without a remap")
+
+        self.x11_control("--override-redirect", xid, "off")
+        state = self.mica.wait_for(lambda s: any(
+            w["app"] == "mica.x11" for w in s.windows),
+            what="unmanaged X11 surface became a managed view")
+        restored = next(w["id"] for w in state.windows if w["app"] == "mica.x11")
+        self.mica.wait_for(lambda s: s["focused"] == restored,
+                           what="promoted X11 surface receives focus")
+        self.mica.wait_still(restored)
+        new_pos = self.mica.state().window(restored)
+        new_point = (new_pos["x"] + 150, new_pos["y"] + new_pos["h"] - 60)
+        self.assertEqual(self.mica.pixels().at(*new_point), ORANGE)
+
+    def test_below_state_changes_after_mapping(self):
+        """A newly BELOW window stops taking focus and Alt+Tab can return
+        to it after BELOW is removed; SKIP_TASKBAR updates do not unmap it."""
+        first = self.open_x11(320, 240)
+        path = os.path.join(self.mica.directory, "below-xid")
+        second = self.open_x11("--id-file", path, 300, 200)
+        with open(path, encoding="ascii") as xids:
+            xid = xids.read().strip()
+        self.mica.wait_for(lambda s: s["focused"] == second,
+                           what="second X11 window initially receives focus")
+
+        self.x11_control("--state", xid, "skip-taskbar", "on")
+        self.x11_control("--state", xid, "below", "on")
+        self.mica.wait_for(lambda s: s["focused"] == first,
+                           what="BELOW view yields keyboard focus")
+        self.assertTrue(self.mica.state().window(second)["below"])
+
+        self.x11_control("--state", xid, "below", "off")
+        self.x11_control("--state", xid, "skip-taskbar", "off")
+        self.mica.wait_for(lambda s: not s.window(second)["below"],
+                           what="compositor has applied removal of BELOW")
+        self.mica.keys("alt+Tab")
+        self.mica.wait_for(lambda s: s["focused"] == second,
+                           what="view is selectable again when BELOW is cleared")
+
+    def test_menu_stays_where_the_app_puts_it(self):
+        self.open_x11("--menu", "100,120", 300, 200)
+        time.sleep(0.4)
+        image = self.mica.pixels()
+        self.assertEqual(image.at(160, 160), GREEN)
+        self.assertEqual(image.at(105, 125), GREEN)
+        self.assertNotEqual(image.at(95, 160), GREEN)
+
+    def test_flipped_frame_without_damage_is_shown(self):
+        # Xwayland flips a presented pixmap as the window's new buffer and
+        # damages only the update region, here empty: the new frame is shown.
+        if not os.path.exists(tool("mica-x11-present")):
+            self.skipTest("mica-x11-present not built (needs xcb-present, xcb-xfixes)")
+        app = subprocess.Popen([tool("mica-x11-present"), "400", "300"], env=self.env,
+                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.mica.clients.append(app)
+        self.addCleanup(app.stdout.close)
+        self.addCleanup(app.stdin.close)
+
+        def status():
+            # Read a complete line under one deadline. select() followed by
+            # TextIOWrapper.readline() can still block on a partial line.
+            deadline = time.monotonic() + 15
+            fd = app.stdout.fileno()
+            os.set_blocking(fd, False)
+            line = bytearray()
+            failure = "timed out"
+            while len(line) < 80 and not line.endswith(b"\n"):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or not select.select([fd], [], [], remaining)[0]:
+                    break
+                try:
+                    chunk = os.read(fd, 1)
+                except BlockingIOError:
+                    continue
+                if not chunk:
+                    failure = "closed stdout"
+                    break
+                line.extend(chunk)
+            if not line.endswith(b"\n"):
+                if len(line) >= 80:
+                    failure = "status too long"
+                if app.poll() is None:
+                    app.kill()
+                app.wait(timeout=5)
+                self.fail(f"mica-x11-present {failure} before completing status "
+                          f"({bytes(line)!r}; exit={app.returncode})")
+            return line.decode("ascii", errors="replace").split()
+
+        first = status()
+        # XCB Present completion modes: 0 = COPY, 1 = FLIP, 3 = SUBOPTIMAL_COPY.
+        # Skipping on EOF, an XCB error (-1), or an unknown mode hides regressions.
+        if first in (["orange", "0"], ["orange", "3"]):
+            self.skipTest("Xwayland copies instead of flipping (no glamor)")
+        self.assertEqual(first, ["orange", "1"], "Unexpected Present completion status")
+        w = self.mica.wait_for(lambda s: s.windows, what="the X11 window").windows[0]
+        point = (w["x"] + w["w"] // 2, w["y"] + w["h"] - 60)
+        self.mica.wait_for(lambda _: self.mica.pixels().at(*point) == ORANGE, read_state=False,
+                           what="the first frame")
+        app.stdin.write("next\n")
+        app.stdin.flush()
+        self.assertEqual(status(), ["green", "1"])
+        self.mica.wait_for(lambda _: self.mica.pixels().at(*point) == GREEN, read_state=False,
+                           what="the frame flipped without damage")
+
+
+if __name__ == "__main__":
+    unittest.main()
