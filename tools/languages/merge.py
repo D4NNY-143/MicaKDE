@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Setzt die Subagenten-Uebersetzungen (JSONL) in die endgueltigen .ts-Dateien ein.
+# Fills the subagents' translations (JSONL) into the final .ts files.
 import os, sys, glob, json, re, xml.etree.ElementTree as ET
 
 ROOT = '/tmp/opencode/vela-011'
@@ -31,9 +31,9 @@ PLURAL = {
         'About %n hour(s)': ['Ungefähr %n Stunde', 'Ungefähr %n Stunden']},
 }
 
-# Beschriftungen, in denen "&" literarisch "und" heisst (nicht Merkbuchstabe).
-# Diese Texte erscheinen als normale Beschriftung, nicht in einem Menue, also
-# darf dort kein "&" stehen.
+# Labels in which "&" literally means "and" (not a mnemonic).
+# These texts appear as normal labels, not in a menu, so
+# no "&" may be there.
 LITERAL = {
  'App & browser control': {'de': 'App- und Browsersteuerung', 'fr': 'Contrôle des applications et du navigateur',
                            'es': 'Control de aplicaciones y navegador', 'it': 'Controllo di app e browser'},
@@ -66,7 +66,7 @@ LITERAL = {
                                'fr': 'Protection contre les virus et les menaces',
                                'es': 'Protección contra virus y amenazas',
                                'it': 'Protezione da virus e minacce'},
- # Altlasten: Muell in der deutschen Uebersetzung bzw. falsch sitzender Merkbuchstabe
+ # Legacy: garbage in the German translation or a misplaced mnemonic
  '%1 Hz': {'de': '%1 Hz'},
  '&Duplicate tab': {'de': '&Unterfenster duplizieren'},
 }
@@ -165,7 +165,7 @@ def fill(lang, comp):
                 tr.text = mnemonic(s.text, t)
                 tr.attrib.pop('type', None)
             elif unfinished and existing.strip():
-                # schon uebersetzt, nur noch als unfertig markiert
+                # already translated, only still marked unfinished
                 tr.text = mnemonic(s.text, existing.rstrip())
                 tr.attrib.pop('type', None)
             elif unfinished:

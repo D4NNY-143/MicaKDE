@@ -1,46 +1,47 @@
-# Aufgabe: Vela-Oberflächentexte übersetzen
+# Task: translate Mica's interface texts
 
-Vela ist ein Linux-Desktop im Windows-11-Look. Du übersetzt seine Oberflächentexte
-aus dem Englischen in deine Zielsprache — **selbst**, als KI, ohne Übersetzungsdienst.
+Mica is a Linux desktop in the Windows 11 style. You translate its interface
+texts from English into your target language — **yourself**, as an AI, without
+a translation service.
 
-## Eingabe
-Eine JSONL-Datei. Jede Zeile ist ein Objekt:
+## Input
+A JSONL file. Each line is an object:
 `{"context": "About", "source": "Device name", "plural": false}`
-- `source` = der englische Text.
-- `context` = wo er vorkommt (nur als Hilfe).
-- `plural` = bei `true` enthielt der Text `%n` (Ein-/Mehrzahl). Übersetze ihn trotzdem;
-  die Pluralformen setzt die Montage.
+- `source` = the English text.
+- `context` = where it appears (for reference only).
+- `plural` = when `true`, the text contained `%n` (singular/plural). Translate it
+  anyway; the assembly sets the plural forms.
 
-## Ausgabe
-Eine JSONL-Datei, **eine Zeile je Eingabezeile**, in derselben Reihenfolge:
-`{"source": "<exakt derselbe Text wie in der Eingabe>", "translation": "<Übersetzung>"}`
-- `source` **zeichengenau** übernehmen (auch führende/abschließende Leerzeichen, `&`, `%1`).
-- Keine Zeile auslassen. Kein Text drumherum in der Datei.
-- Große Dateien in mehreren Schritten schreiben (z. B. `write` für den Anfang, danach
-  `cat >> datei <<'EOF' … EOF` über die Shell zum Anhängen).
+## Output
+A JSONL file, **one line per input line**, in the same order:
+`{"source": "<exactly the same text as in the input>", "translation": "<translation>"}`
+- Copy `source` **character for character** (including leading/trailing spaces, `&`, `%1`).
+- Do not skip a line. No extra text in the file.
+- Write large files in several steps (e.g. `write` for the beginning, then
+  `cat >> file <<'EOF' … EOF` through the shell to append).
 
-## Regeln
-1. **Kurz und knapp** wie in einer Systemoberfläche: Aktionen im Imperativ, Substantive
-   für Bereiche. Keine höflichen Floskeln.
-2. **Platzhalter bleiben**: `%1`, `%2`, `%n`, `%` unverändert an passender Stelle.
-3. **Merkbuchstaben (`&`)**: Wenn im `source` ein `&` steht, muss in der Übersetzung
-   wieder ein `&` vor einem Buchstaben stehen (passend verschoben). Beispiel
+## Rules
+1. **Short and concise**, as in a system interface: actions in the imperative,
+   nouns for areas. No polite filler.
+2. **Keep placeholders**: `%1`, `%2`, `%n`, `%` unchanged in a suitable place.
+3. **Mnemonics (`&`)**: if the `source` contains an `&`, the translation must
+   again have an `&` before a letter (moved appropriately). Example
    `&Copy` → `&Copier`.
-4. **Leerzeichen** am Anfang/Ende erhalten (z. B. `" GB (usable)"`, `" free of "`).
-5. **Englisch bleiben (nicht übersetzen)**, exakt so:
+4. **Preserve spaces** at the start/end (e.g. `" GB (usable)"`, `" free of "`).
+5. **Remain English (do not translate)**, exactly as follows:
    `Sticky keys`, `Toggle keys`, `Filter keys`, `Mouse keys`, `Snap`,
    `Snap left`, `Snap right`, `Task view`, `Night light`, `Widgets`;
-   Eigennamen: `Vela`, `Proton`, `Proton-CachyOS (Latest)`,
+   proper names: `Mica`, `Proton`, `Proton-CachyOS (Latest)`,
    `Proton-CachyOS 10.0 (Sunset)`, `MangoHud`, `AdGuard Home`, `AdGuard DNS`,
    `Steam`, `Cloudflare`, `Quad9`;
-   Kürzel/Technik: `MTU`, `IPv4`, `IPv6`, `DNS`, `MAC`, `PIN`, `USB`, `EDID`.
-6. **Windows-Terminologie** der Zielsprache verwenden, wo es sie gibt
-   (z. B. „Settings“ → „Paramètres“/„Configuración“/„Impostazioni“/„Einstellungen“).
-7. Satzzeichen natürlich: Französisch mit schmalem Leerzeichen vor `: ; ? !`.
-8. Firmen-/Produktnamen mitten im Satz nicht übersetzen.
+   abbreviations/technical terms: `MTU`, `IPv4`, `IPv6`, `DNS`, `MAC`, `PIN`, `USB`, `EDID`.
+6. **Use the target language's Windows terminology** where it exists
+   (e.g. "Settings" → "Paramètres"/"Configuración"/"Impostazioni"/"Einstellungen").
+7. Natural punctuation: French with a narrow no-break space before `: ; ? !`.
+8. Do not translate company/product names in the middle of a sentence.
 
-## Zielsprachen
-- `fr` → Französisch (fr_FR)
-- `es` → Spanisch (es_ES)
-- `it` → Italienisch (it_IT)
-- `de` → Deutsch (de_DE)
+## Target languages
+- `fr` → French (fr_FR)
+- `es` → Spanish (es_ES)
+- `it` → Italian (it_IT)
+- `de` → German (de_DE)

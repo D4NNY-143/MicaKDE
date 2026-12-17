@@ -1,10 +1,10 @@
-# Vela shell: taskbar (Windows 11 / MicaDesktop look)
+# Mica shell: taskbar (Windows 11 / MicaDesktop look)
 
-These changes adapt the right side of the Vela taskbar to the two reference
+These changes adapt the right side of the Mica taskbar to the two reference
 images in `references/` (`MicaDesktop-Taskbar-Right.jpg`,
 `MicaDesktop-Taskbar-middle.jpg`).
 
-Affected program: **mica-shell** (Vela's Qt Quick shell), not Mission Center.
+Affected program: **mica-shell** (Mica's Qt Quick shell), not Mission Center.
 Base: Vela **v0.2.0** (`git tag v0.2.0`).
 
 ## What was the problem
@@ -158,7 +158,7 @@ them.
 
 ### `shell/src/appmodel.cpp` / `.h` (new data)
 
-This overview needs categories, and Vela now reads them from the `.desktop`
+This overview needs categories, and Mica now reads them from the `.desktop`
 files (`Categories=`):
 
 * `Entry::categories` — the entry's freedesktop categories.
@@ -228,8 +228,9 @@ Bildung, Weitere.
   Fluent Icons** — folder (opens Mica Files), gear (Mica Settings) and network
   (the power menu: Power saving, Sign out, Restart, Shut down). The power menu
   **closes again** as soon as anything beside it is clicked.
-* The former fixed "All apps"/"Results" heading is gone; keyboard navigation
-  and the tiles' context menus remain.
+* The heading above the app area reads **"All apps"** (or **"Results"** while
+  searching) next to the view switch; keyboard navigation and the tiles'
+  context menus remain.
 
 ### Helper tools that are not apps
 

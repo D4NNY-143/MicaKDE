@@ -81,6 +81,16 @@ sudo ./system/services/setup.sh
   `~/.config/MangoHud/` by `install.sh`. **ProtonPlus** is listed as a package
   only and has no configuration of its own.
 
+## Greeter (login screen)
+
+The login screen runs on the same compositor as the desktop: **SDDM** with
+`mica-compositor` and the Mica theme. No KWin and no Plasma Login Manager.
+See `system/greeter/README.md`; install it after the desktop:
+
+```sh
+sudo ./system/greeter/install-greeter.sh
+```
+
 ## Deliberately not included
 
 - **Credentials** (AdGuard panel login from `mica.conf`), tokens, keys.

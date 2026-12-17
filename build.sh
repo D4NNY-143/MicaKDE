@@ -52,19 +52,6 @@ sudo rsync -a --chown=root:root \
 sudo update-desktop-database /usr/share/applications 2>/dev/null || true
 sudo udevadm control --reload 2>/dev/null || true
 
-echo "== Switch login to Mica =="
-if [ -f /etc/plasmalogin.conf ] && grep -q 'vela\.desktop' /etc/plasmalogin.conf; then
-    sudo cp -n /etc/plasmalogin.conf /etc/plasmalogin.conf.bak-before-mica
-    sudo sed -i 's/vela\.desktop/mica.desktop/g' /etc/plasmalogin.conf
-    echo "   /etc/plasmalogin.conf set to mica.desktop"
-fi
-# Retire the old session file so the greeter only offers Mica.
-if [ -f /usr/share/wayland-sessions/vela.desktop ]; then
-    sudo mv -f /usr/share/wayland-sessions/vela.desktop \
-        /usr/share/wayland-sessions/vela.desktop.disabled
-    echo "   vela.desktop disabled"
-fi
-
 echo "== Migrate user configuration =="
 if [ -f "$HOME/.config/vela/vela.conf" ] && [ ! -f "$HOME/.config/mica/mica.conf" ]; then
     mkdir -p "$HOME/.config/mica"
@@ -73,3 +60,5 @@ if [ -f "$HOME/.config/vela/vela.conf" ] && [ ! -f "$HOME/.config/mica/mica.conf
 fi
 
 echo "Done. Log out and back in once for the changes to take effect."
+echo "For the Mica greeter (SDDM + Mica compositor), run:"
+echo "  sudo environment/system/greeter/install-greeter.sh"

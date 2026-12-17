@@ -18,7 +18,7 @@ After a rebuild, the result is a Mica desktop.
 * **D-Bus/portal:** `org.mica.*`, `org.freedesktop.impl.portal.desktop.mica`,
   `mica.portal`
 * **Session:** session file `mica.desktop`, service `mica-session`,
-  `DesktopNames=Mica;`
+  `DesktopNames=Mica;KDE;`
 * **Environment:** variables `MICA_*` (previously `VELA_*`)
 * **Translations:** `mica-settings_de.ts` … and the embedded resources
   `:/i18n/mica-settings_*.qm`
@@ -83,15 +83,13 @@ On request, Mica is now **active** (14.11.2026):
   and `cmake --install` → all `mica-*` are in `/usr`.
 * Session `/usr/share/wayland-sessions/mica.desktop` (`Name=Mica-Desktop`,
   `Exec=/usr/bin/mica-session`); the old `vela.desktop` is gone.
-* Greeter: `/etc/plasmalogin.conf` points to `mica.desktop`
-  (`PreselectedSession` and `[Autologin] Session`); backup
-  `/etc/plasmalogin.conf.bak-vor-mica`.
 * User configuration moved: `~/.config/vela/vela.conf` →
   `~/.config/mica/mica.conf`.
 * The **`vela` package was removed** (`pacman -R vela`), as were the manual
   leftovers (`/usr/lib/vela`, the old portal service, `vela.portal`).
-* Login manager: patch `plasma-login-manager-mica-session.patch` ("Mica
-  first") — takes effect after the greeter is rebuilt.
+* Greeter: since 17.12.2026 **SDDM starts `mica-compositor`** and the Mica
+  theme (`CHANGES-greeter.md`). Plasma Login Manager and KWin are no longer in
+  the boot path; `/etc/plasmalogin.conf` is not used anymore.
 
 **To activate it, log out and back in once.** Until then, the old session
 keeps running in memory.

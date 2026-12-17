@@ -1,0 +1,12 @@
+#!/bin/sh
+# Mica compositor as the SDDM greeter compositor.
+#
+# SDDM starts this script as the Wayland compositor for its greeter and then
+# starts the greeter as a client. No shell, no session services: the greeter
+# owns the screen and starts the real Mica session after login.
+export XDG_CURRENT_DESKTOP=Mica-Greeter
+export MICA_UPDATE_DAEMON=0
+export MICA_POLKIT_AGENT=0
+export MICA_BLUETOOTH=0
+export MICA_LOCK=0
+exec /usr/bin/mica-compositor

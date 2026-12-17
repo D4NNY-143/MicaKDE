@@ -5,18 +5,18 @@ CACHE='/tmp/opencode/de_cache.json'
 cache=json.load(open(CACHE)) if os.path.exists(CACHE) else {}
 
 OVER = {
- # --- Startmenü (Win 11 25H2/26H2): Bereiche und Ansichten ---
+ # --- Start menu (Win 11 25H2/26H2): sections and views ---
  "Search apps, settings and documents":"Nach Apps, Einstellungen und Dokumenten suchen",
  "Pinned":"Angeheftet","All apps":"Alle","Show all":"Alle anzeigen",
  "Show less":"Weniger anzeigen","View:":"Ansicht:","Results":"Ergebnisse",
  "No apps found":"Keine Apps gefunden","File Explorer":"Datei-Manager","File Manager":"Datei-Manager",
- # die drei Ansichten der Liste "Alle"
+ # the three views of the "All" list
  "Category":"Kategorie","Grid":"Raster","List":"Liste",
- # die Kategorien, die Windows selbst vergibt
+ # the categories Windows itself assigns
  "Productivity":"Produktivität","Utilities & tools":"Dienstprogramme & Tools",
  "Social":"Soziales","Entertainment":"Unterhaltung","Music":"Musik",
  "Creativity":"Kreativität","Games":"Spiele","Education":"Bildung","Other":"Weitere",
- # Energie-Menü und Sprunglisten
+ # Power menu and jump lists
  "Sleep":"Energiesparmodus","Restart":"Neu starten","Shut down":"Herunterfahren",
  "Recent":"Zuletzt verwendet","Tasks":"Aufgaben",
  "Display":"Anzeige","System":"System","Bluetooth & devices":"Bluetooth und Geräte",
@@ -78,7 +78,7 @@ OVER = {
  "Share with the devices around you over the local network":"Mit Geräten in Ihrer Umgebung über das lokale Netzwerk teilen",
  "Save the files I receive to":"Empfangene Dateien speichern unter",
  "Downloads":"Downloads",
- # --- Taskleiste: Quick-Menü und Rechtsklickmenü (Referenzbilder) ---
+ # --- Taskbar: Quick Settings and right-click menu (reference images) ---
  "Energy saver":"Energiesparmodus",
  "Power saving":"Energiesparen",
  "Balanced":"Ausgeglichen",
@@ -361,7 +361,7 @@ OVER = {
  "The scan could not be finished":"Der Scan konnte nicht beendet werden",
  "That didn't work: %1":"Das hat nicht geklappt: %1",
  "ClamAV is not installed":"ClamAV ist nicht installiert",
- # --- Datei-Explorer: Liste, Suche und der Ordner-Auswähler ---
+ # --- File explorer: list, search and the folder picker ---
  "Search \"%1\"":"In \"%1\" suchen",
  "Application":"Anwendung",
  "Select a folder":"Ordner auswählen","Select a file":"Datei auswählen",
@@ -374,7 +374,7 @@ OVER = {
  "The destination folder does not exist.":"Der Zielordner ist nicht vorhanden.",
  "The source files are no longer available.":"Die Quelldateien sind nicht mehr vorhanden.",
  "Invalid transfer request.":"Ungültige Übertragungsanforderung.",
- # --- Dateioperationen: das Fenster "N ausgeführte Aktionen" (FileOperations.qml) ---
+ # --- File operations: the "N actions in progress" window (FileOperations.qml) ---
  "%1% complete":"%1% abgeschlossen",
  "Fewer details":"Weniger Details","More details":"Mehr Details",
  "Minimize":"Minimieren","Maximize":"Maximieren","Close":"Schließen",
@@ -462,7 +462,7 @@ OVER = {
  " drives":" Laufwerke","items":"Elemente","item":"Element",
  "item selected":"Element ausgewählt","items selected":"Elemente ausgewählt",
  "Loading...":"Wird geladen…",
- # --- Dieser PC: Laufwerkszeile ---
+ # --- This PC: drive row ---
  " free of ":" frei von ","Open...":"Wird geöffnet…","Opening...":"Wird geöffnet…",
  ", not opened yet":", Größe noch unbekannt",
 }

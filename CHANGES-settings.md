@@ -1,4 +1,4 @@
-# Vela Settings: Windows 11 layout (MicaDesktop)
+# Mica Settings: Windows 11 layout (MicaDesktop)
 
 Adapting the **Settings app** (`mica-settings`) to the three reference images
 in `references/` (`MicaDesktop-SettingsApp.jpg`,
@@ -153,7 +153,7 @@ The **Gaming** page (`qml/pages/GamingPage.qml`, backend
 * The **Home** section is gone (it was duplicated) — Settings opens on
   **System**.
 * The window background is now the reference's flat dark gray (`#202020`,
-  light `#f3f3f3`) instead of Vela's wallpaper-tinted Mica; this makes the page
+  light `#f3f3f3`) instead of the wallpaper-tinted Mica material; this makes the page
   and cards (`#2b2b2b`) match the screenshots.
 * Side icons: navigation bar **20 px**, security page tiles **24 px**.
 * The top title "Settings" above the account is removed (it was duplicated in
@@ -215,9 +215,9 @@ the system **requires** stays out. pacman itself decides this
 (`shell/src/appmodel.cpp`, new `hideSystem`):
 
 * Packages installed **as a dependency** (`Install Reason: installed as a
-  dependency`) and packages that **base or vela** need (`Required By`) — that
+  dependency`) and packages that **base or mica** need (`Required By`) — that
   is, Qt tools, KDE/Plasma internals, Konsole, zenity, v4l-utils, hwloc,
-  portals and Vela's own programs.
+  portals and Mica's own programs.
 * The mapping uses `pacman -Qo` (which package owns the .desktop file),
   everything once with `LC_ALL=C` so the field names are readable.
 * The filter applies **only** in Settings (`Apps.hideSystem = true` when the
@@ -271,10 +271,9 @@ buffers 256/256, MTU 1500, EEE on, WOL supported/off).
 
 * `packaging/arch/PKGBUILD`: **`clamav`** is now in `depends` (live
   protection, scans and definitions).
-* Live protection needs the on-access lines in `/etc/clamav/clamd.conf`
-  (Vela appends them during setup): `OnAccessIncludePath /home`,
-  `OnAccessExcludeUname root`, `OnAccessMaxFileSize 20M`,
-  `OnAccessExtraScanning yes`; then
+* Live protection needs the on-access lines in `/etc/clamav/clamd.conf`:
+  `OnAccessIncludePath /home`, `OnAccessExcludeUname root`,
+  `OnAccessMaxFileSize 20M`, `OnAccessExtraScanning yes`; then
   `systemctl enable --now clamav-daemon clamav-clamonacc`.
 * The definitions are fetched by `freshclam` (in the test: daily 28183,
   main 63).
@@ -285,8 +284,8 @@ German is now the third language, the same everywhere:
 
 * `shell/src/language.h` (shared by shell, Settings, Files and the lock
   screen) understands **`de`**: the value in `~/.config/mica/mica.conf`
-  (`language=de|it|en`, empty = like the system), the system language (German
-  → German) and the locale (date and number format) follow the choice.
+  (`language=de|it|en|fr|es`, empty = like the system), the system language
+  (German → German) and the locale (date and number format) follow the choice.
 * In *Time & language → Mica language* are **Same as the system / Deutsch /
   English / Español / Français / Italiano**
   (`qml/pages/TimeLanguagePage.qml`).
@@ -356,14 +355,12 @@ The previously installed programs are backed up in
 
 ## Updates: pacman instead of the Mica updater
 
-The separate Mica updater is **not used**: `mica-update`,
-`mica-update-daemon`, `mica-update-beta`, `mica-update-state` and their
-package descriptions are gone. The compositor no longer starts it
-(`MICA_UPDATE_DAEMON=0` in `session/mica-session.in`), and the shell no longer
-shows update notices.
+The separate Mica updater is **not used in this build**: the compositor does
+not start `mica-update-daemon` (`MICA_UPDATE_DAEMON=0` in
+`session/mica-session.in`), and the shell shows no update notices.
 
 In its place, the Settings app controls **pacman** itself
-(`settings/src/updates.{h,cpp}`, page System > Updates):
+(`settings/src/updates.{h,cpp}`, page Updates):
 
 * **Check for updates** — `sudo -n pacman -Syy` (refresh the databases, hidden)
   and `pacman -Qu`; below that are the packages found, with old and new

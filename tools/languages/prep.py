@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Zerlegt die Quelltexte in uebersetzbare Slice-Dateien (JSONL) fuer die Subagenten.
+# Splits the source texts into translatable slice files (JSONL) for the subagents.
 import glob, os, json, xml.etree.ElementTree as ET
 
 ROOT = '/tmp/opencode/vela-011'
@@ -45,7 +45,7 @@ for name, (path, nparts) in PARTS.items():
         manifest['%s.part%d' % (name, i + 1)] = len(chunk)
     print('%-10s %4d Texte in %d Teile' % (name, len(srcs), nparts))
 
-# Italienisch: nur die noch offenen Texte
+# Italian: only the still-open texts
 offen = {}
 for comp, path in [('settings', 'settings/i18n/vela-settings_it.ts'),
                    ('shell', 'shell/i18n/vela-shell_it.ts'),

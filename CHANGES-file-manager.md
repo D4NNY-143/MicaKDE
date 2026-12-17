@@ -233,8 +233,8 @@ strip 8, fields 4, 1-px border).
 
 ### This PC as default, USER pinned, Desktop and Home removed
 
-* The window opens **"This PC"** (previously "Home"), and so do new tabs
-  (Ctrl+T, "+").
+* The window opens **"This PC"** (previously "Home"), and so does a new tab
+  opened with Ctrl+T.
 * **Home** has disappeared from the sidebar.
 * **`/home/USER`** is **pinned** by default (Quick access); an already saved
   list is extended once.
