@@ -1,0 +1,3 @@
+PRETTY_NAME="CachyOS"
+OS_VERSION=
+KERNEL=7.3.9-1-cachyos-eac

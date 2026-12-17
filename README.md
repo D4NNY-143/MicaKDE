@@ -31,6 +31,7 @@ Datei-Manager, Sperrbildschirm, die Datei-Dialoge** (Portal-Anbieter) und den
 | `bauen.sh` | Bau- und Einspielskript |
 | `referenzen/` | die **Referenzbilder** des Projekts: Taskleiste/Menüs (`referenzen/`), Desktop-Ziel (`referenzen/desktop-ziel/`: Startmenü `MicaDesktop-Startmenu.jpg` und der Datei-Manager `Desktop-ziel/` mit Hauptfenster, Fortschrittsfenstern und Ordner-Auswählen) |
 | `werkzeuge/fixde.py` | das Skript, das die deutschen Kataloge (`*_de.ts`) nach `ninja …_lupdate` mit den geprüften Übersetzungen füllt (läuft normalerweise aus `/tmp`) |
+| `umgebung/` | die installierbare Mica-Umgebung (Theme, Shell, Taskleiste, GTK/KDE-Einstellungen, Standard-Apps, Wallpaper) mit `install.sh` und eigener `README.md` – ohne persönliche Daten, Pfade als Platzhalter |
 
 ## Kurz bauen
 
