@@ -1,0 +1,619 @@
+// SPDX-FileCopyrightText: 2026 Brando Giuffrida
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "keyboard.h"
+
+#include "alloc/alloc.h"
+#include "listen.h"
+#include "switcher.h"
+#include "lock.h"
+#include "layer.h"
+#include "output.h"
+#include "scene/scene.h"
+#include "view.h"
+#include "workspace.h"
+#include "interact.h"
+#include "bindings.h"
+#include "a11y.h"
+#include "config.h"
+#include "focus.h"
+#include "input.h"
+#include "keymap_options.h"
+#include "lock_keys.h"
+#include "server.h"
+#include "shell.h"
+#include "super_numbers.h"
+#include "util.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wlr/interfaces/wlr_keyboard.h>
+#include <wlr/types/wlr_keyboard.h>
+#include <wlr/types/wlr_layer_shell_v1.h>
+#include <wlr/types/wlr_output.h>
+#include <wlr/types/wlr_seat.h>
+#include <wlr/types/wlr_virtual_keyboard_v1.h>
+#include <wlr/util/log.h>
+#include <xkbcommon/xkbcommon.h>
+
+// The XKB names of a layout; empty: not chosen.
+struct keymap_names {
+    char rules[64];
+    char model[64];
+    char layout[256];
+    char variant[256];
+    char options[512];
+};
+
+static void copy(char *out, size_t size, const char *value)
+{
+    snprintf(out, size, "%s", value);
+}
+
+// From systemd-localed: Option "XkbLayout" "us".
+static void localed_keymap(struct keymap_names *names)
+{
+    FILE *file = fopen("/etc/X11/xorg.conf.d/00-keyboard.conf", "re");
+    if (!file) {
+        return;
+    }
+    char line[1024];
+    while (fgets(line, sizeof(line), file)) {
+        // The first word is "Option", then two quoted strings.
+        char *word = line + strspn(line, " \t");
+        if (strncmp(word, "Option", 6) != 0 || !strchr(" \t", word[6]) || word[6] == '\0') {
+            continue;
+        }
+        char *q1 = strchr(word + 6, '"');
+        char *q2 = q1 ? strchr(q1 + 1, '"') : NULL;
+        char *q3 = q2 ? strchr(q2 + 1, '"') : NULL;
+        char *q4 = q3 ? strchr(q3 + 1, '"') : NULL;
+        if (!q4) {
+            continue;
+        }
+        *q2 = '\0';
+        *q4 = '\0';
+        const char *key = q1 + 1;
+        const char *value = q3 + 1;
+        if (strcmp(key, "XkbLayout") == 0) {
+            copy(names->layout, sizeof(names->layout), value);
+        } else if (strcmp(key, "XkbVariant") == 0) {
+            copy(names->variant, sizeof(names->variant), value);
+        } else if (strcmp(key, "XkbModel") == 0) {
+            copy(names->model, sizeof(names->model), value);
+        } else if (strcmp(key, "XkbOptions") == 0) {
+            copy(names->options, sizeof(names->options), value);
+        }
+    }
+    fclose(file);
+}
+
+static void keymap_from_settings(struct keymap_names *names, const struct mica_config *settings)
+{
+    copy(names->layout, sizeof(names->layout), mica_config_get(settings, "keyboard-layout", ""));
+    copy(names->variant, sizeof(names->variant), mica_config_get(settings, "keyboard-variant", ""));
+}
+
+// The environment variable, if set; otherwise the chosen name (NULL if empty).
+static const char *pick(const char *env, const char *fallback)
+{
+    const char *value = getenv(env);
+    if (value && *value) {
+        return value;
+    }
+    return *fallback ? fallback : NULL;
+}
+
+static struct xkb_keymap *system_keymap(struct mica_input *input, struct xkb_context *context,
+    const struct mica_config *settings)
+{
+    struct keymap_names names = { 0 };
+    keymap_from_settings(&names, settings);
+    struct keymap_names system = { 0 };
+    localed_keymap(&system);
+    const char *origin = "Mica settings";
+    if (!names.layout[0]) {
+        names = system;
+        origin = "localectl";
+    }
+    // The options are Settings' whenever mica.conf has the key, whichever
+    // layout is in use (docs/keyboard.md §6).
+    if (!mica_keymap_options(names.layout, system.options, mica_config_get(settings, "keyboard-options", NULL),
+            names.options, sizeof(names.options))) {
+        wlr_log(WLR_ERROR, "Keyboard: the XKB options are too long, none used");
+    }
+    const struct xkb_rule_names rules = {
+        .rules = pick("XKB_DEFAULT_RULES", names.rules),
+        .model = pick("XKB_DEFAULT_MODEL", names.model),
+        .layout = pick("XKB_DEFAULT_LAYOUT", names.layout),
+        .variant = pick("XKB_DEFAULT_VARIANT", names.variant),
+        .options = pick("XKB_DEFAULT_OPTIONS", names.options),
+    };
+    // Logged only when it changes (a line per keyboard would be noise).
+    char *logged = input->keymap_logged;
+    char description[1024];
+    snprintf(description, sizeof(description), "%s/%s/%s", rules.layout ? rules.layout : "",
+        rules.variant ? rules.variant : "", rules.options ? rules.options : "");
+    if (strcmp(description, logged) != 0) {
+        copy(logged, sizeof(input->keymap_logged), description);
+        wlr_log(WLR_INFO, "Keyboard: layout %s, variant %s%s%s (from %s)", rules.layout ? rules.layout : "us",
+            rules.variant ? rules.variant : "-", rules.options ? ", options " : "", rules.options ? rules.options : "",
+            getenv("XKB_DEFAULT_LAYOUT") ? "XKB_DEFAULT_*" : !names.layout[0] ? "default" : origin);
+    }
+    return xkb_keymap_new_from_names(context, &rules, XKB_KEYMAP_COMPILE_NO_FLAGS);
+}
+
+// ------------------------------------------------------------ lock keys --
+
+// The keyboard's Caps Lock and Num Lock set to the seat's, its other locked
+// modifiers, pressed keys and layout kept (docs/keyboard.md §8.1).
+static void set_locks(struct mica_keyboard *keyboard)
+{
+    struct mica_input *input = keyboard->input;
+    struct wlr_keyboard *wlr = keyboard->wlr;
+    if (keyboard->is_virtual || !input->locks_known || !wlr->keymap) {
+        return;
+    }
+    const struct wlr_keyboard_modifiers m = wlr->modifiers;
+    const uint32_t locked = mica_locks_apply(wlr->keymap, m.locked, input->caps_locked, input->num_locked);
+    if (locked == m.locked) {
+        return;
+    }
+    // wlroots takes its group as the locked layout: pass the locked one, not
+    // the effective one, or a layout switch held on this keyboard would
+    // stay after its release. (A held switch pauses until released.)
+    const xkb_layout_index_t group =
+        wlr->xkb_state ? xkb_state_serialize_layout(wlr->xkb_state, XKB_STATE_LAYOUT_LOCKED) : m.group;
+    keyboard->syncing = true;
+    wlr_keyboard_notify_modifiers(wlr, m.depressed, m.latched, locked, group); // calls handle_modifiers
+    keyboard->syncing = false;
+}
+
+void mica_keyboard_save_numlock(struct mica_input *input)
+{
+    if (!input->numlock_unsaved) {
+        return;
+    }
+    char path[4096];
+    if (!mica_numlock_path(path, sizeof(path)) || !mica_numlock_save(path, input->num_locked)) {
+        wlr_log(WLR_ERROR, "Keyboard: Num Lock's state could not be kept");
+    } else {
+        input->numlock_unsaved = false;
+    }
+}
+
+static int save_numlock(void *data)
+{
+    mica_keyboard_save_numlock(data);
+    return 0;
+}
+
+// Num Lock changed: kept a second after the last change (numlock=last).
+static void schedule_numlock_save(struct mica_input *input)
+{
+    if (input->numlock != MICA_NUMLOCK_LAST) {
+        return;
+    }
+    input->numlock_unsaved = true;
+    if (!input->numlock_timer) {
+        input->numlock_timer = wl_event_loop_add_timer(input->server->loop, save_numlock, input);
+    }
+    if (input->numlock_timer) {
+        wl_event_source_timer_update(input->numlock_timer, 1000);
+    } else {
+        mica_keyboard_save_numlock(input);
+    }
+}
+
+// Caps Lock turned on or off by a key: the shell shows it for a moment
+// (docs/keyboard.md §8.3). Not while the screen is locked: the shell's
+// layers are hidden then, and mica-lock shows it itself.
+static void show_caps_lock(struct mica_input *input, bool on)
+{
+    if (input->caps_lock_osd && !input->server->locked) {
+        mica_shell_send(input->server, on ? "caps-lock on" : "caps-lock off");
+    }
+}
+
+// A physical keyboard's locks changed (a key, or its own LED request): they
+// become the seat's, and every other physical keyboard takes them.
+static void share_locks(struct mica_keyboard *keyboard)
+{
+    struct mica_input *input = keyboard->input;
+    struct wlr_keyboard *wlr = keyboard->wlr;
+    if (keyboard->is_virtual || !input->locks_known) {
+        return;
+    }
+    bool caps = false;
+    bool num = false;
+    mica_locks_read(wlr->keymap, wlr->modifiers.locked, &caps, &num);
+    if (caps == input->caps_locked && num == input->num_locked) {
+        return;
+    }
+    const bool num_changed = num != input->num_locked;
+    const bool caps_changed = caps != input->caps_locked;
+    input->caps_locked = caps;
+    input->num_locked = num;
+    struct mica_keyboard *other;
+    wl_list_for_each(other, &input->keyboards, link)
+    {
+        if (other != keyboard) {
+            set_locks(other);
+        }
+    }
+    if (num_changed) {
+        schedule_numlock_save(input);
+    }
+    if (caps_changed) {
+        show_caps_lock(input, caps);
+    }
+}
+
+// A virtual keyboard's own Caps Lock (an on-screen keyboard, a remote
+// desktop, mica-input): not the seat's, but shown when it changes too.
+static void show_virtual_caps_lock(struct mica_keyboard *keyboard)
+{
+    struct wlr_keyboard *wlr = keyboard->wlr;
+    if (!keyboard->is_virtual || !wlr->keymap) {
+        return;
+    }
+    bool caps = false;
+    bool num = false;
+    mica_locks_read(wlr->keymap, wlr->modifiers.locked, &caps, &num);
+    if (caps != keyboard->virtual_caps) {
+        keyboard->virtual_caps = caps;
+        show_caps_lock(keyboard->input, caps);
+    }
+}
+
+void mica_keyboard_apply_settings(struct mica_keyboard *keyboard, const struct mica_config *settings)
+{
+    // A virtual keyboard (automated tests) brings its own layout.
+    if (wlr_input_device_get_virtual_keyboard(&keyboard->wlr->base)) {
+        return;
+    }
+    struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+    struct xkb_keymap *keymap = system_keymap(keyboard->input, context, settings);
+    if (!keymap) {
+        wlr_log(WLR_ERROR, "Invalid XKB layout, using the default one");
+        const struct xkb_rule_names fallback = { .layout = "us" };
+        keymap = xkb_keymap_new_from_names(context, &fallback, XKB_KEYMAP_COMPILE_NO_FLAGS);
+    }
+    wlr_keyboard_set_keymap(keyboard->wlr, keymap);
+    xkb_keymap_unref(keymap);
+    xkb_context_unref(context);
+    // A new keymap starts unlocked: the seat's locks are put back.
+    set_locks(keyboard);
+
+    // Key repeat: 400 ms delay and 30 characters/s by default (close to
+    // Windows').
+    int delay = atoi(mica_config_get(settings, "keyboard-repeat-delay", "400"));
+    int rate = atoi(mica_config_get(settings, "keyboard-repeat-rate", "30"));
+    wlr_keyboard_set_repeat_info(keyboard->wlr, mica_clamp(rate, 1, 100), mica_clamp(delay, 100, 2000));
+}
+
+// ------------------------------------------------------------------- keys --
+
+static bool is_super(xkb_keysym_t sym)
+{
+    return sym == XKB_KEY_Super_L || sym == XKB_KEY_Super_R;
+}
+
+static bool is_alt(xkb_keysym_t sym)
+{
+    return sym == XKB_KEY_Alt_L || sym == XKB_KEY_Alt_R || sym == XKB_KEY_Meta_L || sym == XKB_KEY_Meta_R;
+}
+
+static void handle_modifiers(struct wl_listener *listener, void *data)
+{
+    struct mica_keyboard *keyboard = wl_container_of(listener, keyboard, modifiers);
+    struct mica_server *server = keyboard->input->server;
+    struct mica_a11y *a11y = server->a11y;
+    struct wlr_keyboard *wlr = keyboard->wlr;
+    // The seat's locks being put on this keyboard (set_locks): the apps hear
+    // of it only if it is the keyboard they get.
+    if (keyboard->syncing) {
+        if (server->seat->keyboard_state.keyboard == wlr) {
+            wlr_seat_keyboard_notify_modifiers(server->seat, &wlr->modifiers);
+        }
+        return;
+    }
+    // Sticky keys: whoever sends modifiers itself (virtual keyboards) doesn't
+    // know about the latched ones: they are put back.
+    const struct wlr_keyboard_modifiers *m = &wlr->modifiers;
+    uint32_t latched = m->latched | a11y->latched;
+    uint32_t locked = m->locked | a11y->locked;
+    if (a11y->sticky_keys && !keyboard->restoring && (latched != m->latched || locked != m->locked)) {
+        keyboard->restoring = true;
+        wlr_keyboard_notify_modifiers(wlr, m->depressed, latched, locked, m->group); // calls back here
+        keyboard->restoring = false;
+        return;
+    }
+    wlr_seat_set_keyboard(server->seat, wlr);
+    wlr_seat_keyboard_notify_modifiers(server->seat, &wlr->modifiers);
+    share_locks(keyboard);
+    show_virtual_caps_lock(keyboard);
+}
+
+static void stop_repeat(struct mica_keyboard *keyboard)
+{
+    if (keyboard->repeat) {
+        wl_event_source_timer_update(keyboard->repeat, 0);
+    }
+    keyboard->repeat_keycode = 0;
+}
+
+static int repeat_binding(void *data)
+{
+    struct mica_keyboard *keyboard = data;
+    int rate = keyboard->wlr->repeat_info.rate;
+    if (!keyboard->repeat_keycode || rate <= 0) {
+        return 0;
+    }
+    bool repeats = false;
+    mica_bindings_handle(keyboard->input->server, &keyboard->repeat_press, &repeats);
+    wl_event_source_timer_update(keyboard->repeat, mica_max(1, 1000 / rate));
+    return 0;
+}
+
+static void start_repeat(struct mica_keyboard *keyboard, uint32_t keycode, const struct mica_press *press)
+{
+    if (keyboard->wlr->repeat_info.rate <= 0) {
+        return;
+    }
+    if (!keyboard->repeat) {
+        struct wl_event_loop *loop = wl_display_get_event_loop(keyboard->input->server->display);
+        keyboard->repeat = wl_event_loop_add_timer(loop, repeat_binding, keyboard);
+        if (!keyboard->repeat) {
+            wlr_log_errno(WLR_ERROR, "Keyboard: no repeat timer, the binding runs once");
+            return;
+        }
+    }
+    keyboard->repeat_keycode = keycode;
+    keyboard->repeat_press = *press;
+    wl_event_source_timer_update(keyboard->repeat, keyboard->wlr->repeat_info.delay);
+}
+
+static int show_super_hints(void *data)
+{
+    struct mica_input *input = data;
+    struct mica_server *server = input->server;
+    struct mica_view *active = mica_views_focused(server);
+    if (input->super_tap && !server->locked && !mica_focus_modal_layer(server) && !mica_input_shortcuts_inhibited(input)
+        && (!active || !active->fullscreen || active->tree->node.parent != server->layers.fullscreen)) {
+        input->super_hints_visible = mica_shell_send(server, "super-held");
+    }
+    return 0;
+}
+
+// `mods`: MICA_MOD_*, the effective ones, so a modifier Sticky Keys
+// locked counts as it does for the binding table.
+static bool handle_super_number(struct mica_input *input, unsigned index, uint8_t mods)
+{
+    struct mica_server *server = input->server;
+    const struct mica_super_modifiers held = {
+        .logo = mods & MICA_MOD_SUPER,
+        .ctrl = mods & MICA_MOD_CTRL,
+        .alt = mods & MICA_MOD_ALT,
+        .shift = mods & MICA_MOD_SHIFT,
+    };
+    const enum mica_super_number_action action = mica_super_number_action(input->super_numbers, held);
+    struct mica_view *active = mica_views_focused(server);
+    switch (action) {
+    case MICA_SUPER_NUMBER_NONE: return false;
+    case MICA_SUPER_NUMBER_MOVE:
+        if ((int)index < server->workspaces->count && active) {
+            mica_workspaces_move_view(server, active, (int)index);
+        }
+        return true;
+    case MICA_SUPER_NUMBER_SWITCH:
+        if ((int)index < server->workspaces->count) {
+            mica_workspaces_switch(server, (int)index, true);
+        }
+        return true;
+    default: break;
+    }
+
+    struct mica_output *output = active ? mica_view_output(active) : NULL;
+    struct mica_layer_surface *layer = server->focused_layer;
+    if (!output && layer && strcmp(layer->wlr->namespace, "mica-taskbar-preview") == 0) {
+        output = mica_layer_surface_output(layer);
+    }
+    if (!output) {
+        output = mica_output_under_cursor(server);
+    }
+    char line[256];
+    if (mica_format(line, sizeof(line), "taskbar-app %u %s %s", index + 1, mica_super_number_verb(action),
+            output ? output->wlr->name : "")) {
+        mica_shell_send(server, line);
+    }
+    return true;
+}
+
+static void handle_key(struct wl_listener *listener, void *data)
+{
+    struct mica_keyboard *keyboard = wl_container_of(listener, keyboard, key);
+    struct mica_input *input = keyboard->input;
+    struct mica_server *server = input->server;
+    struct wlr_keyboard_key_event *event = data;
+    uint32_t keycode = event->keycode + 8; // libinput -> xkb
+    const xkb_keysym_t *syms = NULL;
+    int count = xkb_state_key_get_syms(keyboard->wlr->xkb_state, keycode, &syms);
+    // The modifiers here are those held BEFORE this key.
+    uint32_t mods = wlr_keyboard_get_modifiers(keyboard->wlr);
+    bool pressed = event->state == WL_KEYBOARD_KEY_STATE_PRESSED;
+    // Like the apps' repeat: another key pressed, or that one released, stops
+    // it.
+    if (pressed || event->keycode == keyboard->repeat_keycode) {
+        stop_repeat(keyboard);
+    }
+
+    // The release of a number Super took is the compositor's, even when it
+    // comes during a keyboard Move: its bit goes first, or the next plain
+    // press would reach the app without its release.
+    const int number = mica_super_number_index(event->keycode);
+    const uint16_t number_bit = number >= 0 ? (uint16_t)(1u << number) : 0;
+    const bool number_released = !pressed && (keyboard->handled_numbers & number_bit);
+    if (number_released) {
+        keyboard->handled_numbers &= (uint16_t)~number_bit;
+    }
+
+    // Keyboard "Move"/"Size": all keys belong to the compositor.
+    if (mica_interact_keyboard(server, syms, count, mods, pressed)) {
+        return;
+    }
+
+    bool handled = false;
+    // A focused app that keeps the shortcuts (virtual machine, remote desktop)
+    // also gets the Super key alone.
+    // The polkit dialog turns them off too (mica_focus_modal_layer).
+    bool inhibited = mica_input_shortcuts_inhibited(input) || server->locked || mica_focus_modal_layer(server);
+    mica_lock_note_activity(server->lock);
+    // Sticky keys: a modifier pressed and released applies to the next key
+    // (this key's modifiers, `mods`, already include it); they are let go when
+    // that key is released.
+    const bool sticky = mica_a11y_sticky_key(server->a11y, keyboard->wlr, syms, count, pressed);
+    if (sticky) {
+        input->super_tap = false;
+        mica_input_hide_super_hints(input);
+    }
+    bool super = false;
+    for (int i = 0; i < count; ++i) {
+        super = super || is_super(syms[i]);
+    }
+    if (pressed && !super) {
+        mica_input_hide_super_hints(input);
+    }
+    if (super && !pressed) {
+        mica_input_hide_super_hints(input);
+        if (input->super_keyboard == keyboard) {
+            input->super_keyboard = NULL;
+            if (!inhibited) {
+                mica_shell_send(server, "super-released");
+            }
+        }
+    }
+    // A pressed key that isn't Super goes to the binding table once,
+    // whatever its symbols, even none (F13 in a keymap that leaves it
+    // empty): the table matches the key (common/shortcuts/table.c).
+    bool try_bindings = pressed && count <= 0;
+    if (try_bindings) {
+        input->super_tap = false;
+    }
+    if (number >= 0) {
+        if (pressed && !inhibited) {
+            // Taken before the action runs: a desktop switch focuses the
+            // window there now, and its enter must leave this key out
+            // (mica_input_keyboard_enter).
+            keyboard->handled_numbers |= number_bit;
+            const uint8_t held = keyboard->wlr->xkb_state ? mica_shortcut_mods(keyboard->wlr->xkb_state) : 0;
+            handled = handle_super_number(input, (unsigned)number, held);
+            if (!handled) {
+                keyboard->handled_numbers &= (uint16_t)~number_bit;
+            }
+        } else if (number_released) {
+            handled = true;
+        }
+    }
+    for (int i = 0; i < count; ++i) {
+        if (pressed) {
+            if (is_super(syms[i]) && !inhibited) {
+                input->super_tap = !sticky && (mods & ~WLR_MODIFIER_LOGO) == 0;
+                if (input->super_numbers == MICA_SUPER_NUMBERS_APPS) {
+                    input->super_keyboard = keyboard;
+                    if (input->super_tap) {
+                        if (!input->super_timer) {
+                            input->super_timer = wl_event_loop_add_timer(server->loop, show_super_hints, input);
+                        }
+                        if (input->super_timer) {
+                            wl_event_source_timer_update(input->super_timer, 500);
+                        }
+                    }
+                }
+                continue;
+            }
+            input->super_tap = false;
+            try_bindings = true;
+            continue;
+        }
+        if (is_super(syms[i]) && input->super_tap) {
+            input->super_tap = false;
+            // The shell may need a full Qt/Wayland map round-trip. Show the
+            // taskbar in the current compositor tick after a successful send,
+            // without altering the game's fullscreen protocol state.
+            if (input->super_opens_start && mica_shell_send(server, "toggle-start")) {
+                mica_fullscreen_preview_start(server);
+            }
+        }
+        // Alt released during Alt+Tab: switch to the chosen window.
+        if (is_alt(syms[i]) && mica_switcher_active(server)) {
+            mica_switcher_finish(server, true);
+        }
+    }
+    if (try_bindings && !handled && keyboard->wlr->xkb_state) {
+        struct mica_press press;
+        mica_press_from_state(keyboard->wlr->xkb_state, keycode, &press);
+        bool repeats = false;
+        handled = mica_bindings_handle(server, &press, &repeats);
+        if (handled && repeats) {
+            start_repeat(keyboard, event->keycode, &press);
+        }
+    }
+    if (!handled) {
+        wlr_seat_set_keyboard(server->seat, keyboard->wlr);
+        wlr_seat_keyboard_notify_key(server->seat, event->time_msec, event->keycode, event->state);
+    }
+}
+
+static void handle_destroy(struct wl_listener *listener, void *data)
+{
+    struct mica_keyboard *keyboard = wl_container_of(listener, keyboard, destroy);
+    mica_keyboard_destroy(keyboard);
+}
+
+struct mica_keyboard *mica_keyboard_create(struct mica_input *input, struct wlr_keyboard *wlr)
+{
+    struct mica_keyboard *keyboard = MICA_NEW(struct mica_keyboard);
+    keyboard->input = input;
+    keyboard->wlr = wlr;
+    keyboard->is_virtual = wlr_input_device_get_virtual_keyboard(&wlr->base) != NULL;
+    // The first physical keyboard: Num Lock as numlock= says (§7). Later
+    // ones take the seat's locks, so plugging one in changes nothing.
+    if (!keyboard->is_virtual && !input->locks_known) {
+        char path[4096];
+        const bool have_path = mica_numlock_path(path, sizeof(path));
+        input->num_locked = mica_numlock_initial(input->numlock, have_path ? path : NULL);
+        input->caps_locked = false;
+        input->locks_known = true;
+    }
+    struct mica_config settings;
+    mica_config_read(&settings);
+    mica_keyboard_apply_settings(keyboard, &settings);
+    mica_config_finish(&settings);
+
+    mica_listen(&wlr->events.modifiers, &keyboard->modifiers, handle_modifiers);
+    mica_listen(&wlr->events.key, &keyboard->key, handle_key);
+    mica_listen(&wlr->base.events.destroy, &keyboard->destroy, handle_destroy);
+
+    wlr_seat_set_keyboard(input->server->seat, wlr);
+    wl_list_insert(input->keyboards.prev, &keyboard->link);
+    return keyboard;
+}
+
+void mica_keyboard_destroy(struct mica_keyboard *keyboard)
+{
+    if (keyboard->input->super_keyboard == keyboard) {
+        keyboard->input->super_keyboard = NULL;
+        keyboard->input->super_tap = false;
+        mica_input_hide_super_hints(keyboard->input);
+    }
+    wl_list_remove(&keyboard->modifiers.link);
+    wl_list_remove(&keyboard->key.link);
+    wl_list_remove(&keyboard->destroy.link);
+    wl_list_remove(&keyboard->link);
+    if (keyboard->repeat) {
+        wl_event_source_remove(keyboard->repeat);
+    }
+    free(keyboard);
+}

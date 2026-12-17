@@ -1,0 +1,522 @@
+# SPDX-FileCopyrightText: 2026 Brando Giuffrida
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""The polkit agent (docs/polkit-agent.md §10). No test uses the real polkitd
+or PAM: a wrong password sent to PAM can lock the account (faillock).
+
+Prompt: mica-polkit-prompt started by the test, which plays the agent on its
+stdin/stdout. Veil and dialog, exclusive keyboard, shortcuts off, answers,
+"try again", cancellations, choosing the identity.
+
+Agent: mica-polkit-agent started by the compositor (MICA_POLKIT_AGENT), which
+registers with a fake polkitd (fake_polkitd.py) on a private D-Bus bus and uses
+a test session instead of PAM (MICA_POLKIT_TEST_PASSWORD).
+"""
+
+import os
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+from harness import BUILD, TIME_SCALE, PrivateBus, Session, TimeoutError, stop_process_group
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROMPT = os.path.join(BUILD, "polkit", "mica-polkit-prompt")
+AGENT = os.path.join(BUILD, "polkit", "mica-polkit-agent")
+PASSWORD = "micatest"
+
+try:
+    import dbus
+except ImportError:
+    dbus = None
+
+
+def layer(state, namespace):
+    for item in state["layers"]:
+        if item["namespace"] == namespace and item["mapped"]:
+            return item
+    return None
+
+
+def dialog_shown(state):
+    return layer(state, "mica-polkit") is not None and state["focusedLayer"] == "mica-polkit"
+
+
+def no_prompt(state):
+    return all(not item["namespace"].startswith("mica-polkit") for item in state["layers"])
+
+
+class Prompt:
+    """mica-polkit-prompt, with the test in the agent's place."""
+
+    def __init__(self, mica):
+        self.mica = mica
+        # Its errors in Mica's log, which a failing test prints.
+        self.process = subprocess.Popen([PROMPT], env=mica.client_env, stdin=subprocess.PIPE,
+                                        stdout=subprocess.PIPE, stderr=mica.log)
+        mica.clients.append(self.process)
+        self.pending = b""
+
+    def send(self, *lines):
+        self.process.stdin.write("".join(line + "\n" for line in lines).encode())
+        self.process.stdin.flush()
+
+    def show(self, identities=("1000 me Me",), extra=()):
+        self.send("action org.mica.test.action", "message Authentication is required to test Mica",
+                  "icon dialog-password", "app Test", "app-icon preferences-system",
+                  "detail polkit.subject-pid=1", *("identity " + i for i in identities), *extra, "show",
+                  "request 0 Password: ")
+        return self.mica.wait_for(dialog_shown, what="the dialog with the keyboard")
+
+    def read_line(self, timeout=3.0):
+        deadline = time.monotonic() + timeout * TIME_SCALE
+        while b"\n" not in self.pending:
+            left = deadline - time.monotonic()
+            if left <= 0 or not select.select([self.process.stdout], [], [], left)[0]:
+                raise TimeoutError(f"nothing from the prompt (so far: {self.pending!r})")
+            chunk = os.read(self.process.stdout.fileno(), 4096)
+            if not chunk:
+                raise TimeoutError(f"the prompt closed its output (so far: {self.pending!r})")
+            self.pending += chunk
+        line, self.pending = self.pending.split(b"\n", 1)
+        return line.decode()
+
+    def assert_silent(self, seconds=0.7):
+        if select.select([self.process.stdout], [], [], seconds)[0]:
+            data = os.read(self.process.stdout.fileno(), 4096)
+            if data:
+                raise AssertionError(f"the prompt said {data!r}")
+
+    def wait_exit(self, timeout=3.0):
+        return self.process.wait(timeout * TIME_SCALE)
+
+
+# Before a new virtual keyboard types: it sends its keymap, and the client
+# must have it.
+KEYMAP_PAUSE = str(round(250 * TIME_SCALE))
+
+
+def type_and_enter(mica, text):
+    # A single mica-input invocation, with the keymap pause first.
+    mica.input("sleep", KEYMAP_PAUSE, "type", text, "sleep", "80", "key", "Return", "sleep", "80")
+
+
+def caution_pixels(image):
+    """Pixels in the caution color (Theme.caution, dark or light), every
+    other one: the Caps Lock warning's text."""
+    count = 0
+    for y in range(0, image.height, 2):
+        row = image.rows[y]
+        for x in range(0, image.width, 2):
+            r, g, b = row[x * 3], row[x * 3 + 1], row[x * 3 + 2]
+            if (r > 220 and 200 < g < 240 and b < 60) or (130 < r < 175 and 70 < g < 115 and b < 40):
+                count += 1
+    return count
+
+
+class PromptTests(unittest.TestCase):
+    def setUp(self):
+        self.mica = Session()
+        self.mica.start()
+        self.addCleanup(self.mica.stop)
+        # Install the keyboard before showing the prompt, then retain it.
+        # Replacing its keymap while Qt's exclusive layer gains focus can
+        # deliver the first password before the field has keyboard focus.
+        self.mica.input = self.enterContext(self.mica.input_session())
+
+    def test_answer_is_sent_and_done_closes(self):
+        prompt = Prompt(self.mica)
+        state = prompt.show()
+        self.assertEqual(layer(state, "mica-polkit")["keyboard"], 1)  # exclusive
+        type_and_enter(self.mica, PASSWORD)
+        self.assertEqual(prompt.read_line(), "response " + PASSWORD)
+        prompt.send("done")
+        self.assertEqual(prompt.wait_exit(), 0)
+        self.mica.wait_for(no_prompt, what="the prompt gone")
+
+    def test_wrong_answer_then_retry(self):
+        prompt = Prompt(self.mica)
+        prompt.show()
+        type_and_enter(self.mica, "wrong")
+        self.assertEqual(prompt.read_line(), "response wrong")
+        # The agent: wrong, and a new question.
+        prompt.send("retry", "request 0 Password: ")
+        type_and_enter(self.mica, PASSWORD)
+        self.assertEqual(prompt.read_line(), "response " + PASSWORD)  # the field had been emptied
+        prompt.send("done")
+        self.assertEqual(prompt.wait_exit(), 0)
+
+    def test_no_answer_while_pam_is_checking(self):
+        prompt = Prompt(self.mica)
+        prompt.show()
+        type_and_enter(self.mica, "first")
+        self.assertEqual(prompt.read_line(), "response first")
+        type_and_enter(self.mica, "second")  # PAM hasn't answered yet
+        prompt.assert_silent()
+
+    def test_caps_lock_warning_follows_the_key(self):
+        """The warning under the field follows Caps Lock's real state
+        (docs/keyboard.md §8.2), not the letters typed."""
+        prompt = Prompt(self.mica)
+        prompt.show()
+        self.mica.input("sleep", KEYMAP_PAUSE)
+        before = caution_pixels(self.mica.pixels())
+        self.mica.input("key", "Caps_Lock", "sleep", "80")
+        self.mica.wait_for(lambda _: caution_pixels(self.mica.pixels()) > before + 20,
+                           what="the Caps Lock warning")
+        # A digit typed meanwhile doesn't change it, and the answer keeps
+        # what was typed.
+        self.mica.input("type", "1", "sleep", "80")
+        self.assertGreater(caution_pixels(self.mica.pixels()), before + 20)
+        self.mica.input("key", "Caps_Lock", "sleep", "80")
+        self.mica.wait_for(lambda _: caution_pixels(self.mica.pixels()) <= before + 5,
+                           what="the Caps Lock warning gone")
+        self.mica.input("key", "Return", "sleep", "80")
+        self.assertEqual(prompt.read_line(), "response 1")
+
+    def test_escape_says_no(self):
+        prompt = Prompt(self.mica)
+        prompt.show()
+        self.mica.input("sleep", KEYMAP_PAUSE, "key", "Escape", "sleep", "80")
+        self.assertEqual(prompt.read_line(), "cancel")
+        self.assertEqual(prompt.wait_exit(), 0)
+        self.mica.wait_for(no_prompt, what="the prompt gone")
+
+    def test_agent_cancel_and_agent_gone_close_it(self):
+        prompt = Prompt(self.mica)
+        prompt.show()
+        prompt.send("cancel")
+        self.assertEqual(prompt.wait_exit(), 0)
+        # The agent dying (stdin closed) counts as a cancellation.
+        prompt = Prompt(self.mica)
+        prompt.show()
+        prompt.process.stdin.close()
+        self.assertEqual(prompt.wait_exit(), 0)
+        self.mica.wait_for(no_prompt, what="the prompt gone")
+
+    def test_unavailable_authentication_does_not_answer(self):
+        prompt = Prompt(self.mica)
+        prompt.show()
+        prompt.send("failed")
+        type_and_enter(self.mica, PASSWORD)
+        prompt.assert_silent()
+        self.mica.input("sleep", KEYMAP_PAUSE, "key", "Escape", "sleep", "80")
+        self.assertEqual(prompt.read_line(), "cancel")
+
+    def test_choosing_another_identity(self):
+        # Neither is the current user: there is a choice. From the field,
+        # Shift+Tab goes to the last identity (root).
+        me = os.getuid()
+        prompt = Prompt(self.mica)
+        prompt.show(identities=(f"{me + 1} admin Admin", "0 root root"))
+        self.mica.input("sleep", KEYMAP_PAUSE, "key", "shift+Tab", "sleep", "80", "key", "space", "sleep", "80")
+        self.assertEqual(prompt.read_line(), "identity 0")
+        prompt.send("request 0 Password: ")
+        type_and_enter(self.mica, PASSWORD)
+        self.assertEqual(prompt.read_line(), "response " + PASSWORD)
+
+    def test_clicks_outside_go_nowhere(self):
+        window = self.mica.open_window(400, 300)
+        self.mica.wait_for(lambda s: s["focused"] == window)
+        x, y = self.mica.state().window(window)["x"], self.mica.state().window(window)["y"]
+        prompt = Prompt(self.mica)
+        prompt.show()
+        self.mica.input("move", x + 20, y + 20, "click", "sleep", "100")
+        prompt.assert_silent(0.3)
+        state = self.mica.state()
+        self.assertEqual(state["focusedLayer"], "mica-polkit")
+        self.assertIsNone(state["focused"])
+
+    def test_keyboard_stays_and_shortcuts_are_off(self):
+        window = self.mica.open_window(400, 300)
+        self.mica.wait_for(lambda s: s["focused"] == window)
+        prompt = Prompt(self.mica)
+        prompt.show()
+        # A window opening now doesn't take the keyboard.
+        other = self.mica.open_window(300, 200)
+        state = self.mica.wait_for(lambda s: s.has(other))
+        self.assertEqual(state["focusedLayer"], "mica-polkit")
+        # Snap, Alt+F4, Alt+Tab: nothing.
+        self.mica.keys("super+Left", "alt+F4", "alt+Tab")
+        time.sleep(0.4)
+        state = self.mica.state()
+        self.assertTrue(state.has(window) and state.has(other))
+        self.assertIsNone(state.window(window)["snap"])
+        self.assertIsNone(state.window(other)["snap"])
+        self.assertEqual(state["focusedLayer"], "mica-polkit")
+        # The keyboard still belongs to the dialog.
+        type_and_enter(self.mica, PASSWORD)
+        self.assertEqual(prompt.read_line(), "response " + PASSWORD)
+        prompt.send("done")
+        prompt.wait_exit()
+        # Dialog closed: the keyboard goes back to the windows, and the shortcuts too.
+        state = self.mica.wait_for(lambda s: s["focused"] in (window, other) and s["focusedLayer"] is None,
+                                   what="focus back to a window")
+        self.mica.keys("super+Left")
+        self.mica.wait_for(lambda s: s.window(state["focused"])["snap"] is not None, what="snap works again")
+
+
+    def test_keyboard_move_ends_when_the_dialog_appears(self):
+        window = self.mica.open_window(300, 200, decorated=True)
+        x = self.mica.state().window(window)["x"]
+        self.mica.keyboard_interaction("move")
+        self.mica.keys("Right", "Right")
+        self.mica.wait_for(lambda s: s.window(window)["x"] == x + 20, what="moving by keyboard")
+        # mica-input's virtual keyboard has just gone: the seat loses its only
+        # keyboard and gets one back with the next mica-input. If that happens
+        # while the dialog's window opens, Qt can leave it inactive (a Qt race
+        # on wl_keyboard replacement, not ours): let the seat settle first.
+        time.sleep(0.5)
+        # The dialog appears mid-move: the move ends as with Esc, and the keys
+        # go to the dialog.
+        prompt = Prompt(self.mica)
+        prompt.show()
+        self.mica.wait_for(lambda s: s.window(window)["x"] == x, what="the window back in place")
+        # The same race the other way round: typing replaces the keyboard
+        # (the seat still has the one mica.keys made), so not while the dialog
+        # opens.
+        time.sleep(0.5)
+        type_and_enter(self.mica, PASSWORD)
+        self.assertEqual(prompt.read_line(), "response " + PASSWORD)
+        # Under the dialog, the window menu can't start another one. It names
+        # the window: "active" is no window while the dialog has the keyboard.
+        prompt.send("request 0 Password: ")
+        self.mica.command(f"window {window} move")
+        type_and_enter(self.mica, PASSWORD)
+        self.assertEqual(prompt.read_line(), "response " + PASSWORD)
+        self.assertIsNone(self.mica.state()["keyboardInteraction"])
+
+
+class PromptKeyboardReplugged(unittest.TestCase):
+    """The Caps Lock warning after the last keyboard went and a mouse came
+    before the next keyboard: the seat loses its keyboard capability and
+    gets it back, with a new wl_keyboard for Qt and the prompt."""
+
+    def setUp(self):
+        self.mica = Session()
+        self.mica.start()
+        self.addCleanup(self.mica.stop)
+
+    def test_the_warning_follows_a_new_keyboard(self):
+        prompt = Prompt(self.mica)
+        with self.mica.input_session() as send:
+            prompt.show()
+            send("sleep", KEYMAP_PAUSE)
+            before = caution_pixels(self.mica.pixels())
+        # That keyboard is gone. A new mica-input adds its pointer first, then
+        # its keyboard: the seat drops the capability, then has it again.
+        Session.input(self.mica, "sleep", KEYMAP_PAUSE, "key", "Caps_Lock", "sleep", "200")
+        self.mica.wait_for(lambda _: caution_pixels(self.mica.pixels()) > before + 20,
+                           what="the Caps Lock warning, with the new keyboard")
+        # Again: a virtual keyboard keeps its own locks (the compositor syncs
+        # real ones), so this one starts with Caps Lock off, and the warning
+        # goes with it. A prompt still on the old wl_keyboard would keep it.
+        Session.input(self.mica, "sleep", KEYMAP_PAUSE)
+        self.mica.wait_for(lambda _: caution_pixels(self.mica.pixels()) <= before + 5,
+                           what="the Caps Lock warning gone with the next keyboard")
+
+
+class PromptOnTwoOutputs(unittest.TestCase):
+    def test_dialog_under_the_pointer_and_veils_elsewhere(self):
+        with Session(scale="HEADLESS-1=1,HEADLESS-2=1") as mica:
+            mica.command("test-output add 1920x1080")
+            state = mica.wait_for(lambda s: len(s["outputs"]) == 2, what="two outputs")
+            second = next(o for o in state["outputs"] if o["name"] == "HEADLESS-2")
+            mica.input("move", second["x"] + 100, second["y"] + 100)
+            prompt = Prompt(mica)
+            state = prompt.show()
+            self.assertEqual(layer(state, "mica-polkit")["output"], "HEADLESS-2")
+            # The prompt knows where the dialog is when the surface enters
+            # the output: the veils settle right after.
+            def veils(s):
+                return sorted(item["output"] for item in s["layers"]
+                              if item["namespace"] == "mica-polkit-veil" and item["mapped"])
+            mica.wait_for(lambda s: veils(s) == ["HEADLESS-1"], what="a veil only on the other output")
+            prompt.send("done")
+            prompt.wait_exit()
+            mica.wait_for(no_prompt, what="dialog and veils gone")
+
+
+@unittest.skipUnless(dbus and shutil.which("dbus-daemon"), "needs dbus-python and dbus-daemon")
+class AgentTests(unittest.TestCase):
+    """The real agent, started by the compositor, with a fake polkitd."""
+
+    def start(self, reject=False, language=None, backend=None):
+        # The system bus of the test: polkitd's, owned by fake_polkitd.py.
+        self.bus = PrivateBus()
+        self.address = self.bus.start()
+        # Cleanups, unlike tearDown, run all, also when one of them fails.
+        self.addCleanup(self.bus.stop)
+        self.fake = subprocess.Popen([sys.executable, os.path.join(HERE, "fake_polkitd.py"), self.address]
+                                     + (["--reject"] if reject else [])
+                                     + (["--backend", backend] if backend else []), stdout=subprocess.PIPE,
+                                     start_new_session=True)
+        self.addCleanup(self.fake.stdout.close)
+        self.addCleanup(stop_process_group, self.fake)
+        self.assertEqual(self.fake.stdout.readline().strip(), b"ready")
+        self.config = tempfile.mkdtemp(prefix="mica-polkit-test-")
+        self.addCleanup(shutil.rmtree, self.config, ignore_errors=True)
+        if language:
+            os.makedirs(os.path.join(self.config, "mica"))
+            with open(os.path.join(self.config, "mica", "mica.conf"), "w") as conf:
+                conf.write(f"language={language}\n")
+        self.mica = Session(env={
+            "MICA_POLKIT_AGENT": AGENT,
+            "MICA_POLKIT_TEST_PASSWORD": PASSWORD,
+            "DBUS_SYSTEM_BUS_ADDRESS": self.address,
+            "XDG_SESSION_ID": "mica-test",
+            "XDG_CONFIG_HOME": self.config,
+        })
+        self.mica.start()
+        self.addCleanup(self.mica.stop)
+        connection = dbus.bus.BusConnection(self.address)
+        self.control = dbus.Interface(connection.get_object("org.mica.Test", "/org/mica/Test"), "org.mica.Test")
+
+    def registrations(self, count=1, timeout=8.0):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            found = [tuple(str(x) for x in r) for r in self.control.Registrations()]
+            if len(found) >= count:
+                return found
+            time.sleep(0.05)
+        raise TimeoutError(f"{count} registrations expected\n{self.mica.log_text()[-2500:]}")
+
+    def begin(self, cookie):
+        self.control.Begin(cookie, "org.mica.test.action", "Authentication is required to test Mica",
+                           "dialog-password", {"polkit.subject-pid": str(os.getpid())},
+                           dbus.Array([dbus.UInt32(os.getuid())], signature="u"))
+
+    def result(self, cookie, timeout=5.0):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            value = str(self.control.Result(cookie))
+            if value != "pending":
+                return value
+            time.sleep(0.05)
+        return "pending"
+
+    def child_named(self, prefix, parent):
+        for pid in os.listdir("/proc"):
+            if not pid.isdigit():
+                continue
+            try:
+                with open(f"/proc/{pid}/comm") as comm:
+                    name = comm.read().strip()
+                with open(f"/proc/{pid}/stat") as stat:
+                    ppid = int(stat.read().rsplit(")", 1)[1].split()[1])
+            except OSError:
+                continue
+            if name.startswith(prefix) and ppid == parent:
+                return int(pid)
+        return None
+
+    def agent_pid(self):
+        return self.child_named("mica-polkit-age", self.mica.process.pid)
+
+    def test_registers_for_the_session_in_mica_language(self):
+        self.start(language="it")
+        kind, session, locale, path = self.registrations()[0]
+        self.assertEqual(kind, "unix-session")
+        self.assertTrue(session)
+        self.assertEqual(locale, "it_IT.UTF-8")
+        self.assertEqual(path, "/org/mica/PolkitAgent")
+
+    def test_authorize_after_a_wrong_password(self):
+        self.start()
+        self.registrations()
+        self.begin("c1")
+        self.mica.wait_for(dialog_shown, timeout=8, what="the dialog")
+        type_and_enter(self.mica, "wrong")
+        time.sleep(0.6)  # the test session answers after 300 ms
+        self.assertEqual(self.result("c1", timeout=0.1), "pending")
+        type_and_enter(self.mica, PASSWORD)
+        self.assertEqual(self.result("c1"), "ok")
+        self.mica.wait_for(no_prompt, what="the prompt gone")
+
+    def test_user_says_no(self):
+        self.start()
+        self.registrations()
+        self.begin("c1")
+        self.mica.wait_for(dialog_shown, timeout=8, what="the dialog")
+        self.mica.input("sleep", KEYMAP_PAUSE, "key", "Escape", "sleep", "80")
+        self.assertIn("Cancelled", self.result("c1"))
+        self.mica.wait_for(no_prompt, what="the prompt gone")
+
+    def test_polkit_withdraws_the_request(self):
+        self.start()
+        self.registrations()
+        self.begin("c1")
+        self.mica.wait_for(dialog_shown, timeout=8, what="the dialog")
+        self.control.Cancel("c1")
+        # polkitd doesn't look at the answer to a request it withdrew: it just
+        # mustn't be an authorization.
+        self.assertTrue(self.result("c1").startswith("error:"))
+        self.mica.wait_for(no_prompt, what="the prompt gone")
+
+    def test_requests_are_queued(self):
+        self.start()
+        self.registrations()
+        self.begin("c1")
+        self.begin("c2")
+        self.mica.wait_for(dialog_shown, timeout=8, what="the first dialog")
+        prompts = [item for item in self.mica.state()["layers"] if item["namespace"] == "mica-polkit"]
+        self.assertEqual(len(prompts), 1)
+        type_and_enter(self.mica, PASSWORD)
+        self.assertEqual(self.result("c1"), "ok")
+        self.assertEqual(self.result("c2", timeout=0.1), "pending")
+        # The second dialog: the first must have finished fading.
+        self.mica.wait_for(lambda s: dialog_shown(s) and len(
+            [i for i in s["layers"] if i["namespace"] == "mica-polkit"]) == 1, timeout=8, what="the second dialog")
+        time.sleep(0.4)
+        type_and_enter(self.mica, PASSWORD)
+        self.assertEqual(self.result("c2"), "ok")
+
+    def test_crashed_dialog_counts_as_no(self):
+        self.start()
+        self.registrations()
+        agent = self.agent_pid()
+        self.begin("c1")
+        self.mica.wait_for(dialog_shown, timeout=8, what="the dialog")
+        prompt = self.child_named("mica-polkit-pro", agent)
+        self.assertIsNotNone(prompt)
+        os.kill(prompt, signal.SIGKILL)
+        self.assertIn("Cancelled", self.result("c1"))
+        # The agent is still there, and the next request works.
+        self.assertEqual(self.agent_pid(), agent)
+        self.begin("c2")
+        self.mica.wait_for(dialog_shown, timeout=8, what="the next dialog")
+        type_and_enter(self.mica, PASSWORD)
+        self.assertEqual(self.result("c2"), "ok")
+
+    def test_test_mode_refuses_a_real_polkitd(self):
+        # A private bus, but an authority that isn't the fake one: the test
+        # password must not take the place of the session's agent.
+        self.start(backend="js")
+        self.mica.wait_for_log("works only with the tests' fake polkitd")
+        time.sleep(0.5)
+        self.assertEqual(self.control.Registrations(), [])
+
+    def test_restarted_after_a_crash(self):
+        self.start()
+        self.registrations()
+        pid = self.agent_pid()
+        self.assertIsNotNone(pid)
+        os.kill(pid, signal.SIGSEGV)
+        self.registrations(count=2)
+        self.assertIn("restarting it", self.mica.log_text())
+
+    def test_not_restarted_when_another_agent_is_registered(self):
+        self.start(reject=True)
+        self.registrations()
+        self.mica.wait_for_log("exited (code 2)")
+        time.sleep(1.0)
+        self.assertEqual(len(self.registrations()), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

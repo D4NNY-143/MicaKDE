@@ -1,0 +1,1038 @@
+// SPDX-FileCopyrightText: 2026 Brando Giuffrida
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "command.h"
+
+#include "alloc/alloc.h"
+#include "a11y.h"
+#include "bindings.h"
+#include "capture_watch.h"
+#include "brightness.h"
+#include "buffer.h"
+#include "decoration.h"
+#include "input.h"
+#include "icons.h"
+#include "interact.h"
+#include "layer.h"
+#include "lock.h"
+#include "output.h"
+#include "output_manager.h"
+#include "path_security.h"
+#include "render/renderer.h"
+#include "security_policy.h"
+#include "scene/frame.h"
+#include "scene/scene.h"
+#include "server.h"
+#include "snap.h"
+#include "switcher.h"
+#include "text.h"
+#include "util.h"
+#include "view.h"
+#include "workspace.h"
+
+#include <errno.h>
+#include <math.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
+#include <unistd.h>
+#include <wlr/backend/headless.h>
+#include <wlr/backend/multi.h>
+#include <wlr/types/wlr_compositor.h>
+#include <wlr/types/wlr_ext_foreign_toplevel_list_v1.h>
+#include <wlr/types/wlr_keyboard.h>
+#include <wlr/types/wlr_layer_shell_v1.h>
+#include <wlr/types/wlr_output.h>
+#include <wlr/types/wlr_seat.h>
+#include <wlr/util/log.h>
+
+#define MAX_LINE 4096 // a connection sending more is closed
+// The shell, Settings, the CLI and a few watchers are a handful: a peer that
+// opens more only exhausts descriptors and memory.
+#define MAX_CLIENTS 32
+
+// What a connection can follow with "watch <topic>" (docs/brightness.md
+// §7.2): a name, and the whole state as one line.
+struct topic {
+    const char *name;
+    void (*write)(struct mica_server *server, struct mica_buffer *line);
+};
+
+static const struct topic topics[] = {
+    { "brightness", mica_brightness_json }, { "capture", mica_capture_json }, // docs/screen-sharing.md §4.1
+    { "lock", mica_lock_json }, // docs/start-menu.md §7.1
+};
+#define TOPICS ((int)(sizeof(topics) / sizeof(topics[0])))
+
+// A connection to the command socket.
+struct client {
+    struct wl_list link; // mica_commands.clients
+    struct mica_server *server;
+    int fd;
+    struct wl_event_source *source;
+    char buffer[MAX_LINE];
+    size_t length;
+    // Watching: per topic, the newest line not yet started (only the newest
+    // matters, every line is the whole state), and the line being written.
+    bool watching[TOPICS];
+    char *queued[TOPICS];
+    char *reply; // one ordered reply may wait behind the line being written
+    bool input_closed;
+    char *out;
+    size_t out_length, out_done;
+    bool brightness_live; // shows a brightness slider (brightness-live on)
+};
+
+struct mica_commands {
+    int fd;
+    struct wl_event_source *source;
+    char path[108];
+    struct wl_list clients;
+    int client_count;
+    // test-output, test-power, test-shell and test-title-line-box: only in a
+    // headless session
+    // started with MICA_TEST_COMMANDS=1 (the functional tests).
+    bool test_commands;
+};
+
+static bool starts_with(const char *text, const char *prefix)
+{
+    return strncmp(text, prefix, strlen(prefix)) == 0;
+}
+
+// Apply a caffeine request on the compositor thread. The confirmed command
+// socket variant returns the authoritative resulting state to the shell.
+static bool set_caffeine_command(struct mica_server *server, const char *arg)
+{
+    if (starts_with(arg, "on ")) {
+        const char *value = arg + 3;
+        char *end = NULL;
+        errno = 0;
+        const double minutes = strtod(value, &end);
+        if (end == value || *end != '\0' || errno == ERANGE || !isfinite(minutes)
+            || minutes <= 0 || minutes > MICA_CAFFEINE_MAX_MINUTES) {
+            wlr_log(WLR_ERROR, "Invalid caffeine duration (expected >0 to 1440 minutes)");
+            return false; // Never mutate existing state for invalid input.
+        }
+        if (!mica_lock_set_caffeine_for(server->lock, minutes)) {
+            mica_a11y_announce(server->a11y); // Includes fail-closed timer errors.
+            return false;
+        }
+    } else if (strcmp(arg, "on") == 0 || strcmp(arg, "off") == 0 || strcmp(arg, "toggle") == 0) {
+        const bool on = strcmp(arg, "toggle") == 0 ? !server->lock->caffeine : strcmp(arg, "on") == 0;
+        mica_lock_set_caffeine(server->lock, on);
+    } else {
+        wlr_log(WLR_ERROR, "Unknown caffeine command");
+        return false;
+    }
+    mica_a11y_announce(server->a11y);
+    return true;
+}
+
+// -------------------------------------------------------------- answers --
+
+static void state_json(struct mica_server *server, struct mica_buffer *json)
+{
+    const char *t = "true";
+    const char *f = "false";
+    struct mica_view *focused = mica_views_focused(server);
+    mica_buffer_appendf(json, "{\"locked\":%s,\"workspace\":%d,\"workspaces\":%d,\"focused\":",
+        server->locked ? t : f, server->workspaces->current, server->workspaces->count);
+    struct mica_readback_stats readbacks = mica_renderer_readback_stats(server->renderer);
+    // The private state socket exposes retention and terminal counts so GPU
+    // lifecycle tests can prove they cancelled real in-flight work.
+    if (focused && focused->ext_handle && focused->ext_handle->identifier) {
+        mica_buffer_append_json(json, focused->ext_handle->identifier);
+    } else {
+        mica_buffer_append(json, "null");
+    }
+    mica_buffer_appendf(json, ",\"readback\":{\"pending\":%zu,\"bytes\":%zu,\"completed\":%llu,\"cancelled\":%llu,\"failed\":%llu,\"rejected\":%llu,\"submitted\":%llu}",
+        readbacks.pending, readbacks.bytes, (unsigned long long)readbacks.completed,
+        (unsigned long long)readbacks.cancelled, (unsigned long long)readbacks.failed,
+        (unsigned long long)readbacks.rejected, (unsigned long long)readbacks.submitted);
+    struct mica_upload_stats uploads = mica_renderer_upload_stats(server->renderer);
+    mica_buffer_appendf(json, ",\"upload\":{\"chunks\":%d,\"chunks_peak\":%d,\"chunks_max\":%d,"
+        "\"in_place\":%llu,\"deferred\":%llu,\"replaced\":%llu,\"completed\":%llu,\"abandoned\":%llu,"
+        "\"pieces\":%llu,\"rejected\":%llu}",
+        uploads.chunks, uploads.chunks_peak, uploads.chunks_max, (unsigned long long)uploads.in_place,
+        (unsigned long long)uploads.deferred, (unsigned long long)uploads.replaced,
+        (unsigned long long)uploads.completed, (unsigned long long)uploads.abandoned,
+        (unsigned long long)uploads.pieces, (unsigned long long)uploads.rejected);
+    mica_buffer_append(json, ",\"snapPreview\":");
+    const struct mica_snapping *snapping = server->snapping;
+    if (snapping->rect && snapping->rect->color.a > 0) {
+        mica_buffer_appendf(json, "[%.3f,%.3f,%.3f,%.3f]", snapping->preview->node.x, snapping->preview->node.y,
+            snapping->rect->width, snapping->rect->height);
+    } else {
+        mica_buffer_append(json, "null");
+    }
+    // Keyboard Move/Size from the window menu: the command that starts it
+    // and the arrow keys come through different sockets, so tests wait for
+    // it here before pressing them.
+    const struct mica_interaction *interaction = server->interaction;
+    mica_buffer_appendf(json, ",\"keyboardInteraction\":%s",
+        !interaction->keyboard.view                          ? "null"
+            : interaction->keyboard.mode == MICA_CURSOR_MOVE ? "\"move\""
+                                                             : "\"resize\"");
+    mica_buffer_appendf(json, ",\"held\":%llu,\"outputs\":[", (unsigned long long)server->ready.held_total);
+    bool first = true;
+    struct mica_output *output;
+    wl_list_for_each (output, &server->outputs, link) {
+        struct wlr_box box = mica_output_box(output);
+        mica_buffer_append(json, first ? "{\"name\":" : ",{\"name\":");
+        mica_buffer_append_json(json, output->wlr->name);
+        mica_buffer_appendf(json,
+            ",\"x\":%d,\"y\":%d,\"w\":%d,\"h\":%d,\"scale\":%g,\"transform\":%d,\"enabled\":%s,\"powered\":%s,"
+            "\"frames\":%llu,"
+            "\"missed\":%llu,\"scanout\":%s,\"tearing\":%s,\"deliveredScanout\":%s,\"deliveredTearing\":%s,"
+            "\"scanoutFeedback\":%s,"
+            "\"modeWidth\":%d,\"modeHeight\":%d,\"refreshMhz\":%d,\"adaptiveSync\":%s}",
+            box.x, box.y, box.width, box.height, (double)output->wlr->scale, (int)output->wlr->transform,
+            output->wlr->enabled ? t : f, output->powered ? t : f, (unsigned long long)output->clock.frames_total,
+            (unsigned long long)output->clock.missed_total, output->frame && output->frame->scanout ? t : f,
+            output->frame && output->frame->tearing ? t : f, output->frame && output->frame->delivered.scanout ? t : f,
+            output->frame && output->frame->delivered.tearing ? t : f,
+            output->frame && output->frame->feedback_surface ? t : f,
+            // The mode in pixels and its refresh, for Mica Report (docs/reporting.md §5).
+            output->wlr->width, output->wlr->height, output->wlr->refresh,
+            output->wlr->adaptive_sync_status == WLR_OUTPUT_ADAPTIVE_SYNC_ENABLED ? t : f);
+        first = false;
+    }
+    mica_buffer_append(json, "],\"windows\":[");
+    first = true;
+    struct mica_view *view; // order of recent use: the first is on top
+    wl_list_for_each (view, &server->views, link) {
+        if (!view->mapped || !view->ext_handle || !view->ext_handle->identifier) {
+            continue;
+        }
+        struct wlr_box frame = mica_view_frame_box(view);
+        struct mica_output *out = mica_view_output(view);
+        mica_buffer_append(json, first ? "{\"id\":" : ",{\"id\":");
+        mica_buffer_append_json(json, view->ext_handle->identifier);
+        mica_buffer_append(json, ",\"app\":");
+        mica_buffer_append_json(json, mica_view_app_id(view));
+        mica_buffer_append(json, ",\"title\":");
+        mica_buffer_append_json(json, mica_view_title(view));
+        mica_buffer_appendf(json, ",\"x\":%d,\"y\":%d,\"w\":%d,\"h\":%d,\"output\":", frame.x, frame.y,
+            frame.width, frame.height);
+        if (out) {
+            mica_buffer_append_json(json, out->wlr->name);
+        } else {
+            mica_buffer_append(json, "null");
+        }
+        mica_buffer_appendf(json,
+            ",\"workspace\":%d,\"sticky\":%s,\"maximized\":%s,\"minimized\":%s,\"fullscreen\":%s,\"below\":%s,\"snap\":",
+            view->workspace, view->sticky ? t : f, view->maximized ? t : f, view->minimized ? t : f,
+            view->fullscreen ? t : f, mica_view_stays_below(view) ? t : f);
+        if (mica_snap_is_none(view->snap)) {
+            mica_buffer_append(json, "null");
+        } else {
+            mica_buffer_appendf(json, "[%d,%d,%d,%d]", view->snap.x0, view->snap.y0, view->snap.x1, view->snap.y1);
+        }
+        mica_buffer_appendf(json, ",\"snapGroup\":%u}", view->snap_group);
+        first = false;
+    }
+    // The layer-shell surfaces, bottom to top, and the one with the keyboard.
+    mica_buffer_append(json, "],\"layers\":[");
+    first = true;
+    struct mica_layer_surface *layer;
+    struct mica_layer_surface *keyboard_layer = NULL;
+    struct wlr_surface *keyboard_surface = server->seat->keyboard_state.focused_surface;
+    wl_list_for_each (layer, &server->layer_surfaces, link) {
+        const struct wlr_layer_surface_v1 *wlr = layer->wlr;
+        struct mica_output *out = mica_layer_surface_output(layer);
+        mica_buffer_append(json, first ? "{\"namespace\":" : ",{\"namespace\":");
+        mica_buffer_append_json(json, wlr->namespace ? wlr->namespace : "");
+        mica_buffer_appendf(json, ",\"layer\":%d,\"keyboard\":%d,\"mapped\":%s,\"output\":", (int)wlr->current.layer,
+            (int)wlr->current.keyboard_interactive, wlr->surface->mapped ? t : f);
+        if (out) {
+            mica_buffer_append_json(json, out->wlr->name);
+        } else {
+            mica_buffer_append(json, "null");
+        }
+        double lx = 0, ly = 0;
+        mica_node_coords(&layer->tree->node, &lx, &ly);
+        mica_buffer_appendf(json, ",\"x\":%g,\"y\":%g,\"w\":%d,\"h\":%d}", lx, ly,
+            wlr->surface->current.width, wlr->surface->current.height);
+        if (keyboard_surface && wlr->surface == keyboard_surface) {
+            keyboard_layer = layer;
+        }
+        first = false;
+    }
+    mica_buffer_append(json, "],\"focusedLayer\":");
+    if (keyboard_layer) {
+        mica_buffer_append_json(json, keyboard_layer->wlr->namespace ? keyboard_layer->wlr->namespace : "");
+    } else {
+        mica_buffer_append(json, "null");
+    }
+    // Who captures the screen (docs/screen-sharing.md §4.1).
+    mica_buffer_append(json, ",\"capture\":");
+    mica_capture_json(server, json);
+    mica_buffer_append(json, "}");
+}
+
+// The visible windows of the current desktop, topmost first, with their frame
+// (bar included): for the Snipping Tool.
+static void window_rects_json(struct mica_server *server, struct mica_buffer *json)
+{
+    // [{"id":...,"title":...,"x":..,"y":..,"w":..,"h":..}], topmost first.
+    mica_buffer_append(json, "[");
+    bool first = true;
+    struct mica_view *view;
+    wl_list_for_each (view, &server->views, link) {
+        if (!view->mapped || view->minimized || !mica_view_on_current_workspace(view) || !view->ext_handle) {
+            continue;
+        }
+        struct wlr_box frame = mica_view_frame_box(view);
+        mica_buffer_append(json, first ? "{\"id\":" : ",{\"id\":");
+        mica_buffer_append_json(json, view->ext_handle->identifier);
+        mica_buffer_append(json, ",\"title\":");
+        mica_buffer_append_json(json, mica_view_title(view));
+        mica_buffer_appendf(json, ",\"x\":%d,\"y\":%d,\"w\":%d,\"h\":%d}", frame.x, frame.y, frame.width,
+            frame.height);
+        first = false;
+    }
+    mica_buffer_append(json, "]");
+}
+
+// Questions with an answer: false if the line isn't one of them.
+static bool answer(struct client *client, const char *line)
+{
+    struct mica_server *server = client->server;
+    struct mica_buffer reply = { 0 };
+    if (strcmp(line, "modifiers") == 0) {
+        // The shell doesn't have the keyboard when the taskbar is clicked, so
+        // it doesn't know whether Shift is held (Shift+right click: the window
+        // menu).
+        struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(server->seat);
+        mica_buffer_appendf(&reply, "%u", keyboard ? wlr_keyboard_get_modifiers(keyboard) : 0);
+    } else if (strcmp(line, "workspaces") == 0) {
+        mica_workspaces_json(server, &reply); // for a shell that has just started
+    } else if (strcmp(line, "window-rects") == 0) {
+        window_rects_json(server, &reply);
+    } else if (strcmp(line, "state") == 0) {
+        state_json(server, &reply);
+    } else if (strcmp(line, "scanout-policy") == 0) {
+        // Settings must report the compositor's environment, not its own.
+        mica_buffer_appendf(&reply, "{\"envDisabled\":%s,\"enabled\":%s}",
+            mica_env_off("MICA_SCANOUT") ? "true" : "false",
+            server->scene->allow_scanout ? "true" : "false");
+    } else if (strcmp(line, "brightness") == 0) {
+        mica_brightness_json(server, &reply);
+    } else if (strcmp(line, "lock-state") == 0) {
+        // The lock's state now, told from the "watch lock" lines a watcher
+        // may still have to read: SleepGuard trusts none from before it.
+        mica_buffer_append(&reply, "{\"answer\":\"lock\",\"state\":");
+        mica_lock_json(server, &reply);
+        mica_buffer_append(&reply, "}");
+    } else if (strcmp(line, "caffeine status") == 0) {
+        mica_buffer_append(&reply, server->lock->caffeine ? "on" : "off");
+    } else if (starts_with(line, "caffeine-set ")) {
+        // Unlike the fire-and-forget CLI, the shell waits for this reply.
+        // Apply first, then report the resulting compositor state, not the
+        // requested one. A failed delivery cannot masquerade as "off".
+        const bool ok = set_caffeine_command(server, line + 13);
+        char json[512];
+        if (!mica_a11y_json(server->a11y, json, sizeof(json))) {
+            return true;
+        }
+        mica_buffer_appendf(&reply, "{\"ok\":%s,\"state\":%s}", ok ? "true" : "false", json);
+    } else if (strcmp(line, "accessibility") == 0) {
+        char json[512];
+        if (!mica_a11y_json(server->a11y, json, sizeof(json))) {
+            return true; // doesn't fit: no answer
+        }
+        mica_buffer_append(&reply, json);
+    } else {
+        return false;
+    }
+    mica_buffer_append(&reply, "\n");
+    client->reply = reply.data;
+    return true;
+}
+
+// ------------------------------------------------------------ commands --
+
+static void refresh_decorations(struct mica_server *server)
+{
+    struct mica_view *view;
+    wl_list_for_each (view, &server->views, link) {
+        mica_view_refresh_decoration(view);
+    }
+}
+
+// "#rrggbb" as an opaque color.
+static bool parse_color(const char *text, struct wlr_render_color *color)
+{
+    unsigned rgb = 0;
+    if (strlen(text) != 7 || text[0] != '#' || strspn(text + 1, "0123456789abcdefABCDEF") != 6
+        || sscanf(text, "#%6x", &rgb) != 1) {
+        return false;
+    }
+    *color = (struct wlr_render_color) {
+        ((rgb >> 16) & 0xff) / 255.0f,
+        ((rgb >> 8) & 0xff) / 255.0f,
+        (rgb & 0xff) / 255.0f,
+        1.0f,
+    };
+    return true;
+}
+
+static bool same_color(const struct wlr_render_color *a, const struct wlr_render_color *b)
+{
+    return a->r == b->r && a->g == b->g && a->b == b->b && a->a == b->a;
+}
+
+// mica #active #inactive: the title bars' colors, computed by the shell
+// (shell/src/mica.h, micaFromTint) in the apps' mode.
+static void mica(struct mica_server *server, const char *arguments)
+{
+    char active_text[16] = "";
+    char inactive_text[16] = "";
+    struct wlr_render_color active;
+    struct wlr_render_color inactive;
+    if (sscanf(arguments, "%15s %15s", active_text, inactive_text) != 2 || !parse_color(active_text, &active)
+        || !parse_color(inactive_text, &inactive)) {
+        return;
+    }
+    if (server->has_mica && same_color(&active, &server->mica_active)
+        && same_color(&inactive, &server->mica_inactive)) {
+        return;
+    }
+    server->has_mica = true;
+    server->mica_active = active;
+    server->mica_inactive = inactive;
+    ++server->look_version;
+    refresh_decorations(server);
+}
+
+// blur-look <scope> <saturation> <strength> <tint> <glass>: a theme's blur-*
+// keys (struct mica_blur_look), for every acrylic surface ("*") or for the
+// shell panel with that layer namespace (the theme and its style's). -1:
+// Mica's own; glass 1: the panel has a style.
+static void blur_look(struct mica_server *server, const char *arguments)
+{
+    char scope[48] = "";
+    struct mica_blur_look look = MICA_BLUR_LOOK_DEFAULT;
+    int glass = 0;
+    if (sscanf(arguments, "%47s %f %f %f %d", scope, &look.saturation, &look.strength, &look.tint, &glass) != 5
+        || !isfinite(look.saturation) || !isfinite(look.strength) || !isfinite(look.tint)) {
+        return;
+    }
+    look.glass = glass != 0;
+    const struct mica_blur_look now = mica_scene_blur_look(server->scene, strcmp(scope, "*") == 0 ? NULL : scope);
+    if (look.saturation == now.saturation && look.strength == now.strength && look.tint == now.tint
+        && look.glass == now.glass && mica_scene_has_blur_look(server->scene, scope)) {
+        return; // the shell sends the whole look again on every change
+    }
+    if (!mica_scene_set_blur_look(server->scene, scope, look)) {
+        wlr_log(WLR_ERROR, "blur-look: no room for %s", scope);
+        return;
+    }
+    struct mica_output *output;
+    wl_list_for_each (output, &server->outputs, link) {
+        mica_output_frame_damage_whole(output->frame);
+    }
+}
+
+// theme <shell> <apps> [<accent>]: "light" or "dark", Mica's mode and the
+// apps' mode, and the accent as #rrggbb (an older shell doesn't send it: the
+// default stays).
+static void theme(struct mica_server *server, const char *arguments)
+{
+    char shell_mode[16] = "";
+    char app_mode[16] = "";
+    char accent_text[16] = "";
+    if (sscanf(arguments, "%15s %15s %15s", shell_mode, app_mode, accent_text) < 2) {
+        return;
+    }
+    bool shell_light = strcmp(shell_mode, "light") == 0;
+    bool apps_light = strcmp(app_mode, "light") == 0;
+    struct wlr_render_color accent = server->accent;
+    parse_color(accent_text, &accent);
+    if (shell_light == server->light_shell && apps_light == server->light_apps
+        && same_color(&accent, &server->accent)) {
+        return;
+    }
+    server->accent = accent;
+    server->light_shell = shell_light;
+    server->light_apps = apps_light;
+    // Windows 11's acrylic tint, dark or light (premultiplied sRGB).
+    server->scene->acrylic_tint = shell_light
+        ? (struct wlr_render_color) { 0.95f * 0.55f, 0.95f * 0.55f, 0.96f * 0.55f, 0.55f }
+        : (struct wlr_render_color) { 0.11f * 0.55f, 0.11f * 0.55f, 0.12f * 0.55f, 0.55f };
+    ++server->look_version;
+    refresh_decorations(server);
+    struct mica_output *output;
+    wl_list_for_each (output, &server->outputs, link) {
+        mica_output_frame_damage_whole(output->frame);
+    }
+}
+
+// workspace switch|close <n>, workspace new [switch], workspace rename <n>
+// <name>, workspace move <from> <to>: from Task View.
+static void workspace(struct mica_server *server, const char *line)
+{
+    char verb[16] = "";
+    int a = -1;
+    int b = -1;
+    int consumed = 0;
+    sscanf(line + 10, "%15s %n", verb, &consumed);
+    size_t skip = mica_min((int)strlen(line), 10 + consumed);
+    const char *rest = line + skip;
+    if (strcmp(verb, "switch") == 0 && sscanf(rest, "%d", &a) == 1) {
+        mica_workspaces_switch(server, a, true);
+    } else if (strcmp(verb, "new") == 0) {
+        int index = mica_workspaces_add(server);
+        if (strcmp(rest, "switch") == 0) {
+            mica_workspaces_switch(server, index, true);
+        }
+    } else if (strcmp(verb, "close") == 0 && sscanf(rest, "%d", &a) == 1) {
+        mica_workspaces_remove(server, a);
+    } else if (strcmp(verb, "rename") == 0 && sscanf(rest, "%d %n", &a, &consumed) >= 1) {
+        mica_workspaces_rename(server, a, rest + mica_min((int)strlen(rest), consumed));
+    } else if (strcmp(verb, "move") == 0 && sscanf(rest, "%d %d", &a, &b) == 2) {
+        mica_workspaces_move(server, a, b);
+    }
+}
+
+// on, off or toggle.
+static bool wanted(const char *what, bool now)
+{
+    return strcmp(what, "toggle") == 0 ? !now : strcmp(what, "on") == 0;
+}
+
+// window <ext-foreign-toplevel identifier | active> <action>: from the window
+// menu.
+static void window(struct mica_server *server, const char *line)
+{
+    const char *id = line + 7;
+    const char *space = strchr(id, ' ');
+    if (!space) {
+        return;
+    }
+    size_t id_length = (size_t)(space - id);
+    struct mica_view *target = NULL;
+    if (id_length == 6 && strncmp(id, "active", 6) == 0) {
+        target = mica_views_focused(server);
+    } else {
+        struct mica_view *view;
+        wl_list_for_each (view, &server->views, link) {
+            const char *identifier = view->ext_handle ? view->ext_handle->identifier : NULL;
+            if (identifier && strlen(identifier) == id_length && strncmp(identifier, id, id_length) == 0) {
+                target = view;
+            }
+        }
+    }
+    if (target && !server->locked) {
+        mica_window_action(server, target, space + 1);
+    }
+}
+
+// "End task": kills the processes of that app's windows at once, without
+// asking (like Windows).
+static void end_task(struct mica_server *server, const char *app_id)
+{
+    int count = wl_list_length(&server->views);
+    pid_t *pids = MICA_NEW_N(pid_t, (size_t)count + 1);
+    int n = 0;
+    struct mica_view *view;
+    wl_list_for_each (view, &server->views, link) {
+        pid_t pid = mica_view_pid(view);
+        bool known = false;
+        for (int i = 0; i < n; ++i) {
+            known = known || pids[i] == pid;
+        }
+        if (strcmp(app_id, mica_view_app_id(view)) == 0 && pid > 1 && pid != getpid() && !known) {
+            pids[n++] = pid;
+        }
+    }
+    for (int i = 0; i < n; ++i) {
+        wlr_log(WLR_INFO, "End task: %s (process %d)", app_id, (int)pids[i]);
+        kill(pids[i], SIGKILL);
+    }
+    free(pids);
+}
+
+// brightness <output> <value>, value from 0 to 1 (docs/brightness.md §7.2).
+static void brightness(struct mica_server *server, const char *arguments)
+{
+    const char *space = strrchr(arguments, ' ');
+    char name[64];
+    if (!space || space == arguments || (size_t)(space - arguments) >= sizeof(name)) {
+        return;
+    }
+    memcpy(name, arguments, (size_t)(space - arguments));
+    name[space - arguments] = '\0';
+    char *end = NULL;
+    errno = 0;
+    double value = strtod(space + 1, &end);
+    if (end == space + 1 || *end != '\0' || errno == ERANGE || !mica_brightness_set(server, name, value)) {
+        wlr_log(WLR_DEBUG, "Brightness: \"%s\" not applied", arguments);
+    }
+}
+
+static void run_command(struct mica_server *server, const char *line)
+{
+    struct mica_a11y *a11y = server->a11y;
+    if (mica_command_test_only(line) && !(server->commands && server->commands->test_commands)) {
+        wlr_log(WLR_ERROR, "Refused a test-only command: start a headless compositor with MICA_TEST_COMMANDS=1");
+        return;
+    }
+    if (strcmp(line, "logout") == 0) {
+        wlr_log(WLR_INFO, "Exit requested by the shell");
+        wl_display_terminate(server->display);
+    } else if (starts_with(line, "mica ")) {
+        mica(server, line + 5);
+    } else if (starts_with(line, "theme ")) {
+        theme(server, line + 6);
+    } else if (starts_with(line, "blur-look ")) {
+        blur_look(server, line + 10);
+    } else if (strcmp(line, "paste") == 0) {
+        mica_input_paste(server->input); // Win+V: the shell has put the item on the clipboard
+    } else if (starts_with(line, "brightness-probe ")) {
+        mica_brightness_probe(server, line + 17); // Settings is showing this output
+    } else if (starts_with(line, "brightness ")) {
+        brightness(server, line + 11);
+    } else if (strcmp(line, "reload-cursor") == 0) {
+        mica_input_reload_cursor(server->input);
+    } else if (strcmp(line, "reload-icons") == 0) {
+        mica_icons_destroy(server->icons);
+        server->icons = NULL;
+        mica_views_refresh_decoration_icons(server);
+    } else if (strcmp(line, "reload-font") == 0) {
+        mica_text_destroy(server->text);
+        server->text = NULL;
+        server->text_loaded = false;
+        mica_views_refresh_decoration_text(server);
+    } else if (starts_with(line, "workspace ")) {
+        workspace(server, line);
+    } else if (strcmp(line, "reload-config") == 0) {
+        // Settings changed mica.conf.
+        wlr_log(WLR_INFO, "Settings: reloading mica.conf");
+        mica_lock_load_settings(server->lock);
+        mica_input_reload(server->input); // keyboards, mice and touchpads
+        mica_output_load_settings(server);
+        mica_brightness_load_settings(server);
+        mica_a11y_load(a11y);
+    } else if (starts_with(line, "night-light ")) {
+        // From quick settings: night-light on|off|toggle (and likewise
+        // filters, magnifier, sticky keys).
+        mica_a11y_set_night_light(a11y, wanted(line + 12, a11y->night_light), true);
+    } else if (starts_with(line, "color-filter ")) {
+        mica_a11y_set_color_filter(a11y, wanted(line + 13, a11y->color_filter), true);
+    } else if (starts_with(line, "magnifier ")) {
+        mica_a11y_set_magnifier(a11y, wanted(line + 10, a11y->magnifier));
+    } else if (starts_with(line, "sticky-keys ")) {
+        mica_a11y_set_sticky_keys(a11y, wanted(line + 12, a11y->sticky_keys), true);
+    } else if (starts_with(line, "caffeine ")) {
+        // Existing CLI remains fire-and-forget; only the shell uses the
+        // caffeine-set command with a synchronized state reply.
+        (void)set_caffeine_command(server, line + 9);
+    } else if (starts_with(line, "switcher-pick ")) {
+        // A click on an Alt+Tab preview: switch to that window.
+        mica_switcher_pick(server, atoi(line + 14));
+    } else if (starts_with(line, "test-shell ")) {
+        mica_capture_watch_test_shell(server->capture_watch, line + 11);
+    } else if (starts_with(line, "test-output ")) {
+        mica_test_output_command(server, line + 12);
+    } else if (strcmp(line, "test-title-line-box on") == 0 || strcmp(line, "test-title-line-box off") == 0) {
+        // For tests: titles drawn from now on keep only their line box and a
+        // column, uncropped, as before their ink was kept (decoration.c).
+        server->test_title_line_box = strcmp(line, "test-title-line-box on") == 0;
+    } else if (strcmp(line, "test-power off") == 0 || strcmp(line, "test-power on") == 0) {
+        // For tests: turns outputs off and on like inactivity does, headless
+        // ones only (like test-output).
+        struct mica_output *output;
+        wl_list_for_each (output, &server->outputs, link) {
+            if (wlr_output_is_headless(output->wlr)) {
+                mica_output_set_powered(output, strcmp(line, "test-power on") == 0);
+            }
+        }
+    } else if (strcmp(line, "lock") == 0) {
+        mica_lock_screen(server->lock); // for example before suspending the computer
+    } else if (starts_with(line, "window ")) {
+        window(server, line);
+    } else if (starts_with(line, "end-task ")) {
+        end_task(server, line + 9);
+    } else if (line[0]) {
+        wlr_log(WLR_DEBUG, "Unknown command: %s", line);
+    }
+}
+
+// -------------------------------------------------------------- watching --
+
+static int topic_index(const char *name)
+{
+    for (int i = 0; i < TOPICS; ++i) {
+        if (strcmp(topics[i].name, name) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static void stop_watching(struct client *client)
+{
+    for (int i = 0; i < TOPICS; ++i) {
+        client->watching[i] = false;
+        free(client->queued[i]);
+        client->queued[i] = NULL;
+    }
+    free(client->reply);
+    client->reply = NULL;
+    free(client->out);
+    client->out = NULL;
+}
+
+// Writes what it can without blocking; the rest when the socket has room. A
+// watcher that stops reading misses states in between, never the last one.
+static void flush(struct client *client)
+{
+    for (;;) {
+        if (!client->out) {
+            client->out = client->reply;
+            client->reply = NULL;
+            for (int i = 0; i < TOPICS && !client->out; ++i) {
+                if (client->queued[i]) {
+                    client->out = client->queued[i];
+                    client->queued[i] = NULL;
+                }
+            }
+            if (!client->out) {
+                break;
+            }
+            client->out_length = strlen(client->out);
+            client->out_done = 0;
+        }
+        ssize_t n = send(client->fd, client->out + client->out_done, client->out_length - client->out_done,
+            MSG_NOSIGNAL | MSG_DONTWAIT);
+        if (n < 0 && errno == EINTR) {
+            continue;
+        }
+        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+            break;
+        }
+        if (n <= 0) {
+            stop_watching(client); // gone: the hangup closes it
+            break;
+        }
+        client->out_done += (size_t)n;
+        if (client->out_done == client->out_length) {
+            free(client->out);
+            client->out = NULL;
+        }
+    }
+    uint32_t mask = client->reply || client->input_closed ? 0 : WL_EVENT_READABLE;
+    wl_event_source_fd_update(client->source, mask | (client->out ? WL_EVENT_WRITABLE : 0));
+}
+
+static void queue(struct client *client, int topic, const char *line)
+{
+    free(client->queued[topic]);
+    client->queued[topic] = mica_strdup(line);
+    // The writable callback also resumes dispatch of buffered requests.
+    wl_event_source_fd_update(
+        client->source, WL_EVENT_WRITABLE | (client->reply || client->input_closed ? 0 : WL_EVENT_READABLE));
+}
+
+static char *topic_line(struct mica_server *server, int topic)
+{
+    struct mica_buffer line = { 0 };
+    topics[topic].write(server, &line);
+    mica_buffer_append(&line, "\n");
+    char *text = mica_strdup(mica_buffer_text(&line));
+    mica_buffer_finish(&line);
+    return text;
+}
+
+bool mica_commands_test_mode(struct mica_server *server)
+{
+    return server->commands && server->commands->test_commands;
+}
+
+void mica_commands_notify(struct mica_server *server, const char *name)
+{
+    int topic = topic_index(name);
+    if (!server->commands || topic < 0) {
+        return;
+    }
+    char *line = NULL;
+    struct client *client;
+    wl_list_for_each (client, &server->commands->clients, link) {
+        if (client->watching[topic]) {
+            if (!line) {
+                line = topic_line(server, topic);
+            }
+            queue(client, topic, line);
+        }
+    }
+    free(line);
+}
+
+static void watch(struct client *client, const char *name)
+{
+    int topic = topic_index(name);
+    if (topic < 0) {
+        wlr_log(WLR_DEBUG, "Nothing to watch called \"%s\"", name);
+        return;
+    }
+    client->watching[topic] = true;
+    char *line = topic_line(client->server, topic);
+    queue(client, topic, line); // the state now, then every change
+    free(line);
+}
+
+// Live sync is on while any connection shows a slider: a client that closes
+// counts as off (§7.2).
+static void update_brightness_live(struct mica_server *server)
+{
+    bool live = false;
+    struct client *client;
+    wl_list_for_each (client, &server->commands->clients, link) {
+        live = live || client->brightness_live;
+    }
+    mica_brightness_live(server, live);
+}
+
+// Lines about the connection itself: false if the line isn't one of them.
+static bool connection_line(struct client *client, const char *line)
+{
+    if (starts_with(line, "watch ")) {
+        watch(client, line + 6);
+    } else if (strcmp(line, "brightness-live on") == 0 || strcmp(line, "brightness-live off") == 0) {
+        client->brightness_live = strcmp(line, "brightness-live on") == 0;
+        update_brightness_live(client->server);
+    } else {
+        return false;
+    }
+    return true;
+}
+
+// --------------------------------------------------------------- socket --
+
+static void client_destroy(struct client *client)
+{
+    bool live = client->brightness_live;
+    wl_list_remove(&client->link);
+    if (client->server->commands) {
+        --client->server->commands->client_count;
+    }
+    wl_event_source_remove(client->source);
+    close(client->fd);
+    stop_watching(client);
+    if (live && client->server->commands) {
+        update_brightness_live(client->server);
+    }
+    free(client);
+}
+
+static int handle_client(int fd, uint32_t mask, void *data)
+{
+    struct client *client = data;
+    struct mica_server *server = client->server;
+    if (mask & WL_EVENT_WRITABLE) {
+        flush(client);
+    }
+    // At most one input buffer per turn. When a reply is waiting, leave the
+    // remaining requests here and apply socket backpressure until it moves.
+    if (!client->reply && !client->input_closed && client->length < MAX_LINE) {
+        ssize_t n;
+        do {
+            n = read(fd, client->buffer + client->length, MAX_LINE - client->length);
+        } while (n < 0 && errno == EINTR);
+        if (n > 0) {
+            client->length += (size_t)n;
+        } else if (n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK)) {
+            client->input_closed = true;
+        }
+    }
+    size_t used = 0;
+    while (!client->reply && used < client->length) {
+        char *line = client->buffer + used;
+        char *end = memchr(line, '\n', client->length - used);
+        if (!end) {
+            break;
+        }
+        *end = '\0';
+        used += (size_t)(end - line) + 1;
+        if (memchr(line, '\0', (size_t)(end - line))) {
+            continue; // discard the entire malformed line
+        }
+        if (connection_line(client, line) || answer(client, line)) {
+            flush(client);
+        } else {
+            run_command(server, line);
+        }
+    }
+    client->length -= used;
+    memmove(client->buffer, client->buffer + used, client->length);
+    if ((mask & (WL_EVENT_ERROR | WL_EVENT_HANGUP)) || (!used && client->length == MAX_LINE && !client->reply)
+        || (client->input_closed && !client->out && !client->reply)) {
+        client_destroy(client);
+    }
+    return 0;
+}
+
+// The socket file is private to this user, but the descriptor may have been
+// passed on, and the runtime directory may be reachable from a sandbox.
+// Every command acts on the whole session: only this user's unsandboxed
+// processes may talk to it.
+static bool peer_allowed(struct mica_server *server, int fd)
+{
+    struct ucred peer = { 0 };
+    socklen_t length = sizeof(peer);
+    if (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &peer, &length) != 0 || length != sizeof(peer)) {
+        wlr_log_errno(WLR_ERROR, "Command socket: can't identify a peer; refused");
+        return false;
+    }
+    if (peer.uid != geteuid()) {
+        wlr_log(WLR_ERROR, "Command socket: refused a peer of another user (uid %u)", (unsigned)peer.uid);
+        return false;
+    }
+    // Only a peer verified to be outside a sandbox: one that exited right
+    // after sending its commands, or hides its /proc root, is refused too.
+    enum mica_sandbox sandbox = mica_peer_sandbox(fd, peer.pid);
+    if (sandbox != MICA_SANDBOX_NONE) {
+        wlr_log(WLR_ERROR, "Command socket: refused a %s peer (process %d)",
+            sandbox == MICA_SANDBOX_UNKNOWN ? "unverifiable" : "sandboxed", (int)peer.pid);
+        return false;
+    }
+    if (server->commands->client_count >= MAX_CLIENTS) {
+        wlr_log(WLR_ERROR, "Command socket: %d connections already open; refused another", MAX_CLIENTS);
+        return false;
+    }
+    return true;
+}
+
+static void find_headless(struct wlr_backend *candidate, void *data)
+{
+    if (wlr_backend_is_headless(candidate)) {
+        *(bool *)data = true;
+    }
+}
+
+// Only the functional tests drive outputs, power and the capture indicator
+// through the socket: they ask for it, and only on the headless backend.
+static bool test_commands_enabled(struct mica_server *server)
+{
+    if (!mica_env_one("MICA_TEST_COMMANDS")) {
+        return false;
+    }
+    bool headless = false;
+    wlr_multi_for_each_backend(server->backend, find_headless, &headless);
+    if (!headless || server->session) {
+        wlr_log(WLR_ERROR, "MICA_TEST_COMMANDS ignored: only for a headless compositor");
+        return false;
+    }
+    wlr_log(WLR_INFO, "MICA_TEST_COMMANDS: test-only commands enabled on the command socket");
+    return true;
+}
+
+static int handle_connection(int fd, uint32_t mask, void *data)
+{
+    struct mica_server *server = data;
+    int client_fd = accept4(fd, NULL, NULL, SOCK_CLOEXEC | SOCK_NONBLOCK);
+    if (client_fd < 0) {
+        return 0;
+    }
+    if (!peer_allowed(server, client_fd)) {
+        close(client_fd);
+        return 0;
+    }
+    struct client *client = MICA_NEW(struct client);
+    client->server = server;
+    client->fd = client_fd;
+    client->source = wl_event_loop_add_fd(server->loop, client_fd, WL_EVENT_READABLE, handle_client, client);
+    if (!client->source) {
+        // Descriptors exhausted (epoll or the duplicate): drop this client.
+        wlr_log_errno(WLR_ERROR, "Can't watch a command connection");
+        close(client_fd);
+        free(client);
+        return 0;
+    }
+    wl_list_insert(server->commands->clients.prev, &client->link);
+    ++server->commands->client_count;
+    return 0;
+}
+
+void mica_commands_listen(struct mica_server *server)
+{
+    struct mica_commands *commands = MICA_NEW(struct mica_commands);
+    commands->fd = -1;
+    wl_list_init(&commands->clients);
+    server->commands = commands;
+    commands->test_commands = test_commands_enabled(server);
+    const char *runtime_dir = getenv("XDG_RUNTIME_DIR");
+    if (!runtime_dir || !mica_runtime_dir_private(runtime_dir)
+        || !mica_path_component_safe(server->socket_name)
+        || !mica_format(commands->path, sizeof(commands->path), "%s/mica-%s.sock", runtime_dir,
+            server->socket_name)) {
+        wlr_log(WLR_ERROR, "No command socket: XDG_RUNTIME_DIR must be a private directory owned by this user");
+        commands->path[0] = '\0';
+        return;
+    }
+    struct sockaddr_un address = { .sun_family = AF_UNIX };
+    snprintf(address.sun_path, sizeof(address.sun_path), "%s", commands->path);
+    // Left over from a previous run: only a socket of ours, never whatever
+    // else has that name.
+    struct stat previous;
+    if (lstat(commands->path, &previous) == 0) {
+        if (!S_ISSOCK(previous.st_mode) || previous.st_uid != geteuid()) {
+            wlr_log(WLR_ERROR, "No command socket: %s exists and is not a socket of this user", commands->path);
+            commands->path[0] = '\0';
+            return;
+        }
+        unlink(commands->path);
+    }
+    commands->fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+    // No umask() around bind(): it is process-wide, and other threads (the
+    // Vulkan driver's) could create files meanwhile. The private runtime
+    // directory checked above already keeps other users from reaching the
+    // socket before the chmod below.
+    if (commands->fd < 0 || bind(commands->fd, (struct sockaddr *)&address, sizeof(address)) != 0
+        || listen(commands->fd, 4) != 0) {
+        wlr_log_errno(WLR_ERROR, "Can't listen for commands on %s", commands->path);
+        if (commands->fd >= 0) {
+            close(commands->fd);
+            commands->fd = -1;
+            unlink(commands->path);
+        }
+        return;
+    }
+    if (chmod(commands->path, 0600) != 0) {
+        wlr_log_errno(WLR_ERROR, "Can't restrict %s", commands->path);
+    }
+    commands->source = wl_event_loop_add_fd(server->loop, commands->fd, WL_EVENT_READABLE, handle_connection, server);
+    if (!commands->source) {
+        wlr_log_errno(WLR_ERROR, "Can't watch for commands on %s", commands->path);
+        close(commands->fd);
+        commands->fd = -1;
+        unlink(commands->path);
+    }
+}
+
+void mica_commands_stop(struct mica_server *server)
+{
+    struct mica_commands *commands = server->commands;
+    if (!commands) {
+        return;
+    }
+    struct client *client, *next;
+    wl_list_for_each_safe (client, next, &commands->clients, link) {
+        client_destroy(client);
+    }
+    if (commands->source) {
+        wl_event_source_remove(commands->source);
+    }
+    if (commands->fd >= 0) {
+        close(commands->fd);
+        unlink(commands->path);
+    }
+    free(commands);
+    server->commands = NULL;
+}

@@ -1,0 +1,4 @@
+# VLC settings: no update check, no privacy prompt on first start.
+[qt]
+redesign-update-check=0
+qt-privacy-ask=0

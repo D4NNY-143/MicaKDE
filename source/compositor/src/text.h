@@ -1,0 +1,67 @@
+// SPDX-FileCopyrightText: 2026 Brando Giuffrida
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#ifndef MICA_TEXT_H
+#define MICA_TEXT_H
+
+// Text drawn by the compositor (window titles). FreeType for the glyphs,
+// HarfBuzz to lay them out, fontconfig to find the font chosen in KDE
+// (docs/renderer.md §9.5). Text is always rasterized at the exact physical
+// size: never scaled, sharp at every scale. Each glyph starts on a whole
+// pixel, as FreeType rasterizes it, and no glyph's ink is cut off
+// (docs/font-rendering-improvements.md).
+
+#include "image.h"
+
+#include <stdbool.h>
+#include <stdint.h>
+
+struct mica_text;
+
+// Where the text lies in an image made by mica_text_render, in its pixels.
+struct mica_text_layout {
+    // The line box: as wide as the text's advance, from the font's ascender
+    // to its descender, the pen starting at its left edge and the baseline
+    // `ascender` rows below its top. Ink can leave it (a "j"'s tail, an
+    // italic's overhang, accents above capitals): the image is larger on
+    // that side, so the line box's top-left corner is (line_x, line_y).
+    int line_x;
+    int line_y;
+    int line_width;
+    int line_height;
+    int ascender;
+    // The `max_width` values that make this same image: from fit_min to
+    // fit_max (INT_MAX when the text isn't cut: then 0 too).
+    int fit_min;
+    int fit_max;
+};
+
+// Loads KDE's font. NULL if no usable font exists.
+struct mica_text *mica_text_create(void);
+// A font file (face `index` in it) at `points`, whatever KDE chose: for the
+// tests and for comparisons that need the same font everywhere. NULL if it
+// can't be loaded.
+struct mica_text *mica_text_create_file(const char *file, int index, double points);
+void mica_text_destroy(struct mica_text *text);
+
+// KDE's font size, in logical pixels (10 pt = 13.33 px).
+double mica_text_pixel_size(const struct mica_text *text);
+
+// One line of text in `color` (0xAARRGGBB), `pixel_size` physical pixels high,
+// at most `max_width` wide (otherwise cut with "…"; 0: no limit). The image is
+// the line box and one more (empty) column, as it always was, so text whose
+// ink stays inside makes the same image, the same size, and is drawn the same
+// also where it is stretched (a window across two outputs at different
+// scales). Ink outside makes it larger, by up to an em: to the left and above
+// by a multiple of `margin` pixels (at least 1), so the caller can move the
+// image by whole logical units and keep the line box on the same pixels
+// (geometry.h, mica_whole_pixel_units). The caller crops it to where it
+// belongs (the title bar). The image is freed with mica_image_finish.
+void mica_text_render(struct mica_text *text, const char *utf8, double pixel_size, uint32_t color, int max_width,
+    int margin, struct mica_image *out, struct mica_text_layout *layout);
+
+// Whether mica_text_render, given `max_width` instead, would make the same
+// image as the one `layout` describes (all else being equal).
+bool mica_text_fits(const struct mica_text_layout *layout, int max_width);
+
+#endif

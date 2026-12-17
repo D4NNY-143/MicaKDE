@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Clipboard Persist
+Comment=Keeps the clipboard contents when the copying program exits
+Exec=wl-clip-persist --clipboard regular --reconnect-tries INF
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

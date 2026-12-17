@@ -1,0 +1,362 @@
+# SPDX-FileCopyrightText: 2026 Brando Giuffrida
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Pointer and keyboard on windows (interact.c, bindings.c, snap.c): the
+invisible resize borders, keyboard "Move" and "Size", the window menu (right
+click on the title, Alt+Space), snapping by dragging against the edge with
+Snap Assist, snap layouts (Win+Z) and snap groups. The shell is a FakeShell
+collecting the messages."""
+
+import os
+import signal
+import time
+import unittest
+
+from harness import Session, pattern_clicked, tool
+
+MAGENTA = (255, 0, 255)  # mica-pattern's menu (xdg-popup)
+GREEN = (0, 192, 0)  # mica-x11's menu (override-redirect)
+
+
+class Interaction(unittest.TestCase):
+    def setUp(self):
+        self.mica = Session()
+        self.mica.start()
+        self.shell = self.mica.fake_shell()
+
+    def tearDown(self):
+        self.mica.stop()
+
+    def frame(self, window):
+        """The window's frame, title bar included."""
+        w = self.mica.state().window(window)
+        return w["x"], w["y"], w["w"], w["h"]
+
+    def center(self, window):
+        x, y, w, h = self.frame(window)
+        return x + w // 2, y + h // 2
+
+    def test_resize_from_invisible_border(self):
+        window = self.mica.open_window(300, 200, decorated=True)
+        x, y, w, h = self.frame(window)
+        # 4 pixels outside the right edge, at half height.
+        grab_x, grab_y = x + w + 4, y + h // 2
+        self.mica.input("move", grab_x, grab_y, "sleep", "50", "down", "sleep", "50",
+                        "move", grab_x + 50, grab_y, "sleep", "50", "move", grab_x + 100, grab_y, "sleep", "100", "up")
+        state = self.mica.wait_for(lambda s: s.window(window)["w"] == w + 100, what="100 wider")
+        self.assertEqual(state.window(window)["x"], x)
+
+    def drag_border(self, x, y):
+        """Presses at (x, y) and drags 100 to the right."""
+        self.mica.input("move", x, y, "sleep", "50", "down", "sleep", "50", "move", x + 50, y, "sleep", "50",
+                        "move", x + 100, y, "sleep", "100", "up")
+        time.sleep(0.2)
+
+    def centered(self, width, height, title_bar=0):
+        """Where a new window opens: centered on the output (its surface)."""
+        output = self.mica.state().output
+        return (output["w"] - width) // 2, (output["h"] - height - title_bar) // 2 + title_bar
+
+    def test_menu_covers_the_border_below_it(self):
+        # A menu of the window above, sticking out over the invisible border
+        # of the one below: the menu gets the press, not the border.
+        window = self.mica.open_window(300, 200, decorated=True)
+        x, y, w, h = self.frame(window)
+        grab_x, grab_y = x + w + 4, y + h // 2
+        left, top = self.centered(200, 150)
+        log = self.mica.next_client_log()
+        self.mica.open_window(command=[tool("mica-pattern"), "--log-pointer", "--popup",
+                                       f"{grab_x - 100 - left},{grab_y - 75 - top}", "200", "150"])
+        self.mica.wait_for(lambda _: self.mica.pixels().at(grab_x, grab_y) == MAGENTA, what="the menu on the border",
+                           read_state=False)
+        self.drag_border(grab_x, grab_y)
+        self.wait_click(log, pattern_clicked("popup"))
+        state = self.mica.state()
+        self.assertEqual(state.window(window)["w"], w)
+        self.assertNotEqual(state["focused"], window)
+
+    def test_own_menu_covers_its_border(self):
+        # The window's own menu, past its right edge: the menu again.
+        left, top = self.centered(300, 200, title_bar=32)
+        grab_x, grab_y = left + 300 + 4, top + 100
+        log = self.mica.next_client_log()
+        window = self.mica.open_window(command=[tool("mica-pattern"), "--decorated", "--log-pointer", "--popup",
+                                                f"{grab_x - 100 - left},{grab_y - 75 - top}", "300", "200"])
+        x, y, w, h = self.frame(window)
+        self.assertEqual((x + w + 4, y + h - 100), (grab_x, grab_y))
+        self.mica.wait_for(lambda _: self.mica.pixels().at(grab_x, grab_y) == MAGENTA, what="the menu on the border",
+                           read_state=False)
+        self.drag_border(grab_x, grab_y)
+        self.wait_click(log, pattern_clicked("popup"))
+        self.assertEqual(self.mica.state().window(window)["w"], w)
+
+    def test_x11_menu_covers_the_border_below_it(self):
+        window = self.mica.open_window(300, 200, decorated=True)
+        x, y, w, h = self.frame(window)
+        grab_x, grab_y = x + w + 4, y + h // 2
+        display = self.mica.wait_for_log("Xwayland on DISPLAY=", lambda line: line.split("DISPLAY=", 1)[1].split()[0])
+        # The menu is 120x80, at a point of the screen.
+        self.mica.open_window(command=[tool("mica-x11"), "--menu", f"{grab_x - 60},{grab_y - 40}", "200", "150"],
+                              env=dict(self.mica.client_env, DISPLAY=display))
+        self.mica.wait_for(lambda _: self.mica.pixels().at(grab_x, grab_y) == GREEN, what="the menu on the border",
+                           read_state=False)
+        self.drag_border(grab_x, grab_y)
+        state = self.mica.state()
+        self.assertEqual(state.window(window)["w"], w)
+        self.assertNotEqual(state["focused"], window)
+
+    def x11_clicks(self, *args):
+        """Opens mica-x11 writing its button events to a file; (window, the
+        file)."""
+        display = self.mica.wait_for_log("Xwayland on DISPLAY=", lambda line: line.split("DISPLAY=", 1)[1].split()[0])
+        clicks = os.path.join(self.mica.directory, f"clicks-{len(self.mica.clients)}")
+        window = self.mica.open_window(command=[tool("mica-x11"), "--clicks", clicks, *map(str, args)],
+                                       env=dict(self.mica.client_env, DISPLAY=display))
+        return window, clicks
+
+    def pattern_clicks(self, width, height):
+        """Opens mica-pattern logging its button events; (window, its log)."""
+        log = self.mica.next_client_log()
+        window = self.mica.open_window(command=[tool("mica-pattern"), "--log-pointer", str(width), str(height)])
+        return window, log
+
+    def wait_click(self, path, clicked):
+        """Until `clicked(text)` of the file at `path` is true."""
+        self.mica.wait_for_client_log(path, clicked, "the press and the release")
+
+    def click_reaches(self, path, clicked):
+        """A click where the pointer is, without moving it, reaches the app
+        writing `path`."""
+        self.mica.input("down", "sleep", "50", "up")
+        self.wait_click(path, clicked)
+
+    @staticmethod
+    def x11_click(text):
+        """mica-x11's file has a press and a release."""
+        return len(text.splitlines()) >= 2
+
+    # What is under a pointer at rest changes: the pointer follows, as if it
+    # had moved. Before, it stayed with what was there until the next motion.
+
+    def test_the_first_press_of_the_first_device_reaches_the_app(self):
+        # The window opens before any input device exists. The seat has a
+        # pointer all the same, so the app's wl_pointer is ready before
+        # this mica-input's press. Before, the capability came with the
+        # device and the press right after it: an app busy in between (here
+        # stopped) bound wl_pointer too late and never saw the press.
+        window, log = self.pattern_clicks(300, 200)
+        client = self.mica.clients[-1]
+        client.send_signal(signal.SIGSTOP)
+        try:
+            self.mica.input("move", *self.center(window), "down", "sleep", "50", "up")
+        finally:
+            client.send_signal(signal.SIGCONT)
+        self.wait_click(log, pattern_clicked())
+
+    def test_pointer_follows_a_window_opening_under_it(self):
+        below = self.mica.open_window(500, 400)
+        self.mica.input("move", *self.center(below))
+        window, log = self.pattern_clicks(300, 200)
+        self.mica.wait_still(window)
+        self.click_reaches(log, pattern_clicked())
+
+    def test_pointer_follows_an_x11_window_opening_under_it(self):
+        # Opening, it rises under the pointer: X11 places the click with
+        # where in the window the pointer is, which must follow too.
+        below = self.mica.open_window(500, 400)
+        x, y = self.center(below)
+        self.mica.input("move", x, y)
+        window, clicks = self.x11_clicks(300, 200)
+        self.mica.wait_still(window)
+        self.click_reaches(clicks, self.x11_click)
+        left, top, _, _ = self.frame(window)
+        with open(clicks, encoding="ascii") as f:
+            press = tuple(map(int, f.readline().split()))
+        self.assertEqual(press, (x - left, y - top - 32, x, y))
+
+    def test_locked_pointer_stays_with_its_app(self):
+        # A game locking the pointer: what opens over it doesn't take the
+        # pointer away, as moving the mouse wouldn't. Let go, the pointer goes
+        # to what is there now.
+        log = self.mica.next_client_log()
+        game = self.mica.open_window(command=[tool("mica-pattern"), "--lock-pointer", "500", "400"])
+        self.mica.wait_still(game)
+        px, py = self.center(game)
+        self.mica.input("move", px, py)
+        self.wait_click(log, lambda text: "mica-pattern: pointer-locked" in text.splitlines())
+        window, above = self.pattern_clicks(300, 200)
+        self.mica.wait_still(window)
+        x, y, w, h = self.frame(window)
+        self.assertTrue(x <= px < x + w and y <= py < y + h, "the window opens under the pointer")
+        self.click_reaches(log, pattern_clicked())
+        with open(log, encoding="utf-8") as f:
+            self.assertNotIn("mica-pattern: pointer-unlocked", f.read().splitlines())
+        with open(above, encoding="utf-8") as f:
+            self.assertFalse([line for line in f.read().splitlines()
+                              if line.startswith("mica-pattern: pointer-button")])
+        # A middle click: the game lets the pointer go.
+        self.mica.input("click", "middle")
+        self.wait_click(log, lambda text: "mica-pattern: pointer-released" in text.splitlines())
+        self.click_reaches(above, pattern_clicked())
+
+    def test_pointer_follows_a_window_closing_above(self):
+        window, log = self.pattern_clicks(500, 400)
+        above = self.mica.open_window(300, 200)
+        self.mica.input("move", *self.center(above))
+        self.mica.command(f"window {above} close")
+        self.mica.wait_for(lambda s: not any(w["id"] == above for w in s.windows), what="the window closed")
+        self.click_reaches(log, pattern_clicked())
+
+    def test_pointer_follows_a_game_going_fullscreen_over_a_border(self):
+        window = self.mica.open_window(300, 200, decorated=True)
+        x, y, w, h = self.frame(window)
+        self.mica.input("move", x + w + 4, y + h // 2)
+        game, clicks = self.x11_clicks("--start-fullscreen", 640, 480)
+        self.mica.wait_for(lambda s: s.window(game)["fullscreen"] and s["focused"] == game, what="the game in front")
+        self.click_reaches(clicks, self.x11_click)
+
+    def test_keyboard_move_and_cancel(self):
+        window = self.mica.open_window(300, 200, decorated=True)
+        x, y, _, _ = self.frame(window)
+        self.mica.keyboard_interaction("move")
+        self.mica.keys("Right", "Right", "Right", "Down", "Return")
+        self.mica.wait_for(lambda s: s.window(window)["x"] == x + 30, what="moved 30 to the right")
+        self.assertEqual(self.frame(window)[1], y + 10)
+        # Esc: back to how it was.
+        self.mica.keyboard_interaction("move")
+        self.mica.keys("Left", "Left", "Escape")
+        self.mica.wait_for(lambda s: s["keyboardInteraction"] is None, what="the move over")
+        self.assertEqual(self.mica.state().window(window)["x"], x + 30)
+
+    def test_keyboard_resize(self):
+        window = self.mica.open_window(300, 200, decorated=True)
+        _, _, w, _ = self.frame(window)
+        self.mica.keyboard_interaction("resize")
+        # The first key chooses the edge, the next ones move it (Ctrl: by one
+        # unit).
+        self.mica.keys("Right", "Right", "Right", "ctrl+Right", "Return")
+        self.mica.wait_for(lambda s: s.window(window)["w"] == w + 21, what="21 wider")
+
+    def test_media_keys_reach_the_shell_whatever_has_focus(self):
+        window = self.mica.open_window(300, 200)
+        self.mica.wait_for(lambda s: s["focused"] == window)
+        self.mica.keys("XF86AudioPlay", "XF86AudioNext", "XF86AudioRaiseVolume", "XF86AudioLowerVolume",
+                       "XF86AudioMute", "XF86AudioMicMute")
+        self.shell.wait_for("volume mic-mute")
+        self.assertEqual(self.shell.received("media") + self.shell.received("volume"),
+                         ["media play-pause", "media next", "volume up", "volume down", "volume mute",
+                          "volume mic-mute"])
+
+    def test_held_volume_key_repeats(self):
+        # With the keyboard's delay and rate (the virtual one: 600 ms, 25 a
+        # second); released, it stops.
+        self.mica.input("keydown", "XF86AudioRaiseVolume", "sleep", "1000", "keyup", "XF86AudioRaiseVolume")
+        time.sleep(0.3)
+        held = len(self.shell.received("volume up"))
+        self.assertGreaterEqual(held, 6)
+        self.assertLessEqual(held, 25)
+        time.sleep(0.3)
+        self.assertEqual(len(self.shell.received("volume up")), held)
+        # A knob's notch (pressed and released at once) is one step.
+        self.shell.clear()
+        self.mica.keys("XF86AudioLowerVolume")
+        time.sleep(0.6)
+        self.assertEqual(self.shell.received("volume down"), ["volume down"])
+
+    def test_the_shell_hears_which_display_the_user_is_on(self):
+        """Before its messages the compositor says which display the user is
+        working on (focus.c): the volume indicator, Start and quick settings
+        open there, on the focused window's display, not on the main one.
+        Every command carries its own snapshot, including after reconnect."""
+        self.mica.command("test-output add 1920x1080")
+        state = self.mica.wait_for(lambda s: len(s["outputs"]) == 2, what="two displays")
+        second = next(o for o in state["outputs"] if o["name"] == "HEADLESS-2")
+        self.shell.clear()
+        self.mica.input("move", second["x"] + 200, second["y"] + 200)
+        window = self.mica.open_window(300, 200)
+        self.mica.wait_for(lambda s: s["focused"] == window and s.window(window)["output"] == "HEADLESS-2",
+                           what="a window focused on the second display")
+        self.mica.keys("XF86AudioRaiseVolume")
+        self.shell.wait_for("volume up")
+        lines = self.shell.received()
+        self.assertIn("active-output HEADLESS-2", lines)
+        self.assertLess(lines.index("active-output HEADLESS-2"), lines.index("volume up"),
+                        "the display came after the command it belongs to")
+        # The snapshot must survive a missing receiver and a fresh shell.
+        self.shell.close()
+        self.mica.keys("XF86AudioLowerVolume")
+        self.shell = self.mica.fake_shell()
+        self.mica.keys("XF86AudioLowerVolume")
+        self.shell.wait_for("volume down")
+        lines = self.shell.received()
+        self.assertEqual(lines[lines.index("volume down") - 1], "active-output HEADLESS-2")
+
+        # Focus moves to the other output, even if the pointer moves back.
+        main = next(o for o in state["outputs"] if o["name"] == "HEADLESS-1")
+        self.mica.input("move", main["x"] + 200, main["y"] + 200)
+        other = self.mica.open_window(300, 200)
+        self.mica.wait_for(lambda s: s["focused"] == other and s.window(other)["output"] == "HEADLESS-1")
+        self.mica.input("move", second["x"] + 200, second["y"] + 200)
+        self.shell.clear()
+        self.mica.keys("XF86AudioRaiseVolume")
+        self.shell.wait_for("volume up")
+        lines = self.shell.received()
+        self.assertEqual(lines[lines.index("volume up") - 1], "active-output HEADLESS-1")
+
+    def test_win_ctrl_v_opens_the_sound_page(self):
+        self.mica.keys("super+ctrl+v")
+        self.shell.wait_for("sound-output")
+        self.mica.keys("super+v")
+        self.shell.wait_for("clipboard")
+        self.assertEqual(self.shell.received("sound-output"), ["sound-output"])
+
+    def test_window_menu(self):
+        window = self.mica.open_window(300, 200, decorated=True)
+        x, y, _, _ = self.frame(window)
+        self.mica.input("move", x + 120, y + 16, "sleep", "50", "click", "right")
+        line = self.shell.wait_for("window-menu ")
+        self.assertEqual(line.split()[1:3], [window, "HEADLESS-1"])
+        self.assertEqual(line.split()[3:], [str(x + 120), str(y + 16), "0", "1", "0"])
+        self.shell.clear()
+        self.mica.keys("alt+space")
+        line = self.shell.wait_for("window-menu ")
+        self.assertEqual(line.split()[1], window)
+        self.assertEqual(line.split()[-1], "1") # from the keyboard
+
+    def test_drag_to_edge_snaps_and_offers_assist(self):
+        other = self.mica.open_window(401, 301)
+        window = self.mica.open_window(300, 200, decorated=True)
+        x, y, _, _ = self.frame(window)
+        grab_x, grab_y = x + 100, y + 16
+        self.mica.input("move", grab_x, grab_y, "sleep", "50", "down", "sleep", "50",
+                        "move", grab_x - 200, grab_y + 100, "sleep", "50", "move", 0, 500, "sleep", "300", "up")
+        self.mica.wait_for(lambda s: s.window(window)["snap"] == [0, 0, 6, 12], what="snapped left")
+        line = self.shell.wait_for("snap-assist ")
+        self.assertIn(f'"window":"{window}"', line)
+        self.assertIn(f'"candidates":["{other}"]', line)
+
+    def test_snap_layouts_and_groups(self):
+        first = self.mica.open_window(401, 301)
+        second = self.mica.open_window(300, 200)
+        self.mica.keys("super+z")
+        line = self.shell.wait_for("snap-layouts ")
+        self.assertEqual(line.split()[1:3], [second, "HEADLESS-1"])
+        self.assertEqual(line.split()[-1], "1")
+        # As from Snap Assist: the first on the left, the second next to it.
+        self.mica.command(f"window {first} snap 0 0 6 12")
+        self.mica.command(f"window {second} snap 6 0 12 12 quiet {first}")
+        state = self.mica.wait_for(lambda s: s.window(second)["snapGroup"] != 0, what="a snap group")
+        self.assertEqual(state.window(first)["snapGroup"], state.window(second)["snapGroup"])
+        # The shell may still have an older "workspaces" line, without the
+        # group: wait for the one that has it.
+        self.shell.wait_for("workspaces ", containing='"snapGroups":[{"output":"HEADLESS-1"')
+        # The group from the taskbar: all forward, the chosen one focused.
+        self.mica.command(f"window {first} activate-group")
+        self.mica.wait_for(lambda s: s["focused"] == first, what="the chosen window focused")
+        # Moving one away ends the group of two.
+        self.mica.command(f"window {second} restore")
+        self.mica.wait_for(lambda s: s.window(first)["snapGroup"] == 0, what="the group dissolved")
+
+
+if __name__ == "__main__":
+    unittest.main()

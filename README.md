@@ -1,120 +1,127 @@
-# Mica Desktop — im Windows-11-Look (ein Fork von Vela-Desktop)
+# Mica Desktop — Windows 11 look (a fork of Vela Desktop)
 
-Alle Anpassungen für **Shell (Taskleiste, Startmenü, Desktop), Einstellungen,
-Datei-Manager, Sperrbildschirm, die Datei-Dialoge** (Portal-Anbieter) und den
-**Anmeldeverwalter**, wie in den Referenzbildern. Alles hier ist der
-**Quellcode zum Bauen** plus die Abhängigkeiten und die fertigen Patches.
+All the changes for the **shell (taskbar, Start menu, desktop), Settings, the
+file manager, the lock screen, the file dialogs** (portal provider) and the
+**login manager**, as shown in the reference images. This repository contains
+the **source to build**, the dependencies and ready-made patches.
 
-> **Stand 14.11.2026:** `quellcode/` ist der vollständige, baubare Quellbaum.
-> `./bauen.sh` aus diesem Ordner heraus baut und installiert **alles**: den
-> Compositor, die Shell, Einstellungen, Dateien, Sperrbildschirm, den
-> Portal-Anbieter `mica-portal` samt D-Bus-Aktivierung, die Portal-Auswahl
-> (`mica-portals.conf`), die Anwendungseinträge und die systemweiten
-> Zuordnungen (Ordner, Papierkorb, Archive).
+> **Updated 17.12.2026:** `source/` is the complete, buildable source tree,
+> rebased on **Vela 0.2.0**. `./build.sh` builds and installs **everything**:
+> compositor, shell, Settings, Files, lock screen, the `mica-portal` provider
+> with its D-Bus activation, the portal selection (`mica-portals.conf`), the
+> application entries and the system-wide associations (folders, trash, archives).
 
-## Inhalt
+## Contents
 
-| Datei / Ordner | Was es ist |
+| File / directory | What it is |
 |---|---|
-| `quellcode/` | der komplette Quellbaum **mit allen Anpassungen** (aus Vela v0.1.1 umbenannt auf Mica) — so baut er sich direkt |
-| `vela-settings-einstellungen.patch` | die Änderungen an den Einstellungen (und an Dateien/Sperrbildschirm/Packaging) |
-| `vela-shell-taskleiste.patch` | die Änderungen an der Shell (Taskleiste, App-Modell, Sprachlogik) |
-| `plasma-login-manager-mica-session.patch` | die Änderung am Anmeldeverwalter (Plasma Login Manager): Mica-Sitzung zuerst und als Vorgabe |
-| `vela-mica-umbenennung.patch` | die Umbenennung Vela → Mica außerhalb von Shell und Einstellungen (`.github`, `docs`, `tools`, `compositor`, `images`, `protocols`, `report`, `brightness`, `capture`, `tests`) |
-| `AENDERUNGEN-Einstellungen.md` | was an der Einstellungen-App geändert wurde |
-| `AENDERUNGEN-Taskleiste.md` | was an Taskleiste, Startmenü und Desktop geändert wurde |
-| `AENDERUNGEN-Dateimanager.md` | was am Datei-Manager, an den Datei-Dialogen anderer Apps (Portal) und am Desktop-Raster geändert wurde |
-| `AENDERUNGEN-Anmeldeverwalter.md` | was am Anmeldeverwalter (Plasma Login Manager) geändert wurde |
-| `AENDERUNGEN-Sprachen.md` | die fünf Sprachen (Englisch, Französisch, Spanisch, Deutsch, Italienisch) und die Regel „englisch bleibt englisch“ |
-| `AENDERUNGEN-Name-und-Fork.md` | die Umbenennung Vela → Mica und der Fork-Hinweis in den Einstellungen |
-| `ABHAENGIGKEITEN.md` | **alle** Abhängigkeiten (Bauen, Laufzeit, Funktionen) mit Versionen |
-| `bauen.sh` | Bau- und Einspielskript |
-| `referenzen/` | die **Referenzbilder** des Projekts: Taskleiste/Menüs (`referenzen/`), Desktop-Ziel (`referenzen/desktop-ziel/`: Startmenü `MicaDesktop-Startmenu.jpg` und der Datei-Manager `Desktop-ziel/` mit Hauptfenster, Fortschrittsfenstern und Ordner-Auswählen) |
-| `werkzeuge/fixde.py` | das Skript, das die deutschen Kataloge (`*_de.ts`) nach `ninja …_lupdate` mit den geprüften Übersetzungen füllt (läuft normalerweise aus `/tmp`) |
-| `umgebung/` | die installierbare Mica-Umgebung (Theme, Shell, Taskleiste, GTK/KDE-Einstellungen, Standard-Apps, Wallpaper) mit `install.sh` und eigener `README.md` – ohne persönliche Daten, Pfade als Platzhalter |
+| `source/` | the complete source tree **with all customizations** (renamed from Vela to Mica, based on Vela 0.2.0) — builds as-is |
+| `mica-rename.patch` | the Vela → Mica rename across the whole tree, applied first |
+| `mica-shell-taskbar.patch` | the shell changes (taskbar, Start menu, app model, language logic) |
+| `mica-settings.patch` | the Settings changes, plus Files, lock screen, portal, session and packaging |
+| `plasma-login-manager-mica-session.patch` | the login manager change (Plasma Login Manager): Mica session first and as default |
+| `CHANGES-settings.md` | what changed in the Settings app |
+| `CHANGES-taskbar.md` | what changed in the taskbar, Start menu and desktop |
+| `CHANGES-file-manager.md` | what changed in the file manager, the file dialogs of other apps (portal) and the desktop grid |
+| `CHANGES-login-manager.md` | what changed in the login manager (Plasma Login Manager) |
+| `CHANGES-languages.md` | the five languages (English, French, Spanish, German, Italian) and the rule that English stays English |
+| `CHANGES-name-and-fork.md` | the Vela → Mica rename and the fork notice in Settings |
+| `DEPENDENCIES.md` | **all** dependencies (build, runtime, features) with versions |
+| `build.sh` | build and install script |
+| `references/` | the project's **reference images**: taskbar/menus and window decoration (`references/`), and the desktop target (`references/desktop-target/`: file manager main window, multi-selection and folder picker, plus the `MicaDesktop-*` menu and Settings images) |
+| `tools/fixde.py` | fills the German catalogues (`*_de.ts`) with the reviewed translations after `ninja …_lupdate` |
+| `environment/` | the installable Mica environment (theme, shell, taskbar, GTK/KDE settings, default apps, wallpaper) with `install.sh` and its own README — no personal data, paths as placeholders |
 
-## Kurz bauen
+## Quick build
 
 ```bash
-cd "~/Dokumente/mica-desktop"
-./bauen.sh          # baut und installiert Einstellungen + Shell + Dateien + Sperrbildschirm
+cd "~/Documents/mica-desktop"
+./build.sh          # builds and installs Settings + Shell + Files + lock screen
 ```
 
-Oder von Hand, siehe `bauen.sh` und `ABHAENGIGKEITEN.md`.
+Or by hand, see `build.sh` and `DEPENDENCIES.md`.
 
-**Geprüfter Weg auf einem anderen Rechner** (und der Maßstab für „ist alles
-drin"): frischer v0.1.1-Checkout, **alle drei Patches** anwenden, dann bauen und
-installieren. Es entsteht der **Mica-Desktop** (umbenannt, siehe
-`AENDERUNGEN-Name-und-Fork.md`):
+**Verified path on another machine** (and the benchmark for "is everything
+included"): a fresh Vela **v0.2.0** checkout, apply **all three patches**, then
+build and install. The result is **Mica Desktop** (renamed, see
+`CHANGES-name-and-fork.md`):
 
 ```bash
-git clone --depth 1 --branch v0.1.1 https://github.com/vela-desktop/vela vela
+git clone --depth 1 --branch v0.2.0 https://github.com/vela-desktop/vela vela
 cd vela
-git apply "~/Dokumente/mica-desktop/vela-shell-taskleiste.patch"
-git apply "~/Dokumente/mica-desktop/vela-settings-einstellungen.patch"
-git apply "~/Dokumente/mica-desktop/vela-mica-umbenennung.patch"
+git apply "~/Documents/mica-desktop/mica-rename.patch"
+git apply "~/Documents/mica-desktop/mica-shell-taskbar.patch"
+git apply "~/Documents/mica-desktop/mica-settings.patch"
 cmake -G Ninja -B build -S . -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBEXECDIR=lib/mica \
       -DMICA_BUILD_COMPOSITOR=OFF -DMICA_BUILD_TOOLS=OFF -DMICA_BUILD_REPORT=OFF \
       -DMICA_BUILD_POLKIT=OFF -DMICA_BUILD_SHELL=ON -DCMAKE_BUILD_TYPE=Release
 ninja -C build mica-shell mica-settings mica-files mica-lock mica-portal
 sudo cmake --install build
 
-# Die drei Sitzungsdateien gehören zum Sitzungs-Verzeichnis, das nur mit
-# -DMICA_BUILD_COMPOSITOR=ON konfiguriert wird — bei diesem Bau (ohne
-# Compositor) müssen sie einzeln kopiert werden (macht bauen.sh):
+# The three session files belong to the session directory that only gets
+# configured with -DMICA_BUILD_COMPOSITOR=ON — in this build (without the
+# compositor) they have to be copied individually (build.sh does this):
 sudo cp session/mica-portals.conf      /usr/share/xdg-desktop-portal/
 sudo cp session/mimeapps.list          /usr/share/applications/mimeapps.list
 sudo cp session/mica-session-env       /usr/lib/mica/mica-session-env
 
-# Danach einmal ab- und wieder anmelden (die Sitzungsumgebung setzt
-# GTK_USE_PORTAL=1), und eine vorhandene /etc/xdg/mimeapps.list um unsere
-# Dateimanager-Zeilen ergänzen (macht bauen.sh von selbst, siehe unten).
+# Then log out and back in once (the session environment sets
+# GTK_USE_PORTAL=1), and add our file manager lines to an existing
+# /etc/xdg/mimeapps.list (build.sh does this automatically, see below).
 ```
 
-Die Patches enthalten auch die **oberste `CMakeLists.txt`** — ohne die fehlt
-der neue Portal-Dienst `mica-portal` beim Bauen.
+The patches also contain the **top-level `CMakeLists.txt`** — without it the
+new portal service `mica-portal` is missing from the build.
 
-## Neu aus dem Quellcode aufsetzen
+## Set up from the source again
 
 ```bash
 git clone https://github.com/vela-desktop/vela.git vela
-cd vela && git checkout v0.1.1
-git apply "~/Dokumente/mica-desktop/vela-settings-einstellungen.patch"
-git apply "~/Dokumente/mica-desktop/vela-shell-taskleiste.patch"
-git apply "~/Dokumente/mica-desktop/vela-mica-umbenennung.patch"
+cd vela && git checkout v0.2.0
+git apply "~/Documents/mica-desktop/mica-rename.patch"
+git apply "~/Documents/mica-desktop/mica-shell-taskbar.patch"
+git apply "~/Documents/mica-desktop/mica-settings.patch"
 ```
 
-## Was drin ist (Kurzfassung)
+## What is included (short version)
 
-* **Einstellungen** auf Deutsch (mit Englisch/Italienisch und „wie das System“),
-  Suchfeld oben als Pille, Windows-11-Aufbau, Original-Symbole von Microsoft.
-* **Datenschutz und Sicherheit** als Kachelübersicht „Sicherheit auf einen
-  Blick“, darin **ClamAV** (Echtzeitschutz + manueller Scan), **UFW**
-  (an/aus, Regeln), **AdGuard Home** (nativ über die API, DNS-Serverwahl),
-  **Konten**, **Gaming** (MangoHud + Proton), **Ethernet** (Offloads, Ringe,
-  MTU, Wake-on-LAN, EEE), Systemapps in „Apps“ ausgeblendet.
-* **Taskleiste**: Aufklappmenü für die Tray-Symbole, größere Netz-/Lautstärke-
-  Symbole aus dem Referenzbild, Datum mit Punkten, Uhr größer.
-* **Schnellmenü (Win+A)**: nur echte Schalter (WLAN, Bluetooth, Mikrofon
-  stumm, Leistung als 3-Fach-Schalter, Nachtlicht, Bitte nicht stören, Wach
-  bleiben), Beschriftungen auf zwei Zeilen, die Trennlinien des Vorbilds und
-  das Ausgabe-Symbol am Lautstärke-Regler.
-* **Datei-Manager**: Referenzfenster (Farben `#191919`/`#1a1a1a`/`#212121`,
-  Titel nur der Ordnername), Startseite weg, **Dieser PC** als Standard,
-  `/home/BENUTZER` angeheftet, Schreibtisch in der Seitenleiste aus, deutsche
-  Menüs („Neu", „Anzeigen", „Papierkorb"), Fortschritts**fenster** statt
-  Mitteilungen, Ordner-Auswählen für andere Apps über den Portal-Anbieter.
-* **Desktop-Raster**: 75 × 75 px pro Zelle wie Windows 11 (Symbole 96/48/32).
-* **Rechtsklickmenü des Desktops**: Windows 11's eigene Symbole
-  (Segoe Fluent Icons) und die deutschen Begriffe des Systems
-  (Anzeigeeinstellungen, Anpassen, Weitere Optionen anzeigen …).
-* **Startmenü**: der neue Ein-Seiten-Aufbau von Windows 11 (25H2/26H2) wie im
-  Referenzbild — Suche, ein- und ausklappbares „Angeheftet", „Alle" mit drei
-  Ansichten (**Kategorie** mit Rubrikkarten, die ihre Apps an der Kachel
-  aufpoppen lassen, **Raster**, und eine einspaltige scrollbare **Liste**) und
-  die Fußzeile mit Konto, Ordner, Einstellungen und Energie-Menü. Maße und
-  Farben aus dem Referenzbild (672 × 680 px, 8 Spalten im Raster).
-  Reine Toolkit-Werkzeuge (Qt Assistant/Designer/Linguist/D-Bus/V4L2, lstopo,
-  Mica Report) sind ausgeblendet.
-* **Dark Mode deckend und neutral**: die Shell-Flächen sind im dunklen Modus
-  undurchsichtig und treffen die Grautöne der Referenzbilder (hell bleibt Acryl).
+* **Settings** in German, Italian and Spanish, with "System" language mode:
+  search field at the top as a pill, Windows 11 structure, Microsoft's original
+  icons.
+* **Privacy and security** as a tile overview "Security at a glance", including
+  **ClamAV** (on-access protection + manual scan), **UFW** (on/off, rules),
+  **AdGuard Home** (native through the API, DNS server selection), **accounts**,
+  **gaming** (MangoHud + Proton), **Ethernet** (offloads, rings, MTU,
+  Wake-on-LAN, EEE), system apps hidden in "Apps".
+* **Taskbar**: flyout for the tray icons, larger network/volume icons from the
+  reference image, date with dots, larger clock.
+* **Quick settings (Win+A)**: real switches only (Wi-Fi, Bluetooth, mute
+  microphone, power as a three-way switch, night light, do not disturb, keep
+  awake), two-line labels, the reference's separators and the output icon on
+  the volume slider.
+* **File manager**: reference window (colors `#191919`/`#1a1a1a`/`#212121`,
+  title is only the folder name), no home page, **This PC** as default,
+  `/home/USER` pinned, desktop hidden in the sidebar, German menus ("New",
+  "View", "Recycle Bin"), progress **windows** instead of notifications,
+  folder picking for other apps through the portal provider.
+* **Desktop grid**: 75 × 75 px cells like Windows 11 (icons 96/48/32).
+* **Desktop context menu**: Windows 11's own icons (Segoe Fluent Icons) and
+  the system's localized terms (Display settings, Personalize, Show more options…).
+* **Start menu**: the new single-page Windows 11 layout (25H2/26H2) as in the
+  reference image — search, expandable "Pinned", "All" with three views
+  (**Category** with section cards, **Grid**, and a single-column scrollable
+  **List**) and the footer with account, folders, Settings and power menu.
+  Dimensions and colors from the reference image (672 × 680 px, 8 columns in
+  the grid). Pure toolkit tools (Qt Assistant/Designer/Linguist/D-Bus/V4L2,
+  lstopo, Mica Report) are hidden.
+* **Dark mode opaque and neutral**: the shell surfaces are opaque in dark mode
+  and match the reference images' grays (light mode stays acrylic).
+
+## Environment
+
+`environment/` holds the installable desktop configuration: theme, shell,
+taskbar, file manager view, GTK/KDE settings, default apps, wallpaper and the
+four fixed desktop apps — **Task Manager** (Plasma System Monitor), **VLC**,
+**Fotos** and **Kate** — plus their configuration. See
+`environment/README.md` for installation and `environment/system/services/`
+for ClamAV, UFW and AdGuard Home.

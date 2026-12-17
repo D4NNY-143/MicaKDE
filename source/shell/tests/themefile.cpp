@@ -1,0 +1,741 @@
+// SPDX-FileCopyrightText: 2026 Brando Giuffrida
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests of theme files (themefile.h): what a line becomes and what is wrong
+// with it, which file a name picks (the user's over the installed ones), how
+// inherits= chains resolve, the token list generated from Theme.qml, and the
+// themes in themes/. All in temporary directories (XDG_CONFIG_HOME,
+// XDG_DATA_DIRS).
+//
+//   ctest --test-dir build -R themefile      (or build/shell/mica-themefile-test)
+
+#include "themefile.h"
+
+#include <QBuffer>
+#include <QRegularExpression>
+#include <QSet>
+#include <QTemporaryDir>
+#include <QTest>
+
+namespace {
+
+void write(const QString& path, const QByteArray& text)
+{
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write(text);
+}
+
+mica::themes::File read(const QByteArray& text, mica::themes::Layer layer = mica::themes::Theme)
+{
+    QBuffer buffer;
+    buffer.setData(text);
+    buffer.open(QIODevice::ReadOnly | QIODevice::Text);
+    return mica::themes::read(buffer, QStringLiteral("test"), layer);
+}
+
+QStringList kinds(const QList<mica::themes::Problem>& problems)
+{
+    QStringList list;
+    for (const mica::themes::Problem& problem : problems) {
+        list.append(mica::themes::kindName(problem.kind));
+    }
+    return list;
+}
+
+} // namespace
+
+class ThemeFileTest : public QObject {
+    Q_OBJECT
+
+    static QString config() { return qEnvironmentVariable("XDG_CONFIG_HOME") + QStringLiteral("/mica/themes/"); }
+    static QString data() { return qEnvironmentVariable("XDG_DATA_DIRS").section(u':', 0, 0) + QStringLiteral("/mica/themes/"); }
+
+private slots:
+    void init()
+    {
+        QDir(qEnvironmentVariable("XDG_CONFIG_HOME")).removeRecursively();
+        QDir(qEnvironmentVariable("XDG_DATA_DIRS").section(u':', 0, 0)).removeRecursively();
+    }
+
+    // The list comes from Theme.qml and Styles.qml: every key they read, typed
+    // as its property or its reader says, and nothing else; every variant
+    // key has its layouts.
+    void tokensAreTheOnesOfThemeAndStylesQml()
+    {
+        QSet<QString> read;
+        static const QRegularExpression key(QStringLiteral("(?:themed|styles\\.(?:size|flag|picture))\\(\"([^\"]+)\""));
+        for (const char* path : { THEME_QML, STYLES_QML }) {
+            QFile qml(QString::fromUtf8(path));
+            QVERIFY(qml.open(QIODevice::ReadOnly | QIODevice::Text));
+            for (auto it = key.globalMatch(QString::fromUtf8(qml.readAll())); it.hasNext();) {
+                read.insert(it.next().captured(1));
+            }
+        }
+        // And the taskbar's layout, read by taskbarLayout() for Styles.qml:
+        // common/CMakeLists.txt lists its keys by hand, this keeps them in step.
+        QFile header(QStringLiteral(THEMEFILE_H));
+        QVERIFY(header.open(QIODevice::ReadOnly | QIODevice::Text));
+        static const QRegularExpression layoutKey(
+            QStringLiteral("(?:size\\(|themed\\(tokens, QStringLiteral\\()\"(taskbar-[a-z-]+)\""));
+        int layoutKeys = 0;
+        for (auto it = layoutKey.globalMatch(QString::fromUtf8(header.readAll())); it.hasNext(); ++layoutKeys) {
+            read.insert(it.next().captured(1));
+        }
+        QCOMPARE(layoutKeys, 5);
+        QSet<QString> listed;
+        QSet<QString> variantKeys;
+        for (const mica::themes::Token& token : mica::themes::tokens) {
+            listed.insert(QLatin1String(token.name));
+            if (token.kind == mica::themes::TokenKind::Variant) {
+                variantKeys.insert(QLatin1String(token.name));
+            }
+        }
+        QCOMPARE(listed, read);
+        const QStringList withLayouts = mica::themes::variants().keys();
+        QCOMPARE(variantKeys, QSet<QString>(withLayouts.begin(), withLayouts.end()));
+        using mica::themes::TokenKind;
+        QCOMPARE(mica::themes::token(QStringLiteral("accent"))->kind, TokenKind::Color);
+        QCOMPARE(mica::themes::token(QStringLiteral("radius"))->kind, TokenKind::Number);
+        QCOMPARE(mica::themes::token(QStringLiteral("taskbar-height"))->kind, TokenKind::Number);
+        QCOMPARE(mica::themes::token(QStringLiteral("taskbar-fit"))->kind, TokenKind::Number); // a flag
+        QCOMPARE(mica::themes::token(QStringLiteral("taskbar-stroke"))->kind, TokenKind::Color);
+        QCOMPARE(mica::themes::token(QStringLiteral("quicksettings-variant"))->kind, TokenKind::Variant);
+        QVERIFY(!mica::themes::token(QStringLiteral("taskbar-orb"))); // Windows 7's, gone
+        QVERIFY(!mica::themes::token(QStringLiteral("subtleHover"))); // not themed (Theme.qml says why)
+    }
+
+    // Theme-authored controls select only built-in variants, and the palette
+    // only its source. The tonal roles, shape and typography keys stay typed
+    // and are not executable.
+    void expressiveControlTokens()
+    {
+        const mica::themes::File file = read("controls-variant=expressive\nmotion-variant=expressive\ncolor-source=wallpaper\nlight.primary=#6750A4\n"
+                                             "dark.secondaryContainer=#4A4458\nsurfaceBase=#FEF7FF\nonSurfaceVariant=#49454F\n"
+                                             "shapeLarge=24\nshapeExtraLarge=28\nfontBody=16\n");
+        QVERIFY(file.problems.isEmpty());
+        QCOMPARE(file.tokens.value(QStringLiteral("controls-variant")).toString(), QStringLiteral("expressive"));
+        QCOMPARE(file.tokens.value(QStringLiteral("color-source")).toString(), QStringLiteral("wallpaper"));
+        QCOMPARE(file.tokens.value(QStringLiteral("motion-variant")).toString(), QStringLiteral("expressive"));
+        QCOMPARE(file.tokens.value(QStringLiteral("light.primary")).value<QColor>(), QColor(QStringLiteral("#6750A4")));
+        QCOMPARE(file.tokens.value(QStringLiteral("dark.secondaryContainer")).value<QColor>(), QColor(QStringLiteral("#4A4458")));
+        QCOMPARE(file.tokens.value(QStringLiteral("surfaceBase")).value<QColor>(), QColor(QStringLiteral("#FEF7FF")));
+        QCOMPARE(file.tokens.value(QStringLiteral("onSurfaceVariant")).value<QColor>(), QColor(QStringLiteral("#49454F")));
+        QCOMPARE(file.tokens.value(QStringLiteral("shapeLarge")).toDouble(), 24.0);
+        QCOMPARE(file.tokens.value(QStringLiteral("shapeExtraLarge")).toDouble(), 28.0);
+        QCOMPARE(file.tokens.value(QStringLiteral("fontBody")).toDouble(), 16.0);
+        using mica::themes::TokenKind;
+        QCOMPARE(mica::themes::token(QStringLiteral("color-source"))->kind, TokenKind::Variant);
+        QCOMPARE(mica::themes::token(QStringLiteral("motion-variant"))->kind, TokenKind::Variant);
+        QCOMPARE(mica::themes::token(QStringLiteral("tertiaryContainer"))->kind, TokenKind::Color);
+        QCOMPARE(mica::themes::token(QStringLiteral("inverseOnSurface"))->kind, TokenKind::Color);
+        QCOMPARE(mica::themes::token(QStringLiteral("shapeExtraSmall"))->kind, TokenKind::Number);
+        // The surface role has a key of its own: `surface` is the shell's panels.
+        QCOMPARE(mica::themes::token(QStringLiteral("surface"))->kind, TokenKind::Color);
+        QVERIFY(!mica::themes::token(QStringLiteral("surfaceTone")));
+        QVERIFY(!mica::themes::token(QStringLiteral("weightLabel"))); // follows the variant
+
+        QTest::ignoreMessage(QtWarningMsg, "theme test:1: controls-variant=custom-qml is not one of Mica's layouts (default, expressive): skipped");
+        QCOMPARE(kinds(read("controls-variant=custom-qml\n").problems), QStringList { "unknown-variant" });
+        QTest::ignoreMessage(QtWarningMsg, "theme test:1: color-source=image is not one of Mica's layouts (accent, wallpaper): skipped");
+        QCOMPARE(kinds(read("color-source=image\n").problems), QStringList { "unknown-variant" });
+        // The compositor's motion is not a theme's: only Mica's two QML ones.
+        QTest::ignoreMessage(QtWarningMsg, "theme test:1: motion-variant=bouncy is not one of Mica's layouts (default, expressive): skipped");
+        QCOMPARE(kinds(read("motion-variant=bouncy\n").problems), QStringList { "unknown-variant" });
+    }
+
+    // A theme sets any surface's keys: numbers, and layouts among Mica's own.
+    void surfaceKeysAndVariants()
+    {
+        QTest::ignoreMessage(QtWarningMsg, "theme test:3: quicksettings-variant=seven is not one of Mica's layouts (default, glass, classic, expressive): skipped");
+        const mica::themes::File file = read("taskbar-height=52\ntaskbar-variant=floating\nquicksettings-variant=seven\n");
+        QCOMPARE(kinds(file.problems), QStringList { "unknown-variant" });
+        QCOMPARE(file.tokens.value(QStringLiteral("taskbar-height")).toDouble(), 52.0);
+        QCOMPARE(file.tokens.value(QStringLiteral("taskbar-variant")).toString(), QStringLiteral("floating"));
+
+        // Mica Expressive's shell: quick settings, Start and the notification
+        // center, only Mica's own layouts.
+        const mica::themes::File expressive = read("quicksettings-variant=expressive\nstartmenu-variant=expressive\n"
+                                                   "notifications-variant=expressive\n");
+        QVERIFY(expressive.problems.isEmpty());
+        for (const char* key : { "quicksettings-variant", "startmenu-variant", "notifications-variant" }) {
+            QCOMPARE(expressive.tokens.value(QLatin1String(key)).toString(), QStringLiteral("expressive"));
+            QCOMPARE(mica::themes::token(QLatin1String(key))->kind, mica::themes::TokenKind::Variant);
+        }
+        QTest::ignoreMessage(QtWarningMsg, "theme test:1: startmenu-variant=tiles is not one of Mica's layouts (default, expressive): skipped");
+        QCOMPARE(kinds(read("startmenu-variant=tiles\n").problems), QStringList { "unknown-variant" });
+        QTest::ignoreMessage(QtWarningMsg, "theme test:1: notifications-variant=stack is not one of Mica's layouts (default, expressive): skipped");
+        QCOMPARE(kinds(read("notifications-variant=stack\n").problems), QStringList { "unknown-variant" });
+        // A surface's style may choose its own variant.
+        QVERIFY(read("startmenu-variant=expressive\n", mica::themes::StartMenu).problems.isEmpty());
+        QVERIFY(read("notifications-variant=expressive\nquicksettings-variant=expressive\n", mica::themes::Notifications).problems.isEmpty());
+    }
+
+    // A style only sets its own surface's keys and the blur's: anything else
+    // would change the rest of the desktop.
+    void stylesKeepToTheirSurface()
+    {
+        QTest::ignoreMessage(QtWarningMsg, "theme test:2: startmenu-width is another surface's, not this style's: skipped");
+        QTest::ignoreMessage(QtWarningMsg, "theme test:3: dark.accent is another surface's, not this style's: skipped");
+        QTest::ignoreMessage(QtWarningMsg, "theme test:4: quicksettings-radius is another surface's, not this style's: skipped");
+        const mica::themes::File file = read("taskbar-height=40\nstartmenu-width=500\ndark.accent=#ff0000\n"
+                                             "quicksettings-radius=8\nblur-tint=0\ndark.taskbar=#80000000\n",
+            mica::themes::Taskbar);
+        QCOMPARE(kinds(file.problems), (QStringList { "other-surface", "other-surface", "other-surface" }));
+        QCOMPARE(file.tokens.keys(), (QStringList { QStringLiteral("blur-tint"), QStringLiteral("dark.taskbar"), QStringLiteral("taskbar-height") }));
+        QVERIFY(read("startmenu-width=500\nstartmenu-radius=4\n", mica::themes::StartMenu).problems.isEmpty());
+        QVERIFY(read("notifications-radius=8\nquicksettings-tile-radius=4\n", mica::themes::Notifications).problems.isEmpty());
+    }
+
+    // The theme and each chosen style, on their own and merged: a style's
+    // keys over the theme's, a panel's look from the theme and its style only.
+    void theThemeAndTheStyles()
+    {
+        write(data() + QStringLiteral("glass.conf"), "radius=6\ntaskbar-height=48\nblur-tint=0\n");
+        write(data() + QStringLiteral("taskbar/pill.conf"), "taskbar-height=52\nblur-strength=0.5\n");
+        write(config() + QStringLiteral("taskbar/pill.conf"), "inherits=pill\ntaskbar-radius=24\n");
+        const QString conf = qEnvironmentVariable("XDG_CONFIG_HOME") + QStringLiteral("/mica/mica.conf");
+        write(conf, "theme=glass\ntaskbar-style=pill\nstartmenu-style=nothing-here\n");
+        const mica::themes::Choice choice = mica::themes::configured(conf);
+        QCOMPARE(choice[mica::themes::Taskbar], QStringLiteral("pill"));
+        QCOMPARE(choice[mica::themes::Notifications], QString());
+        const mica::themes::Loaded loaded = mica::themes::loadConfigured(conf);
+        const QVariantMap merged = loaded.merged();
+        QCOMPARE(merged.value(QStringLiteral("taskbar-height")).toDouble(), 52.0);
+        QCOMPARE(merged.value(QStringLiteral("taskbar-radius")).toDouble(), 24.0); // the user's style over the installed one
+        QCOMPARE(merged.value(QStringLiteral("radius")).toDouble(), 6.0);
+        QCOMPARE(loaded.withStyle(mica::themes::StartMenu).value(QStringLiteral("taskbar-height")).toDouble(), 48.0);
+        QVERIFY(!loaded.withStyle(mica::themes::StartMenu).contains(QStringLiteral("blur-strength")));
+        QVERIFY(loaded.styled(mica::themes::Taskbar));
+        QVERIFY(!loaded.styled(mica::themes::StartMenu)); // chosen, not installed
+        QVERIFY(!loaded.styled(mica::themes::Theme));
+        // A theme's own keys for a surface style it as well; its shared colors
+        // (taskbar) and blur don't.
+        mica::themes::Choice themeOnly;
+        write(data() + QStringLiteral("pill.conf"), "startmenu-radius=35\ndark.quicksettings-radius=20\n");
+        themeOnly[mica::themes::Theme] = QStringLiteral("pill");
+        QVERIFY(mica::themes::load(themeOnly).styled(mica::themes::StartMenu));
+        QVERIFY(mica::themes::load(themeOnly).styled(mica::themes::Notifications));
+        QVERIFY(!mica::themes::load(themeOnly).styled(mica::themes::Taskbar));
+        write(data() + QStringLiteral("tinted.conf"), "dark.taskbar=#80000000\nblur-tint=0\nradius=2\n");
+        themeOnly[mica::themes::Theme] = QStringLiteral("tinted");
+        QVERIFY(!mica::themes::load(themeOnly).styled(mica::themes::Taskbar));
+        QCOMPARE(loaded.files(), (QStringList { data() + QStringLiteral("glass.conf"), config() + QStringLiteral("taskbar/pill.conf"),
+                                     data() + QStringLiteral("taskbar/pill.conf") }));
+        // A style's name can't leave its directory either.
+        QVERIFY(mica::themes::locate(QStringLiteral("../glass"), mica::themes::Taskbar).isEmpty());
+    }
+
+    // The themes and a surface's styles, with their pictures
+    // (themes/screenshots/), and a surface as a theme draws it.
+    void theGallery()
+    {
+        write(data() + QStringLiteral("taskbar/pill.conf"), "# Pill: a floating taskbar\n# Original author: Lowell137\ntaskbar-radius=24\n");
+        write(data() + QStringLiteral("taskbar/plain.conf"), "taskbar-height=40\n");
+        write(data() + QStringLiteral("screenshots/taskbar/pill.png"), "png");
+        const QVariantList gallery = mica::themes::gallery(QStringLiteral("taskbar"));
+        QCOMPARE(gallery.size(), 2);
+        const QVariantMap pill = gallery[0].toMap();
+        QCOMPARE(pill.value(QStringLiteral("text")).toString(), QStringLiteral("Pill"));
+        QCOMPARE(pill.value(QStringLiteral("author")).toString(), QStringLiteral("Lowell137"));
+        QCOMPARE(pill.value(QStringLiteral("images")).toStringList(),
+            QStringList { QUrl::fromLocalFile(data() + QStringLiteral("screenshots/taskbar/pill.png")).toString() });
+        QVERIFY(gallery[1].toMap().value(QStringLiteral("images")).toStringList().isEmpty());
+        QVERIFY(mica::themes::gallery(QStringLiteral("elsewhere")).isEmpty());
+        // What Settings calls them: the first line's name, the file's without
+        // one, none when not installed.
+        QCOMPARE(mica::themes::displayName(QStringLiteral("taskbar"), QStringLiteral("pill")), QStringLiteral("Pill"));
+        QCOMPARE(mica::themes::displayName(QStringLiteral("taskbar"), QStringLiteral("plain")), QStringLiteral("plain"));
+        QVERIFY(mica::themes::displayName(QStringLiteral("taskbar"), QStringLiteral("gone")).isEmpty());
+
+        // A theme's picture is the desktop in it, in screenshots/themes/.
+        write(data() + QStringLiteral("glass.conf"), "# Glass: a theme\nradius=2\n");
+        write(data() + QStringLiteral("screenshots/themes/glass.png"), "png");
+        const QVariantList themes = mica::themes::gallery(QString());
+        const auto glass = std::find_if(themes.cbegin(), themes.cend(),
+            [](const QVariant& t) { return t.toMap().value(QStringLiteral("name")) == QStringLiteral("glass"); });
+        QVERIFY(glass != themes.cend());
+        QCOMPARE(glass->toMap().value(QStringLiteral("images")).toStringList(),
+            QStringList { QUrl::fromLocalFile(data() + QStringLiteral("screenshots/themes/glass.png")).toString() });
+        // A surface as the theme draws it, in the theme's own folder; quick
+        // settings and the notification center: two pictures, in order.
+        write(data() + QStringLiteral("screenshots/themes/glass/taskbar.png"), "png");
+        write(data() + QStringLiteral("screenshots/themes/glass/notifications-qs.png"), "png");
+        write(data() + QStringLiteral("screenshots/themes/glass/notifications-nc.png"), "png");
+        QCOMPARE(mica::themes::themeSurfacePictures(QStringLiteral("glass"), QStringLiteral("taskbar")).value(QStringLiteral("images")).toStringList(),
+            QStringList { QUrl::fromLocalFile(data() + QStringLiteral("screenshots/themes/glass/taskbar.png")).toString() });
+        QCOMPARE(mica::themes::themeSurfacePictures(QStringLiteral("glass"), QStringLiteral("notifications")).value(QStringLiteral("images")).toStringList(),
+            (QStringList { QUrl::fromLocalFile(data() + QStringLiteral("screenshots/themes/glass/notifications-qs.png")).toString(),
+                QUrl::fromLocalFile(data() + QStringLiteral("screenshots/themes/glass/notifications-nc.png")).toString() }));
+        QVERIFY(mica::themes::themeSurfacePictures(QStringLiteral("glass"), QStringLiteral("startmenu")).value(QStringLiteral("images")).toStringList().isEmpty());
+        // No name picks another's pictures: a theme called glass-taskbar, or
+        // a taskbar style with -qs and -nc pictures lying around.
+        write(data() + QStringLiteral("glass-taskbar.conf"), "radius=3\n");
+        write(data() + QStringLiteral("screenshots/themes/glass-taskbar-qs.png"), "png");
+        const QVariantList more = mica::themes::gallery(QString());
+        const auto other = std::find_if(more.cbegin(), more.cend(),
+            [](const QVariant& t) { return t.toMap().value(QStringLiteral("name")) == QStringLiteral("glass-taskbar"); });
+        QVERIFY(other != more.cend());
+        QVERIFY(other->toMap().value(QStringLiteral("images")).toStringList().isEmpty());
+        write(data() + QStringLiteral("screenshots/taskbar/pill-qs.png"), "png");
+        QCOMPARE(mica::themes::gallery(QStringLiteral("taskbar"))[0].toMap().value(QStringLiteral("images")).toStringList().size(), 1);
+        // Your own pictures, for your own themes, win over the installed ones.
+        write(config() + QStringLiteral("screenshots/themes/glass.png"), "png");
+        const QVariantList mine = mica::themes::gallery(QString());
+        const auto glassAgain = std::find_if(mine.cbegin(), mine.cend(),
+            [](const QVariant& t) { return t.toMap().value(QStringLiteral("name")) == QStringLiteral("glass"); });
+        QCOMPARE(glassAgain->toMap().value(QStringLiteral("images")).toStringList(),
+            QStringList { QUrl::fromLocalFile(config() + QStringLiteral("screenshots/themes/glass.png")).toString() });
+        // A theme of your own without pictures shows those of the theme it
+        // builds on, and says whose they are; its own win when it has them.
+        write(config() + QStringLiteral("mine.conf"), "# Mine: on Glass\ninherits=glass\naccent=#ff0000\n");
+        QVariantMap built = mica::themes::themeSurfacePictures(QStringLiteral("mine"), QStringLiteral("taskbar"));
+        QCOMPARE(built.value(QStringLiteral("from")).toString(), QStringLiteral("glass"));
+        QCOMPARE(built.value(QStringLiteral("images")).toStringList(),
+            QStringList { QUrl::fromLocalFile(data() + QStringLiteral("screenshots/themes/glass/taskbar.png")).toString() });
+        write(config() + QStringLiteral("screenshots/themes/mine/taskbar.png"), "png");
+        built = mica::themes::themeSurfacePictures(QStringLiteral("mine"), QStringLiteral("taskbar"));
+        QCOMPARE(built.value(QStringLiteral("from")).toString(), QStringLiteral("mine"));
+        QCOMPARE(built.value(QStringLiteral("images")).toStringList(),
+            QStringList { QUrl::fromLocalFile(config() + QStringLiteral("screenshots/themes/mine/taskbar.png")).toString() });
+        // None in the chain: none, from no theme.
+        built = mica::themes::themeSurfacePictures(QStringLiteral("mine"), QStringLiteral("startmenu"));
+        QVERIFY(built.value(QStringLiteral("images")).toStringList().isEmpty());
+        QVERIFY(built.value(QStringLiteral("from")).toString().isEmpty());
+        // Every folder with pictures, for Settings to watch.
+        const QStringList watched = mica::themes::pictureDirectories();
+        for (const QString& dir : { data() + QStringLiteral("screenshots"), data() + QStringLiteral("screenshots/themes/glass"),
+                 data() + QStringLiteral("screenshots/taskbar"), config() + QStringLiteral("screenshots/themes/mine") }) {
+            QVERIFY2(watched.contains(QDir::cleanPath(dir)), qPrintable(dir));
+        }
+        // Not a way out of screenshots/themes/, nor a surface that isn't one.
+        QVERIFY(mica::themes::themeSurfacePictures(QStringLiteral("../glass"), QStringLiteral("taskbar")).value(QStringLiteral("images")).toStringList().isEmpty());
+        QVERIFY(mica::themes::themeSurfacePictures(QStringLiteral("glass"), QString()).value(QStringLiteral("images")).toStringList().isEmpty());
+        QVERIFY(mica::themes::themeSurfacePictures(QStringLiteral("glass"), QStringLiteral("elsewhere")).value(QStringLiteral("images")).toStringList().isEmpty());
+    }
+
+    void colorsAndNumbers()
+    {
+        const mica::themes::File file = read("# a comment\n\n"
+                                             "dark.text=#E0DEF4\n"
+                                             "light.taskbar=#E6FAF4ED\n"
+                                             " radius = 6 \n"
+                                             "accent=#c4a7e7\n");
+        QVERIFY(file.problems.isEmpty());
+        const QVariantMap& map = file.tokens;
+        QCOMPARE(map.size(), 4);
+        QCOMPARE(map.value(QStringLiteral("dark.text")).value<QColor>(), QColor(0xE0, 0xDE, 0xF4));
+        const QColor taskbar = map.value(QStringLiteral("light.taskbar")).value<QColor>();
+        QCOMPARE(taskbar.alpha(), 0xE6); // #AARRGGBB
+        QCOMPARE(taskbar.rgb() & 0xFFFFFF, 0xFAF4EDu);
+        QCOMPARE(map.value(QStringLiteral("radius")).typeId(), QMetaType::Double);
+        QCOMPARE(map.value(QStringLiteral("radius")).toDouble(), 6.0);
+    }
+
+    // Each wrong line is skipped with a problem that says where and what, in
+    // the log too; the good lines stay.
+    void wrongLinesSayWhatIsWrong()
+    {
+        QTest::ignoreMessage(QtWarningMsg, "theme test:1: accent is a color, #RRGGBB or #AARRGGBB, not \"red\": skipped");
+        QTest::ignoreMessage(QtWarningMsg, "theme test:2: text is a color, #RRGGBB or #AARRGGBB, not \"#12345\": skipped");
+        QTest::ignoreMessage(QtWarningMsg, "theme test:3: radius is a number, not \"#FF00FF\": skipped");
+        QTest::ignoreMessage(QtWarningMsg, "theme test:4: accnet is not a theme token, skipped");
+        QTest::ignoreMessage(QtWarningMsg, "theme test:5: dark.subtleHover is not a theme token, skipped");
+        QTest::ignoreMessage(QtWarningMsg, "theme test:6: not a key=value line, skipped");
+        QTest::ignoreMessage(QtWarningMsg, "theme test:7: not a key=value line, skipped");
+        QTest::ignoreMessage(QtWarningMsg, "theme test:8: radiusCard is a number, not \"inf\": skipped");
+        // Qt reads these too, the format doesn't.
+        QTest::ignoreMessage(QtWarningMsg, "theme test:9: field is a color, #RRGGBB or #AARRGGBB, not \"#fff\": skipped");
+        QTest::ignoreMessage(QtWarningMsg, "theme test:10: dialog is a color, #RRGGBB or #AARRGGBB, not \"#ffffffffffff\": skipped");
+        const mica::themes::File file = read("accent=red\ntext=#12345\nradius=#FF00FF\naccnet=#ffffff\n"
+                                             "dark.subtleHover=#ffffff\nradius\n=4\nradiusCard=inf\n"
+                                             "field=#fff\ndialog=#ffffffffffff\ncard=#ffffff\n");
+        QCOMPARE(file.tokens.keys(), QStringList { QStringLiteral("card") });
+        QCOMPARE(kinds(file.problems),
+            (QStringList { "expects-color", "expects-color", "expects-number", "unknown-token", "unknown-token",
+                "not-key-value", "not-key-value", "expects-number", "expects-color", "expects-color" }));
+        QCOMPARE(file.problems[3].line, 4);
+        QCOMPARE(file.problems[3].key, QStringLiteral("accnet"));
+        const QVariantMap variant = mica::themes::toVariant(file.problems[0]);
+        QCOMPARE(variant.value(QStringLiteral("kind")).toString(), QStringLiteral("expects-color"));
+        QCOMPARE(variant.value(QStringLiteral("value")).toString(), QStringLiteral("red"));
+    }
+
+    // The blur-* keys are the compositor's: numbers for both modes, sent as
+    // one blur-look line, -1 for each the theme leaves out.
+    void blurKeysAreTheCompositors()
+    {
+        QTest::ignoreMessage(QtWarningMsg, "theme test:3: blur-strength is a number, not \"strong\": skipped");
+        QTest::ignoreMessage(QtWarningMsg, "theme test:4: dark.blur-tint is not a theme token, skipped");
+        QTest::ignoreMessage(QtWarningMsg, "theme test:5: blur-luminosity is not a theme token, skipped");
+        const mica::themes::File file = read("blur-saturation=1.0\nblur-tint=0\nblur-strength=strong\n"
+                                             "dark.blur-tint=0.2\nblur-luminosity=0\n");
+        QCOMPARE(kinds(file.problems), (QStringList { "expects-number", "unknown-token", "unknown-token" }));
+        QCOMPARE(file.tokens.keys(), (QStringList { QStringLiteral("blur-saturation"), QStringLiteral("blur-tint") }));
+        QCOMPARE(mica::themes::blurLook("*", file.tokens), QByteArray("blur-look * 1 -1 0 0"));
+        QCOMPARE(mica::themes::blurLook("*", {}), QByteArray("blur-look * -1 -1 -1 0"));
+        QCOMPARE(mica::themes::blurLook("mica-taskbar", read("blur-strength=0.25\n").tokens, true),
+            QByteArray("blur-look mica-taskbar -1 0.25 -1 1"));
+    }
+
+    // The same lookup as Theme.qml's themed(): the mode's key, then the shared one.
+    void themedLookup()
+    {
+        const QVariantMap map = read("accent=#111111\ndark.accent=#222222\nlight.background=#333333\n").tokens;
+        QCOMPARE(mica::themes::themed(map, QStringLiteral("accent"), false).value<QColor>(), QColor(0x22, 0x22, 0x22));
+        QCOMPARE(mica::themes::themed(map, QStringLiteral("accent"), true).value<QColor>(), QColor(0x11, 0x11, 0x11));
+        QCOMPARE(mica::themes::themed(map, QStringLiteral("background"), true).value<QColor>(), QColor(0x33, 0x33, 0x33));
+        QVERIFY(!mica::themes::themed(map, QStringLiteral("background"), false).isValid());
+    }
+
+    // The taskbar's layout, the one rule of Styles.qml, Start's placement and
+    // Settings: what floats, what fits, where the apps go.
+    void taskbarLayout()
+    {
+        using mica::themes::taskbarLayout;
+        const auto layout = [](const QByteArray& text, bool light = false) {
+            return taskbarLayout(read(text).tokens, light);
+        };
+        // Mica's own bar: across the screen, the apps where the alignment says.
+        mica::themes::TaskbarLayout bar = layout("");
+        QCOMPARE(bar.variant, QStringLiteral("default"));
+        QVERIFY(!bar.floating);
+        QVERIFY(!bar.fit);
+        QCOMPARE(bar.edge, 0);
+        QVERIFY(bar.appsAtLeft(QStringLiteral("left")));
+        QVERIFY(!bar.appsAtLeft(QStringLiteral("center")));
+        // taskbar-fit alone fits nothing: only a floating bar can.
+        QVERIFY(!layout("taskbar-fit=1\n").fit);
+        // A margin or a radius floats it, still following the alignment.
+        bar = layout("taskbar-margin=12\ntaskbar-radius=8\n");
+        QVERIFY(bar.floating);
+        QCOMPARE(bar.margin, 12);
+        QCOMPARE(bar.radius, 8);
+        QVERIFY(!bar.fit);
+        QVERIFY(bar.appsAtLeft(QStringLiteral("left")));
+        // Fitted, it places the apps itself: centered whatever the alignment...
+        bar = layout("taskbar-radius=8\ntaskbar-fit=1\n");
+        QVERIFY(bar.fit);
+        QVERIFY(!bar.appsAtLeft(QStringLiteral("left")));
+        // ...or at the left with the tray at the edge (Left pill).
+        bar = layout("taskbar-radius=8\ntaskbar-fit=1\ntaskbar-edge=2\n");
+        QCOMPARE(bar.edge, 2);
+        QVERIFY(bar.appsAtLeft(QStringLiteral("center")));
+        QVERIFY(bar.appsAtLeft(QStringLiteral("left")));
+        // An edge without a fitted pill is no layout of its own.
+        bar = layout("taskbar-radius=8\ntaskbar-edge=2\n");
+        QCOMPARE(bar.edge, 0);
+        QVERIFY(!bar.appsAtLeft(QStringLiteral("center")));
+        // A variant floats and fits unless its keys say no; the dock keeps the
+        // tray at the edge.
+        bar = layout("taskbar-variant=floating\n");
+        QVERIFY(bar.floating && bar.fit);
+        QCOMPARE(bar.margin, 10);
+        QCOMPARE(bar.radius, 18);
+        QCOMPARE(layout("taskbar-variant=dock\n").edge, 1);
+        QVERIFY(!layout("taskbar-variant=floating\ntaskbar-fit=0\n").fit);
+        QVERIFY(!layout("taskbar-variant=floating\ntaskbar-margin=0\ntaskbar-radius=0\n").floating);
+        // Numbers as Styles.qml takes them: rounded like Math.round(), clamped.
+        QVERIFY(!layout("taskbar-margin=0.4\n").floating);
+        QCOMPARE(layout("taskbar-margin=0.5\n").margin, 1);
+        QCOMPARE(layout("taskbar-margin=99\ntaskbar-radius=99\n").margin, 24);
+        QCOMPARE(layout("taskbar-margin=99\ntaskbar-radius=99\n").radius, 48);
+        QCOMPARE(layout("taskbar-radius=8\ntaskbar-fit=1\ntaskbar-edge=7\n").edge, 2);
+        // Too large for an int: clamped all the same, not wrapped round.
+        QCOMPARE(layout("taskbar-margin=1000000000000\n").margin, 24);
+        QCOMPARE(layout("taskbar-margin=-1000000000000\n").margin, 0);
+        // Each mode its own.
+        const QByteArray modes = "taskbar-radius=8\ndark.taskbar-fit=1\nlight.taskbar-fit=0\n";
+        QVERIFY(layout(modes, false).fit);
+        QVERIFY(!layout(modes, true).fit);
+        // Whether a taskbar style decides the layout over the theme (Taskbar's
+        // alignment names it): any of the layout's keys, in a mode or both.
+        using mica::themes::setsTaskbarLayout;
+        QVERIFY(setsTaskbarLayout(read("taskbar-fit=1\n", mica::themes::Taskbar).tokens, false));
+        QVERIFY(setsTaskbarLayout(read("taskbar-variant=dock\n", mica::themes::Taskbar).tokens, true));
+        QVERIFY(!setsTaskbarLayout(read("taskbar-height=52\ntaskbar=#26000000\n", mica::themes::Taskbar).tokens, false));
+        // A mode's keys, in that mode only.
+        const QVariantMap darkOnly = read("dark.taskbar-radius=4\n", mica::themes::Taskbar).tokens;
+        QVERIFY(setsTaskbarLayout(darkOnly, false));
+        QVERIFY(!setsTaskbarLayout(darkOnly, true));
+    }
+
+    void configuredNameIsTheLastOne()
+    {
+        const QString conf = qEnvironmentVariable("XDG_CONFIG_HOME") + QStringLiteral("/mica/mica.conf");
+        QCOMPARE(mica::themes::configuredName(conf), QStringLiteral("mica")); // no file: Mica Official
+        write(conf, "language=it\ntheme=first\nscreen-off=5\ntheme= second \n");
+        QCOMPARE(mica::themes::configuredName(conf), QStringLiteral("second"));
+        write(conf, "theme=\n");
+        QCOMPARE(mica::themes::configuredName(conf), QStringLiteral("mica"));
+    }
+
+    void namesStayInTheThemesDirectory()
+    {
+        write(qEnvironmentVariable("XDG_CONFIG_HOME") + QStringLiteral("/mica/secret.conf"), "text=#ff0000\n");
+        for (const char* name : { "", "../secret", "a/b", ".hidden", "/etc/passwd", "a b" }) {
+            QVERIFY2(!mica::themes::validName(QLatin1String(name)), name);
+            QCOMPARE(mica::themes::locate(QLatin1String(name)), QString());
+        }
+    }
+
+    void theUsersThemeWinsAndMicaComesFirst()
+    {
+        write(data() + QStringLiteral("mine.conf"), "# Installed: one\n");
+        write(data() + QStringLiteral("other.conf"), "no title line\n");
+        write(data() + QStringLiteral("mica.conf"), "# Mica Official: Mica's own look\n# Original author: Brando Giuffrida\n");
+        QCOMPARE(mica::themes::locate(QStringLiteral("mine")), data() + QStringLiteral("mine.conf"));
+        write(config() + QStringLiteral("mine.conf"), "# Mine: the user's copy\n# Original author: me\n");
+        QCOMPARE(mica::themes::locate(QStringLiteral("mine")), config() + QStringLiteral("mine.conf"));
+        QCOMPARE(mica::themes::locate(QStringLiteral("missing")), QString());
+
+        const QVariantList list = mica::themes::available();
+        QCOMPARE(list.size(), 3);
+        QCOMPARE(list[0].toMap().value(QStringLiteral("name")).toString(), QStringLiteral("mica"));
+        QCOMPARE(list[0].toMap().value(QStringLiteral("text")).toString(), QStringLiteral("Mica Official"));
+        QCOMPARE(list[0].toMap().value(QStringLiteral("author")).toString(), QStringLiteral("Brando Giuffrida"));
+        QCOMPARE(list[1].toMap().value(QStringLiteral("text")).toString(), QStringLiteral("Mine")); // not "Installed"
+        QCOMPARE(list[1].toMap().value(QStringLiteral("author")).toString(), QStringLiteral("me"));
+        QCOMPARE(list[2].toMap().value(QStringLiteral("text")).toString(), QStringLiteral("other"));
+        QCOMPARE(list[2].toMap().value(QStringLiteral("author")).toString(), QString());
+
+        // The system's configuration (XDG_CONFIG_DIRS) between the two, in the
+        // list as in the lookup.
+        const QString system = qEnvironmentVariable("XDG_CONFIG_DIRS") + QStringLiteral("/mica/themes/");
+        write(system + QStringLiteral("site.conf"), "# Site: the system's\n");
+        write(system + QStringLiteral("other.conf"), "# Other: the system's\n");
+        QCOMPARE(mica::themes::locate(QStringLiteral("site")), system + QStringLiteral("site.conf"));
+        QCOMPARE(mica::themes::locate(QStringLiteral("other")), system + QStringLiteral("other.conf"));
+        const QVariantList all = mica::themes::available();
+        QStringList texts;
+        for (const QVariant& entry : all) {
+            texts.append(entry.toMap().value(QStringLiteral("text")).toString());
+        }
+        QCOMPARE(texts, (QStringList { "Mica Official", "Mine", "Other", "Site" }));
+        QDir(qEnvironmentVariable("XDG_CONFIG_DIRS")).removeRecursively();
+    }
+
+    // A file larger than maxFileSize is not read: not used, listed by its name.
+    void aFileTooLargeIsNotUsed()
+    {
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("^theme .*big\\.conf: larger than 64 KiB: the file is not used$")));
+        write(data() + QStringLiteral("big.conf"), "# Big: a theme\nradius=6\n" + QByteArray(mica::themes::maxFileSize, '#'));
+        const mica::themes::Resolved resolved = mica::themes::resolve(QStringLiteral("big"));
+        QCOMPARE(kinds(resolved.problems), QStringList { "too-large" });
+        QVERIFY(resolved.tokens.isEmpty());
+        QVERIFY(resolved.files.isEmpty());
+        const QVariantList list = mica::themes::available();
+        QCOMPARE(list.size(), 1);
+        QCOMPARE(list[0].toMap().value(QStringLiteral("text")).toString(), QStringLiteral("big"));
+    }
+
+    // Until the user's own themes directory exists, the nearest one above it
+    // is watched, so that creating it is noticed.
+    // Where your own themes and styles go (Settings' Open folder).
+    void theUsersDirectories()
+    {
+        const QString home = qEnvironmentVariable("XDG_CONFIG_HOME");
+        QCOMPARE(mica::themes::userDirectory(), home + QStringLiteral("/mica/themes"));
+        QCOMPARE(mica::themes::userDirectory(mica::themes::Notifications), home + QStringLiteral("/mica/themes/notifications"));
+    }
+
+    void watchedDirectoriesIncludeTheUsersParent()
+    {
+        const QString config = qEnvironmentVariable("XDG_CONFIG_HOME");
+        QDir().mkpath(config);
+        QVERIFY(mica::themes::watchedDirectories().contains(QDir::cleanPath(config)));
+        QVERIFY(mica::themes::watchedDirectories(mica::themes::Taskbar).contains(QDir::cleanPath(config)));
+        QDir().mkpath(config + QStringLiteral("/mica/themes"));
+        QVERIFY(mica::themes::watchedDirectories().contains(QDir::cleanPath(config + QStringLiteral("/mica/themes"))));
+        QVERIFY(!mica::themes::watchedDirectories().contains(QDir::cleanPath(config)));
+        QVERIFY(mica::themes::watchedDirectories(mica::themes::Taskbar).contains(QDir::cleanPath(config + QStringLiteral("/mica/themes"))));
+    }
+
+    // A theme's tokens over its parent's, over the grandparent's.
+    void inheritsResolvesParentsFirst()
+    {
+        write(data() + QStringLiteral("base.conf"), "accent=#112233\nradius=4\ncard=#010101\n");
+        write(data() + QStringLiteral("middle.conf"), "schema-version=1\ninherits=base\nradius=6\n");
+        write(config() + QStringLiteral("custom.conf"), "inherits=middle\naccent=#AABBCC\n");
+        const mica::themes::Resolved resolved = mica::themes::resolve(QStringLiteral("custom"));
+        QVERIFY(resolved.problems.isEmpty());
+        QCOMPARE(resolved.files,
+            (QStringList { config() + QStringLiteral("custom.conf"), data() + QStringLiteral("middle.conf"),
+                data() + QStringLiteral("base.conf") }));
+        QCOMPARE(resolved.tokens.value(QStringLiteral("accent")).value<QColor>(), QColor(0xAA, 0xBB, 0xCC));
+        QCOMPARE(resolved.tokens.value(QStringLiteral("radius")).toDouble(), 6.0);
+        QCOMPARE(resolved.tokens.value(QStringLiteral("card")).value<QColor>(), QColor(1, 1, 1));
+        QCOMPARE(resolved.tokens.size(), 3); // no inherits, no schema-version
+    }
+
+    // The user's mica.conf can start from the installed one of the same name.
+    void aUsersThemeInheritsTheInstalledOneOfItsName()
+    {
+        write(data() + QStringLiteral("mica.conf"), "# Mica Official: Mica's own look\nradius=4\n");
+        write(config() + QStringLiteral("mica.conf"), "inherits=mica\naccent=#AABBCC\n");
+        const mica::themes::Resolved resolved = mica::themes::resolve(QStringLiteral("mica"));
+        QVERIFY(resolved.problems.isEmpty());
+        QCOMPARE(resolved.files.size(), 2);
+        QCOMPARE(resolved.tokens.value(QStringLiteral("radius")).toDouble(), 4.0);
+        QCOMPARE(resolved.tokens.value(QStringLiteral("accent")).value<QColor>(), QColor(0xAA, 0xBB, 0xCC));
+    }
+
+    // A wrong inherits= keeps the theme's own tokens and says why.
+    void brokenChainsKeepTheThemesOwnTokens()
+    {
+        write(data() + QStringLiteral("one.conf"), "inherits=two\ntext=#AABBCC\n");
+        write(data() + QStringLiteral("two.conf"), "inherits=one\nradius=10\n");
+        QTest::ignoreMessage(QtWarningMsg, qPrintable(QStringLiteral("theme %1two.conf:1: inherits=one, which inherits back from this theme: the chain stops here").arg(data())));
+        mica::themes::Resolved resolved = mica::themes::resolve(QStringLiteral("one"));
+        QCOMPARE(resolved.tokens.value(QStringLiteral("radius")).toDouble(), 10.0);
+        QCOMPARE(resolved.tokens.value(QStringLiteral("text")).value<QColor>(), QColor(0xAA, 0xBB, 0xCC));
+        QCOMPARE(kinds(resolved.problems), QStringList { "inheritance-cycle" });
+
+        write(data() + QStringLiteral("lone.conf"), "\ninherits=missing\nradius=4\n");
+        QTest::ignoreMessage(QtWarningMsg, qPrintable(QStringLiteral("theme %1lone.conf:2: inherits=missing, which is not installed: inherits nothing").arg(data())));
+        resolved = mica::themes::resolve(QStringLiteral("lone"));
+        QCOMPARE(resolved.tokens.value(QStringLiteral("radius")).toDouble(), 4.0);
+        QCOMPARE(kinds(resolved.problems), QStringList { "missing-parent" });
+        QCOMPARE(resolved.problems[0].line, 2);
+
+        write(data() + QStringLiteral("odd.conf"), "inherits=../secret\nradius=4\n");
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("inherits=\\.\\./secret is not a theme name")));
+        QCOMPARE(kinds(mica::themes::resolve(QStringLiteral("odd")).problems), QStringList { "invalid-parent" });
+    }
+
+    void chainsStopAtTheLimit()
+    {
+        for (int i = 0; i < 20; ++i) {
+            write(data() + QStringLiteral("t%1.conf").arg(i), QStringLiteral("inherits=t%1\nradius=%1\n").arg(i + 1).toUtf8());
+        }
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("chain of more than 16 themes")));
+        const mica::themes::Resolved resolved = mica::themes::resolve(QStringLiteral("t0"));
+        QCOMPARE(resolved.files.size(), mica::themes::maxChain);
+        QCOMPARE(resolved.tokens.value(QStringLiteral("radius")).toDouble(), 1.0);
+        QCOMPARE(kinds(resolved.problems), QStringList { "chain-too-long" });
+    }
+
+    // A file for another format is not used: not its tokens, not its parents.
+    void anotherSchemaIsNotUsed()
+    {
+        write(data() + QStringLiteral("base.conf"), "radius=4\n");
+        write(data() + QStringLiteral("future.conf"), "schema-version=2\ninherits=base\naccent=#112233\n");
+        QTest::ignoreMessage(QtWarningMsg, qPrintable(QStringLiteral("theme %1future.conf:1: schema-version=2, and this Mica reads 1: the file is not used").arg(data())));
+        mica::themes::Resolved resolved = mica::themes::resolve(QStringLiteral("future"));
+        QVERIFY(resolved.tokens.isEmpty());
+        QVERIFY(resolved.files.isEmpty());
+        QCOMPARE(kinds(resolved.problems), QStringList { "unsupported-schema" });
+
+        // A parent's: the child keeps its own.
+        write(config() + QStringLiteral("child.conf"), "inherits=future\nradius=8\n");
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("schema-version=2")));
+        resolved = mica::themes::resolve(QStringLiteral("child"));
+        QCOMPARE(resolved.tokens.keys(), QStringList { QStringLiteral("radius") });
+        QCOMPARE(resolved.files.size(), 1);
+    }
+
+    void aMissingThemeIsMicasOwnLook()
+    {
+        const mica::themes::Resolved resolved = mica::themes::resolve(QStringLiteral("missing"));
+        QVERIFY(resolved.tokens.isEmpty());
+        QVERIFY(resolved.files.isEmpty());
+        QVERIFY(resolved.problems.isEmpty());
+    }
+
+    // Every theme in themes/, installed, resolves without a problem and names
+    // its author; Mica Official is there and sets no token.
+    void shippedThemesAreClean()
+    {
+        const QDir themes(QStringLiteral(THEMES_DIR));
+        const QStringList files = themes.entryList({ QStringLiteral("*.conf") }, QDir::Files);
+        QVERIFY(files.contains(QStringLiteral("mica.conf")));
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("^theme ")));
+        for (const QString& name : files) {
+            QDir().mkpath(data());
+            QVERIFY(QFile::copy(themes.filePath(name), data() + name));
+        }
+        for (const QString& name : files) {
+            const mica::themes::Resolved resolved = mica::themes::resolve(name.chopped(5));
+            QVERIFY2(resolved.problems.isEmpty(), qPrintable(name));
+            QCOMPARE(resolved.files.first(), data() + name);
+        }
+        for (const QString& name : files) {
+            QFile in(themes.filePath(name));
+            QVERIFY(in.open(QIODevice::ReadOnly | QIODevice::Text));
+            const QByteArray text = in.readAll();
+            QVERIFY2(text.contains("\n# Original author: ") || text.startsWith("# Original author: "), qPrintable(name));
+            QBuffer buffer;
+            buffer.setData(text);
+            buffer.open(QIODevice::ReadOnly | QIODevice::Text);
+            const mica::themes::File file = mica::themes::read(buffer, name);
+            QVERIFY2(file.problems.isEmpty(), qPrintable(name));
+            if (name == QLatin1String("mica.conf")) {
+                QVERIFY(file.tokens.isEmpty());
+                QVERIFY(file.parent.isEmpty());
+            }
+        }
+    }
+
+    // Every surface's style in themes/, installed, resolves without a problem
+    // in its own layer (its surface's keys only) and names its author; every
+    // picture in themes/screenshots/ is a style's.
+    void shippedStylesAreClean()
+    {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("^theme ")));
+        int count = 0;
+        for (int i = mica::themes::Taskbar; i < mica::themes::LayerCount; ++i) {
+            const auto layer = mica::themes::Layer(i);
+            const QString surface = QLatin1String(mica::themes::layerInfo(layer).directory);
+            const QDir styles(QStringLiteral(THEMES_DIR) + u'/' + surface);
+            const QStringList files = styles.entryList({ QStringLiteral("*.conf") }, QDir::Files);
+            QVERIFY2(!files.isEmpty(), qPrintable(surface));
+            QDir().mkpath(data() + surface);
+            for (const QString& name : files) {
+                QVERIFY(QFile::copy(styles.filePath(name), data() + surface + u'/' + name));
+            }
+            QStringList names;
+            for (const QString& name : files) {
+                const mica::themes::Resolved resolved = mica::themes::resolve(name.chopped(5), layer);
+                QVERIFY2(resolved.problems.isEmpty(), qPrintable(surface + u'/' + name));
+                QCOMPARE(resolved.files.first(), data() + surface + u'/' + name);
+                QFile in(styles.filePath(name));
+                QVERIFY(in.open(QIODevice::ReadOnly | QIODevice::Text));
+                const QByteArray text = in.readAll();
+                QVERIFY2(text.contains("\n# Original author: ") || text.startsWith("# Original author: "),
+                    qPrintable(surface + u'/' + name));
+                names.append(name.chopped(5));
+                ++count;
+            }
+            const QDir pictures(QStringLiteral(THEMES_DIR) + QStringLiteral("/screenshots/") + surface);
+            for (const QString& picture : pictures.entryList({ QStringLiteral("*.png") }, QDir::Files)) {
+                QString name = picture.chopped(4);
+                if (name.endsWith(QLatin1String("-qs")) || name.endsWith(QLatin1String("-nc"))) {
+                    name.chop(3);
+                }
+                QVERIFY2(names.contains(name), qPrintable(surface + u'/' + picture));
+            }
+        }
+        // Lowell137's, one of each look (11 taskbar, 5 Start menu, 6 quick
+        // settings styles), and Mica Expressive's Start menu and quick
+        // settings with the notification center.
+        QCOMPARE(count, 24);
+    }
+};
+
+int main(int argc, char** argv)
+{
+    QTemporaryDir dir;
+    if (!dir.isValid()) {
+        return 1;
+    }
+    qputenv("XDG_CONFIG_HOME", QFile::encodeName(dir.filePath(QStringLiteral("config"))));
+    qputenv("XDG_CONFIG_DIRS", QFile::encodeName(dir.filePath(QStringLiteral("sys-config"))));
+    qputenv("XDG_DATA_HOME", QFile::encodeName(dir.filePath(QStringLiteral("data"))));
+    qputenv("XDG_DATA_DIRS", QFile::encodeName(dir.filePath(QStringLiteral("sys-data"))));
+    QCoreApplication app(argc, argv);
+    ThemeFileTest test;
+    return QTest::qExec(&test, argc, argv);
+}
+
+#include "themefile.moc"

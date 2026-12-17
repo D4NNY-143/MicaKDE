@@ -1,0 +1,374 @@
+// SPDX-FileCopyrightText: 2026 Brando Giuffrida
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The icon provider's prefixes (src/iconprovider.h): "l/" and "d/" leave the
+// drawing as it is, "w/" makes it white, "t<rrggbb>/" that color (a tile's
+// content on a tonal fill), and what only looks like a prefix is a name.
+// A list of names ("a|b|c") draws the first one the theme has; the battery's
+// lists (src/batteryicon.h, issue #331) follow its charge.
+
+#include "batteryicon.h"
+#include "iconprovider.h"
+
+#include <QGuiApplication>
+#include <QImage>
+#include <QScopeGuard>
+#include <QTemporaryDir>
+#include <QTest>
+
+class IconProviderTest : public QObject {
+    Q_OBJECT
+
+    QTemporaryDir m_dir;
+    QString m_icon;
+
+    QColor drawn(const QString& prefix)
+    {
+        IconProvider provider;
+        QSize size;
+        const QImage image = provider.requestPixmap(prefix + m_icon, &size, QSize(16, 16)).toImage();
+        return image.isNull() ? QColor() : image.pixelColor(image.width() / 2, image.height() / 2);
+    }
+
+    // kdeglobals of the test's own: the host's [Icons] Theme would choose
+    // the theme.
+    QString kdeglobals() const { return m_dir.filePath(QStringLiteral("config/kdeglobals")); }
+
+    void writeTheme(const QString& name)
+    {
+        const QString theme = m_dir.filePath(QStringLiteral("data/icons/") + name);
+        QVERIFY(QDir().mkpath(theme + QStringLiteral("/16x16/actions")));
+        QFile index(theme + QStringLiteral("/index.theme"));
+        QVERIFY(index.open(QIODevice::WriteOnly));
+        index.write("[Icon Theme]\nName=Mica test icons\nDirectories=16x16/actions\n"
+                    "[16x16/actions]\nSize=16\nType=Fixed\nContext=Actions\n");
+        index.close();
+        const QString icon = theme + QStringLiteral("/16x16/actions/mica-test-action.png");
+        QVERIFY(QFile::exists(icon) || QFile::copy(m_icon, icon));
+    }
+
+    // An icon of its own color in a theme writeTheme() made.
+    void writeIcon(const QString& theme, const QString& name, const QColor& color)
+    {
+        QImage image(16, 16, QImage::Format_ARGB32);
+        image.fill(color);
+        QVERIFY(image.save(m_dir.filePath(QStringLiteral("data/icons/%1/16x16/actions/%2.png").arg(theme, name))));
+    }
+
+private slots:
+    void initTestCase()
+    {
+        QVERIFY(m_dir.isValid());
+        qputenv("XDG_CONFIG_HOME", m_dir.filePath(QStringLiteral("config")).toUtf8());
+        qputenv("XDG_CONFIG_DIRS", m_dir.filePath(QStringLiteral("system-config")).toUtf8());
+        m_icon = m_dir.filePath(QStringLiteral("drawing.png"));
+        QImage image(16, 16, QImage::Format_ARGB32);
+        image.fill(QColor(200, 30, 30));
+        QVERIFY(image.save(m_icon));
+    }
+
+    void prefixes()
+    {
+        const QColor own(200, 30, 30);
+        QCOMPARE(drawn(QString()), own);
+        QCOMPARE(drawn(QStringLiteral("l/")), own);
+        QCOMPARE(drawn(QStringLiteral("d/")), own);
+        QCOMPARE(drawn(QStringLiteral("w/")), QColor(Qt::white));
+        QCOMPARE(drawn(QStringLiteral("t102030/")), QColor(0x10, 0x20, 0x30));
+        QCOMPARE(drawn(QStringLiteral("tffffff/")), QColor(Qt::white));
+    }
+
+    // Not a color: the whole address is a name, which no theme has, so the
+    // fallback drawing (or nothing) comes, never a tinted one.
+    void notAColor()
+    {
+        QVERIFY(drawn(QStringLiteral("tzzzzzz/")) != QColor(0x10, 0x20, 0x30));
+    }
+
+    void xdgThemesWithoutAPlatformPlugin()
+    {
+        const auto originalPaths = QIcon::themeSearchPaths();
+        const auto originalTheme = QIcon::themeName();
+        const auto originalData = qgetenv("XDG_DATA_HOME");
+        const auto restore = qScopeGuard([&] {
+            QIcon::setThemeSearchPaths(originalPaths);
+            QIcon::setThemeName(originalTheme);
+            if (originalData.isNull()) qunsetenv("XDG_DATA_HOME");
+            else qputenv("XDG_DATA_HOME", originalData);
+        });
+        const QString data = m_dir.filePath(QStringLiteral("data"));
+        for (const QString& name : { QStringLiteral("mica-test-icons"), QStringLiteral("mica-test-icons-dark") }) {
+            writeTheme(name);
+        }
+        QFile::remove(kdeglobals());
+        qputenv("XDG_DATA_HOME", data.toUtf8());
+        QIcon::setThemeSearchPaths({ QStringLiteral(":/icons") });
+        QIcon::setThemeName(QStringLiteral("mica-test-icons"));
+        QVERIFY(QIcon::fromTheme(QStringLiteral("mica-test-action")).isNull());
+        for (bool light : { false, true }) {
+            applyIconTheme(light);
+            QCOMPARE(QIcon::themeName(), light ? QStringLiteral("mica-test-icons") : QStringLiteral("mica-test-icons-dark"));
+            QVERIFY(QIcon::themeSearchPaths().contains(QStringLiteral(":/icons")));
+            IconProvider provider;
+            const auto pixmap = provider.requestPixmap(QStringLiteral("mica-test-action"), nullptr, QSize(16, 16));
+            QVERIFY(!pixmap.isNull());
+            QCOMPARE(pixmap.toImage().pixelColor(8, 8), QColor(200, 30, 30));
+        }
+    }
+
+    // "a|b|c": the first name the theme has, not one QIcon::fromTheme would
+    // find by shortening it ("mica-test-action-020" has "mica-test-action"
+    // inside it); none of them: the last, as a single name would be.
+    void firstNameTheThemeHas()
+    {
+        const auto originalPaths = QIcon::themeSearchPaths();
+        const auto originalTheme = QIcon::themeName();
+        const auto restore = qScopeGuard([&] {
+            QIcon::setThemeSearchPaths(originalPaths);
+            QIcon::setThemeName(originalTheme);
+        });
+        const QString theme = QStringLiteral("mica-list-icons");
+        writeTheme(theme);
+        writeIcon(theme, QStringLiteral("mica-test-level"), QColor(30, 200, 30));
+        QIcon::setThemeSearchPaths({ m_dir.filePath(QStringLiteral("data/icons")) });
+        QIcon::setThemeName(theme);
+
+        const QColor red(200, 30, 30), green(30, 200, 30);
+        QCOMPARE(
+            firstThemeIcon(QStringLiteral("mica-test-action-020|mica-test-level")), QStringLiteral("mica-test-level"));
+        QCOMPARE(firstThemeIcon(QStringLiteral("mica-test-level|mica-test-action")), QStringLiteral("mica-test-level"));
+        QCOMPARE(
+            firstThemeIcon(QStringLiteral("mica-none|mica-test-action-020")), QStringLiteral("mica-test-action-020"));
+        QCOMPARE(firstThemeIcon(QStringLiteral("|")), QString());
+        IconProvider provider;
+        // As Icon.qml asks: the prefix, then the names encoded.
+        auto drawnName = [&](const QString& prefix, const QString& names) {
+            const QString id = prefix + QString::fromLatin1(QUrl::toPercentEncoding(names));
+            const QImage image = provider.requestPixmap(id, nullptr, QSize(16, 16)).toImage();
+            return image.isNull() ? QColor() : image.pixelColor(8, 8);
+        };
+        QCOMPARE(drawnName(QString(), QStringLiteral("mica-test-action-020|mica-test-level")), green);
+        QCOMPARE(drawnName(QStringLiteral("v3/d/"), QStringLiteral("mica-none|mica-test-action")), red);
+        QCOMPARE(drawnName(QStringLiteral("w/"), QStringLiteral("mica-none|mica-test-level")), QColor(Qt::white));
+    }
+
+    // The battery at its charge, by tens to the nearest: Breeze's names,
+    // Adwaita's, then the freedesktop ones at UPower's thresholds.
+    void batteryNames()
+    {
+        using mica::battery::iconName;
+        QCOMPARE(iconName(22, false), QStringLiteral("battery-020|battery-level-20-symbolic|battery-low"));
+        QCOMPARE(iconName(22, true),
+            QStringLiteral("battery-020-charging|battery-level-20-charging-symbolic|battery-low-charging"));
+        QCOMPARE(iconName(4, false), QStringLiteral("battery-000|battery-level-0-symbolic|battery-caution"));
+        QCOMPARE(iconName(5, false), QStringLiteral("battery-010|battery-level-10-symbolic|battery-caution"));
+        QCOMPARE(iconName(45, false), QStringLiteral("battery-050|battery-level-50-symbolic|battery-good"));
+        QCOMPARE(iconName(94, false), QStringLiteral("battery-090|battery-level-90-symbolic|battery-full"));
+        QCOMPARE(iconName(95, false), QStringLiteral("battery-100|battery-level-100-symbolic|battery-full"));
+        QCOMPARE(iconName(100, true),
+            QStringLiteral("battery-100-charging|battery-level-100-charged-symbolic|battery-full-charging"));
+        QCOMPARE(iconName(-1, false), iconName(0, false));
+        QCOMPARE(iconName(130, false), iconName(100, false));
+    }
+
+    // The theme chosen in Settings ([Icons] Theme) wins over the platform's,
+    // and is read again at every call: no restart.
+    void configuredThemeIsReadAgain()
+    {
+        const auto originalTheme = QIcon::themeName();
+        const auto originalData = qgetenv("XDG_DATA_HOME");
+        const auto restore = qScopeGuard([&] {
+            QIcon::setThemeName(originalTheme);
+            QFile::remove(kdeglobals());
+            if (originalData.isNull())
+                qunsetenv("XDG_DATA_HOME");
+            else
+                qputenv("XDG_DATA_HOME", originalData);
+        });
+        for (const QString& name : { QStringLiteral("mica-chosen"), QStringLiteral("mica-chosen-dark"),
+                 QStringLiteral("mica-other"), QStringLiteral("mica-other-dark") }) {
+            writeTheme(name);
+        }
+        qputenv("XDG_DATA_HOME", m_dir.filePath(QStringLiteral("data")).toUtf8());
+        QIcon::setThemeName(QStringLiteral("mica-other"));
+        QVERIFY(mica::kde::write(
+            kdeglobals(), { { QStringLiteral("Icons"), QStringLiteral("Theme"), QStringLiteral("mica-chosen") } }));
+        applyIconTheme(false);
+        QCOMPARE(QIcon::themeName(), QStringLiteral("mica-chosen-dark"));
+        applyIconTheme(true);
+        QCOMPARE(QIcon::themeName(), QStringLiteral("mica-chosen"));
+        QVERIFY(mica::kde::write(
+            kdeglobals(), { { QStringLiteral("Icons"), QStringLiteral("Theme"), QStringLiteral("mica-other") } }));
+        applyIconTheme(true);
+        QCOMPARE(QIcon::themeName(), QStringLiteral("mica-other"));
+        // The variant is Mica's own: the choice stays as it was written.
+        applyIconTheme(false);
+        QCOMPARE(QIcon::themeName(), QStringLiteral("mica-other-dark"));
+        QCOMPARE(mica::kde::read(kdeglobals(), QStringLiteral("Icons"), QStringLiteral("Theme")),
+            QStringLiteral("mica-other"));
+    }
+
+    // Without a choice in kdeglobals the theme is the platform's, not the
+    // variant Mica itself gave QIcon: switching the mode, then reading the
+    // theme again (as every reload of the shell does), finds the same theme,
+    // so nothing looks like a new icon theme.
+    void platformThemeIsNotMicasVariant()
+    {
+        const auto originalTheme = QIcon::themeName();
+        const auto originalData = qgetenv("XDG_DATA_HOME");
+        const auto restore = qScopeGuard([&] {
+            QIcon::setThemeName(originalTheme);
+            if (originalData.isNull())
+                qunsetenv("XDG_DATA_HOME");
+            else
+                qputenv("XDG_DATA_HOME", originalData);
+        });
+        for (const QString& name : { QStringLiteral("mica-other"), QStringLiteral("mica-other-dark") }) {
+            writeTheme(name);
+        }
+        qputenv("XDG_DATA_HOME", m_dir.filePath(QStringLiteral("data")).toUtf8());
+        QFile::remove(kdeglobals());
+        QIcon::setThemeName(QStringLiteral("mica-other")); // the platform's
+        QCOMPARE(configuredIconTheme(), QStringLiteral("mica-other"));
+        applyIconTheme(false);
+        QCOMPARE(QIcon::themeName(), QStringLiteral("mica-other-dark"));
+        QCOMPARE(configuredIconTheme(), QStringLiteral("mica-other"));
+        applyIconTheme(true);
+        QCOMPARE(QIcon::themeName(), QStringLiteral("mica-other"));
+        QCOMPARE(configuredIconTheme(), QStringLiteral("mica-other"));
+        applyIconTheme(false);
+        QCOMPARE(configuredIconTheme(), QStringLiteral("mica-other"));
+        // A saved choice from the start: the platform's is remembered
+        // anyway, for the system's default after it.
+        QIcon::setThemeName(QStringLiteral("mica-fresh-platform"));
+        mica::icons::themeSetByMica() = QString(); // as in a new process
+        QVERIFY(mica::kde::write(
+            kdeglobals(), { { QStringLiteral("Icons"), QStringLiteral("Theme"), QStringLiteral("mica-chosen") } }));
+        writeTheme(QStringLiteral("mica-chosen"));
+        applyIconTheme(true);
+        QCOMPARE(QIcon::themeName(), QStringLiteral("mica-chosen"));
+        QVERIFY(mica::kde::write(kdeglobals(), { { QStringLiteral("Icons"), QStringLiteral("Theme"), std::nullopt } }));
+        QCOMPARE(configuredIconTheme(), QStringLiteral("mica-fresh-platform"));
+        // A theme someone else sets afterwards is the platform's again.
+        QIcon::setThemeName(QStringLiteral("hicolor"));
+        qputenv("MICA_ICON_THEME", "mica-fallback");
+        QCOMPARE(configuredIconTheme(), QStringLiteral("mica-fallback"));
+        qunsetenv("MICA_ICON_THEME");
+    }
+
+    // hicolor chosen in Settings stays hicolor; hicolor only because the
+    // platform has nothing better falls back to MICA_ICON_THEME.
+    void hicolorChosenOrNot()
+    {
+        const auto originalTheme = QIcon::themeName();
+        const auto restore = qScopeGuard([&] {
+            QIcon::setThemeName(originalTheme);
+            QFile::remove(kdeglobals());
+            qunsetenv("MICA_ICON_THEME");
+        });
+        qputenv("MICA_ICON_THEME", "mica-fallback");
+        QIcon::setThemeName(QStringLiteral("hicolor"));
+        QFile::remove(kdeglobals());
+        QCOMPARE(configuredIconTheme(), QStringLiteral("mica-fallback"));
+        QVERIFY(mica::kde::write(kdeglobals(), { { QStringLiteral("Icons"), QStringLiteral("Theme"), QString() } }));
+        QCOMPARE(configuredIconTheme(), QStringLiteral("mica-fallback"));
+        QVERIFY(mica::kde::write(
+            kdeglobals(), { { QStringLiteral("Icons"), QStringLiteral("Theme"), QStringLiteral("hicolor") } }));
+        QCOMPARE(configuredIconTheme(), QStringLiteral("hicolor"));
+        applyIconTheme(false);
+        QCOMPARE(QIcon::themeName(), QStringLiteral("hicolor"));
+    }
+
+    // "fileicon" (designSize 32) at sizes the theme has no drawing of: the
+    // colored drawing larger than it, scaled down, never the nearest one in
+    // pixels, which is a monochrome HiDPI copy of a small size, as in Breeze
+    // (issue #336: 22@2x is 44 pixels, nearer to 40 than 32 and 48 are).
+    void fileIconsBetweenSizesAreColored()
+    {
+        const auto originalPaths = QIcon::themeSearchPaths();
+        const auto originalTheme = QIcon::themeName();
+        const auto restore = qScopeGuard([&] {
+            QIcon::setThemeSearchPaths(originalPaths);
+            QIcon::setThemeName(originalTheme);
+        });
+        const QString name = QStringLiteral("mica-hidpi-places");
+        const QString theme = m_dir.filePath(QStringLiteral("data/icons/") + name);
+        struct Directory {
+            const char* path = nullptr;
+            int size = 0;
+            int scale = 1;
+            QColor color;
+        };
+        const QColor small(Qt::white), colored32(30, 30, 200), colored48(30, 200, 30);
+        const Directory directories[] {
+            { "places/16", 16, 1, small },
+            { "places/16@2x", 16, 2, small },
+            { "places/22", 22, 1, small },
+            { "places/22@2x", 22, 2, small },
+            { "places/32", 32, 1, colored32 },
+            { "places/48", 48, 1, colored48 },
+        };
+        QByteArray index = "[Icon Theme]\nName=Mica HiDPI places\nDirectories=";
+        for (const Directory& directory : directories) {
+            index += QByteArray(directory.path) + ',';
+        }
+        index += '\n';
+        for (const Directory& directory : directories) {
+            index += QByteArray("[") + directory.path + "]\nSize=" + QByteArray::number(directory.size)
+                + "\nScale=" + QByteArray::number(directory.scale) + "\nType=Fixed\nContext=Places\n";
+            const QString folder = theme + u'/' + QLatin1String(directory.path);
+            QVERIFY(QDir().mkpath(folder));
+            const int pixels = directory.size * directory.scale;
+            QImage image(pixels, pixels, QImage::Format_ARGB32);
+            image.fill(directory.color);
+            QVERIFY(image.save(folder + QStringLiteral("/mica-test-folder.png")));
+        }
+        QFile file(theme + QStringLiteral("/index.theme"));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(index);
+        file.close();
+        QIcon::setThemeSearchPaths({ m_dir.filePath(QStringLiteral("data/icons")) });
+        QIcon::setThemeName(name);
+
+        IconProvider provider(32);
+        auto drawnAt = [&](int pixels) {
+            QSize size;
+            const QImage image =
+                provider.requestPixmap(QStringLiteral("v1/d/mica-test-folder"), &size, QSize(pixels, pixels)).toImage();
+            return std::pair { size, image.isNull() ? QColor() : image.pixelColor(pixels / 2, pixels / 2) };
+        };
+        // 36 and 40: 32 at 112.5% and 125%; 44: 22@2x itself in pixels.
+        for (const int pixels : { 33, 36, 40, 44, 47 }) {
+            QCOMPARE(drawnAt(pixels), std::pair(QSize(pixels, pixels), colored48));
+        }
+        QCOMPARE(drawnAt(48), std::pair(QSize(48, 48), colored48));
+        QCOMPARE(drawnAt(32), std::pair(QSize(32, 32), colored32));
+        // Below the design size: the 32 scaled down, as before.
+        QCOMPARE(drawnAt(16), std::pair(QSize(16, 16), colored32));
+        QCOMPARE(drawnAt(20), std::pair(QSize(20, 20), colored32));
+        // Larger than the theme's largest: its largest, as QIcon gives it.
+        QCOMPARE(drawnAt(64).second, colored48);
+        // "icon" (command icons) keeps the theme's own choice: at 40 the
+        // nearest in pixels, monochrome.
+        IconProvider commands;
+        const QImage command =
+            commands.requestPixmap(QStringLiteral("mica-test-folder"), nullptr, QSize(40, 40)).toImage();
+        QCOMPARE(command.pixelColor(command.width() / 2, command.height() / 2), small);
+    }
+
+    // Settings offers the themes in ~/.icons too: QIcon must find them.
+    void legacyHomeIcons()
+    {
+        const auto originalPaths = QIcon::themeSearchPaths();
+        const auto restore = qScopeGuard([&] { QIcon::setThemeSearchPaths(originalPaths); });
+        QIcon::setThemeSearchPaths({ QStringLiteral(":/icons") });
+        applyIconTheme(false);
+        applyIconTheme(true);
+        const QStringList paths = QIcon::themeSearchPaths();
+        QCOMPARE(paths.count(QDir::homePath() + QStringLiteral("/.icons")), 1);
+        QCOMPARE(paths.constFirst(), QStringLiteral(":/icons"));
+    }
+};
+
+QTEST_MAIN(IconProviderTest)
+#include "iconprovider.moc"

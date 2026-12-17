@@ -1,0 +1,264 @@
+<!-- SPDX-FileCopyrightText: 2026 Brando Giuffrida -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+# Changelog
+
+Notable changes in each Beta release, newest first. The full notes, with
+packages and verification steps, are on the
+[releases page](https://github.com/mica-desktop/mica/releases). Add a line
+under "Unreleased" in the pull request that makes a user-visible change.
+
+## Unreleased
+
+## 0.2.0 — 1 December 2026
+
+- Brazilian Portuguese: the shell, Files, Settings, the lock screen and the
+  authorization prompt, chosen in Settings > Time and language or from the
+  system's language. Thanks to @arthurlozano.
+
+- The shell renders with Vulkan, like the compositor, instead of OpenGL.
+  Apps started from the shell keep the graphics settings they inherit.
+
+- The shell uses less memory: clipboard images keep a preview sized for the
+  screen, large notification images are scaled down, and tray icons and
+  hidden panels hold less. Clipboard history keeps its scroll position and
+  selection when the history changes. A panel hidden for 10 seconds gives
+  its graphics memory back.
+
+- Strict and devmode Snap apps now stay behind the same compositor security
+  boundary as Flatpak apps: they cannot use session-wide screen capture,
+  clipboard, window, output, desktop or command-socket privileges merely by
+  connecting through the regular Wayland socket. Classic snaps are not
+  sandboxed and keep them, as do the programs they start.
+
+- An app can no longer freeze the session through the name it gives its
+  window. Title bars take that name only as an icon name, never as a path to
+  a file, and refuse icon files that would make the compositor wait (a FIFO,
+  a device), are larger than 8 MiB or are drawn over 4096 pixels on a side.
+
+- File and folder icons in Files and on the desktop stay colored at sizes
+  between the icon theme's own: with Breeze, Files' Quick access tiles and
+  the desktop's small icons at 125% showed the monochrome icons meant for
+  menus.
+
+- With Breeze, the Start entries of Settings and of Start's search, and the
+  volume mixer button of Mica Expressive's Quick Settings, show their icons
+  instead of a placeholder; and
+  the keyboard drawn before adding a layout no longer piles a letter key's
+  AltGr characters on top of each other.
+
+- Settings → Personalization → Themes chooses the system font, the icon theme
+  and the cursor theme and size, shared with KDE and Qt apps, or goes back to
+  the system's default. The choices of KDE's settings and of a Plasma Global
+  Theme now apply in Mica too. They apply at once: title bars, the pointer,
+  Mica's apps and running KDE apps; GTK 3 and X11 apps get the cursor too.
+  They also work without Plasma or kwriteconfig6. Switching between light and
+  dark no longer replaces the chosen icon theme with its dark variant in KDE's
+  settings. Based on work by Madvith-d.
+
+- The volume indicator, Start and the other panels opened from the keyboard
+  (Quick Settings, the notification center, Task View, the clipboard, Alt+Tab,
+  the Win+X menu, the Caps Lock and desktop displays) appear on the display
+  you are working on (the focused window's, else the pointer's), not always on
+  the main one. With a video fullscreen on a second monitor, the volume keys
+  seemed to do nothing: the indicator was appearing on the other screen.
+
+- Start's search ignores accents and case, forgives a typo, matches initials
+  and command names, learns which apps you open (Settings > Start can clear
+  it) and also finds Settings pages, open windows, calculations and unit
+  conversions. All apps is a list with an alphabet along its side, where
+  apps can be hidden from Start, apps with the same name are told apart and
+  new apps are labeled. Pins are reordered by dragging. The power menu adds
+  Lock and Hibernate, and shortcuts to Settings, Files and your folders sit
+  beside it. Every part of Start can be reached from the keyboard.
+
+- After a crash Mica recovered from, a notification offers to create a
+  report, with the time and category filled in. Mica Report is also in
+  Settings > System > About. Reports have Display, Audio, Bluetooth and
+  Screen sharing categories, can include crash stack traces after a separate
+  confirmation, and come with issue text to paste on GitHub. On Beta
+  installs, reports include Mica's version, which they missed.
+
+- The battery icon in the taskbar, Quick Settings and Settings shows the
+  battery's charge; it always looked nearly full. Settings > Power says
+  "Fully charged" instead of "Charging" for a full battery on its charger.
+
+- Window titles keep all their letters' ink (a title starting with "j" lost
+  its tail), stay inside the title bar with fonts taller than it, and move
+  with the window to the pixel at fractional scales.
+
+- Large compositor state replies now reach slower IPC clients in full. The
+  lock screen can finish a clean unlock and works from build paths containing
+  an apostrophe. Dark blurred panels use finer dithering.
+
+- Keyboard settings have their own section in Settings, with Layouts and
+  Typing pages. When no layout is chosen, Settings shows the one in use and
+  where it comes from (the system, or the XKB_DEFAULT_* variables). Mica no
+  longer takes the layout from KDE's settings.
+
+- Adding a keyboard layout lists every layout the system has, including
+  EurKEY, APL, the phonetic alphabet and the layouts in your own XKB rules,
+  grouped with their variants, named in Mica's language and found by name,
+  language or country. Settings allows up to four layouts, as many as Mica
+  can switch between.
+
+- Before adding a layout, Settings draws its keyboard (ISO, ANSI, JIS or
+  ABNT2) with every level's characters and lets you type with it in a
+  test field, dead keys and Compose included, without changing the layout
+  in use. Installed layouts have the same Preview.
+
+- Settings > Keyboard > Typing chooses what the Caps Lock key does (Ctrl,
+  Esc, Backspace or nothing), a Compose key, swapped Ctrl and Alt or Alt
+  and Win, and a numeric keypad that always types digits. Other XKB
+  options in mica.conf are kept. The system's XKB options (localectl) now
+  apply with layouts chosen in Settings too, until Settings changes one.
+
+- Num Lock can be on when Mica starts, off, or as it was at the end of the
+  last session (Settings > Keyboard > Typing, as asked in #214). Caps Lock
+  and Num Lock are now shared by every keyboard, and changing the layout
+  no longer turns them off.
+
+- The lock screen says when Caps Lock is on, under the password field, and
+  the authorization dialog now reads Caps Lock's real state instead of
+  guessing it from the letters typed.
+
+- Turning Caps Lock on or off shows *Caps Lock on* or *Caps Lock off* at
+  the bottom of the screen for a moment, on the lock screen too, unless
+  the key does something else. *Show Caps Lock on screen* in Settings >
+  Keyboard > Typing turns it off.
+
+- Settings > Keyboard > Custom shortcuts: your own key combinations to
+  open an app, run a command, or open a link or file. Recording catches
+  Win and Mica's combinations; Mica's and the reserved ones are refused,
+  and those without Win need a confirmation, since apps use them.
+
+- Shortcut modifiers are now exact, so Win+Shift+E no longer opens Files
+  and Win+Shift+L no longer locks: those combinations are free for apps
+  and custom shortcuts. Letters follow the layout in use (Win+Z where the
+  Z is printed, on AZERTY too) and work with a Russian or Greek layout
+  active; Print alone opens the Snipping Tool.
+
+- *Open Start with the Win key* in Settings > Keyboard > Typing: turned
+  off, the Win key by itself no longer opens Start, while Win shortcuts,
+  the taskbar numbers and the Start button keep working.
+
+- Settings > Apps > Default apps has a *Terminal* row: *Automatic* or one
+  of the installed terminals. Win+Enter and updates now open the same
+  terminal. The packaged `xdg-terminal-exec` handles XDG choices and
+  profile actions. `MICA_TERMINAL` remains available as an override
+  when there is no explicit Mica preference.
+
+- Closing a laptop lid with an active external display temporarily turns off
+  the built-in panel. Reopening the lid restores its display settings.
+  System suspend on lid close follows the system's logind policy.
+
+- The Fedora and Ubuntu packages require the wlr portal backend, and the
+  Ubuntu package recommends the GTK one, so file choosers in sandboxed apps,
+  screenshots and screen sharing work after a normal installation.
+
+- Display layouts keep monitors from overlapping. Unplugging a monitor closes
+  gaps that would otherwise trap the pointer on one screen.
+
+- The taskbar filters windows by desktop and display, opens keyboard-accessible
+  previews on click, and adds Super+number shortcuts, attention indicators,
+  app badges and progress, a tray drawer chosen icon by icon (drag an icon in
+  or out of "^", its menu, or Settings), and drag-to-pin and drag-to-raise.
+  The taskbar can sit at the bottom, the top, the left or the right of the
+  screen (Settings > Personalization > Taskbar > Taskbar position).
+
+- Context menus: the entries apps add (KDE service menus) are in the menu
+  itself, with no "Show more options"; Settings > Personalization > Context
+  menu hides the entries it lists, menu by menu. Start shows one menu for
+  every app, the window menu can move a window to another desktop, and
+  commands have monochrome icons.
+
+- Run (Win+R) is gone, with three Win+X entries that opened often-missing KDE
+  tools and the network icon's always-disabled troubleshooter.
+
+- Themes: Settings > Personalization applies a theme in one click, with Undo.
+  Mica Official, Mica Floating, Window Glass and Mica Expressive are
+  installed, and the taskbar, Start, and quick settings with the notification
+  center each have their own styles. Your own themes and styles go in
+  `~/.config/mica/themes/` ([theme files](docs/configuration.md#theme-files)).
+
+- Mica Expressive, inspired by Material 3 Expressive: tonal colors from the
+  wallpaper or the accent, round shapes and lively motion in Mica's apps and
+  shell, notifications grouped by app, and a matching lock screen.
+
+- Personalization: an accent from the wallpaper or any HEX color; the taskbar
+  clock with or without the date and seconds, in 12 or 24 hours, and the
+  notification count; the Start button shows the sail, the distribution's logo
+  or a picture; Start's pinned apps and the desktop icons can be hidden.
+
+- Battery alerts when the PC or a peripheral (mouse, keyboard, headset) runs
+  low or critical, with the PC's low level set in Settings > System > Power.
+
+- While an app shares or records the screen, the taskbar shows which app is
+  capturing what. By default, Do Not Disturb silences ordinary popups while
+  sharing. Critical notifications can still appear on the shared screen.
+  Settings > System > Notifications turns the automatic Do Not Disturb off.
+
+- Right-click a notification to dismiss it.
+
+- Settings > System > Updates chooses how often Mica checks (6 hours to 7 days)
+  and shows the next check; the updater shows the packaging recipe before it
+  installs.
+
+- Experimental virtual machines: QEMU/KVM guests with virtio-gpu and Vulkan
+  Venus ([virtual machines](docs/virtual-machines.md)).
+
+- Notifications keep only safe body markup and refuse malformed images, and
+  only the real credential programs get the system prompt's place above
+  full-screen windows.
+
+- Official packages need an x86-64-v3 CPU (AVX2, FMA, BMI1/2); the session
+  checks it before starting the desktop
+  ([hardware](docs/hardware.md#cpu-baseline-x86-64-v3)).
+
+## 0.1.2 — 16 November 2026
+
+- Fedora 45 packages, beside Fedora 44.
+- Settings > System chooses KWallet or GNOME Keyring for app passwords; a
+  dialog asks at login until one is chosen. KWallet starts through ksecretd.
+- Background chat apps no longer steal focus; the taskbar handles overflowing
+  buttons and tray icons; Start keeps its grid; X11 windows get their final
+  positions.
+- Settings reports failed saves and keeps the previous preferences.
+- More allocation failures recover instead of ending the desktop; Vulkan
+  allocations from clients and the icon cache have budgets.
+- Stricter checks on the command socket, privileged protocols, client buffers
+  and configuration paths; the lock survives compositor crashes.
+- Linux 6.5 or later is required.
+- The updater shipped up to this release only finds prereleases. Beta releases
+  are now normal releases. For the first update, run
+  `sh packaging/mica-update --channel beta` from the root of an up-to-date
+  source checkout
+  ([details](docs/release-channels.md#updating-older-beta-installations)).
+
+[All changes](https://github.com/mica-desktop/mica/compare/v0.1.1...v0.1.2)
+
+## 0.1.1 — 3 November 2026
+
+- Volume wheel, keys and knobs no longer stick on devices that report a
+  slightly different volume.
+- A resize starts only on a window border you can see.
+- Hover and cursor update when a window opens, closes or moves under a still
+  pointer.
+- The Ubuntu package is 2.7 MiB instead of 78 MiB.
+
+[All changes](https://github.com/mica-desktop/mica/compare/v0.1.0...v0.1.1)
+
+## 0.1.0 — 31 October 2026
+
+The first Beta: Mica's own Wayland compositor and Vulkan 1.4 renderer, a
+Qt Quick shell, Files and Settings, in English and Italian, for Arch,
+Fedora 44 and Ubuntu 26.10.
+
+- Window management: snap layouts and Snap Assist, snap groups, Task View
+  with virtual desktops, Alt+Tab with live previews.
+- Settings > System > Updates with the Beta and Experimental channels.
+- Native Bluetooth pairing through `mica-bluetooth`.
+- X11 apps at native resolution, direct scanout for fullscreen games.
+- Recovery from compositor crashes (apps reconnect, the lock holds) and from
+  Vulkan device loss.
+- Signed packages, verified with Cosign before installation.

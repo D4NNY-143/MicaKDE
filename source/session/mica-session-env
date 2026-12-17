@@ -1,0 +1,170 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Brando Giuffrida
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Ties Mica to the user's session (systemd --user and D-Bus), so the apps they
+# start (portals, autostart apps) find this display. The compositor calls it:
+# "start" as soon as the display is ready, "stop" on exit.
+#
+# The user's systemd manager is one for all their sessions: if another
+# graphical session is already active (Plasma on another console, while trying
+# Mica from a VT), nothing is touched, so as not to break it.
+
+VARS="WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP KDE_SESSION_VERSION MICA_SECRET_BACKEND QT_WAYLAND_RECONNECT XDG_SESSION_TYPE XDG_SESSION_DESKTOP QT_QPA_PLATFORMTHEME XDG_MENU_PREFIX XDG_CONFIG_DIRS XCURSOR_THEME XCURSOR_SIZE GTK_USE_PORTAL"
+STATE="${XDG_RUNTIME_DIR:-/tmp}/mica-session-${WAYLAND_DISPLAY:-none}"
+# TEMPORARY: mica-session has chosen GNOME or KWallet before this hook.
+# Restoring the apps of the last Plasma session is ksmserver's job, not ours; its autostart
+# entry is turned off for the duration of the session.
+RESTORE='app-org.kde.plasma\x2dfallback\x2dsession\x2drestore@autostart.service'
+
+command -v systemctl > /dev/null || exit 0
+. "$(dirname "$0")/credential-compat/ensure-backend"
+# The startup hook holds this only through environment/state updates. Provider
+# queries run outside it; their short side effects take the same lock again.
+mica_credential_lock || exit 1
+
+case "$1" in
+start)
+    # The active session may be ours, if the compositor was restarted after a
+    # crash (same display): then only the variables are updated (DISPLAY can
+    # change).
+    if [ ! -e "$STATE" ] && systemctl --user -q is-active graphical-session.target; then
+        echo "mica-session-env: another graphical session is already running, leaving it alone" >&2
+        mica_credential_unlock
+        exit 0
+    fi
+    # A restarted compositor reimports environment but must not restart a
+    # credential provider (and certainly not switch it while apps are running).
+    FIRST_START=0
+    [ ! -e "$STATE" ] && FIRST_START=1
+    # Only the variables that have a value.
+    SET=""
+    for var in $VARS; do
+        eval "value=\${$var-}"
+        [ -n "$value" ] && SET="$SET $var"
+    done
+    # D-Bus cannot unset activation variables. Only systemd may receive this
+    # session-local Mesa override; systemd-managed D-Bus services inherit it.
+    SYSTEMD_SET="$SET"
+    [ -n "${MESA_LOADER_DRIVER_OVERRIDE:-}" ] && SYSTEMD_SET="$SET MESA_LOADER_DRIVER_OVERRIDE"
+    # shellcheck disable=SC2086
+    systemctl --user import-environment $SYSTEMD_SET
+    # Importing only nonempty variables would preserve a stale KDE marker
+    # in the shared user manager when a GNOME backend is selected.
+    if [ "${MICA_SECRET_BACKEND:-kwallet}" = gnome ]; then
+        systemctl --user unset-environment KDE_SESSION_VERSION
+    fi
+    if command -v dbus-update-activation-environment > /dev/null; then
+        # shellcheck disable=SC2086
+        dbus-update-activation-environment $SET
+        if [ "${MICA_SECRET_BACKEND:-kwallet}" = gnome ]; then
+            # D-Bus activation environment cannot unset a value; clear it.
+            KDE_SESSION_VERSION=
+            export KDE_SESSION_VERSION
+            dbus-update-activation-environment KDE_SESSION_VERSION
+        fi
+    fi
+    # The login marker needs a unique value on *every* new session. Reusing
+    # a constant value would let a delayed prompt from an earlier login appear
+    # after a logout/login cycle on the same display.
+    if [ "$FIRST_START" -eq 1 ]; then
+        if [ -r /proc/sys/kernel/random/uuid ]; then
+            session_token=$(cat /proc/sys/kernel/random/uuid)
+        else
+            session_token=
+        fi
+        if [ -z "$session_token" ]; then
+            echo "mica-session-env: cannot create a unique session token" >&2
+            exit 1
+        fi
+        [ -z "${XDG_RUNTIME_DIR:-}" ] || rm -f "$XDG_RUNTIME_DIR/mica-credential-compat.status"
+        printf '%s\n' "$session_token" > "$STATE"
+    fi
+    systemctl --user -q mask --runtime "$RESTORE" 2> /dev/null
+    if [ "$FIRST_START" -eq 1 ]; then
+        # The hook itself must return before a GUI provider needs Wayland.
+        # Verification runs independently while the compositor dispatches.
+        (
+            # Do not inherit the parent's open-file-description lock.
+            exec 9>&-
+            # Read by mica_credential_session_current (credential-compat/ensure-backend).
+            # shellcheck disable=SC2034
+            MICA_CREDENTIAL_SESSION_STATE=$STATE
+            # shellcheck disable=SC2034
+            MICA_CREDENTIAL_SESSION_TOKEN=$session_token
+            mica_credential_session_current || exit 0
+            credential_issue=0
+            case "${MICA_SECRET_BACKEND:-kwallet}" in
+                gnome)
+                    mica_credential_ensure gnome /usr/bin/gnome-keyring-daemon \
+                        mica-gnome-keyring-compat.service || credential_issue=1 ;;
+                kwallet)
+                    mica_credential_ensure kwallet /usr/bin/ksecretd \
+                        mica-kwallet-compat.service || credential_issue=1 ;;
+            esac
+            # Keep autostart activation behind provider verification, while
+            # allowing the compositor itself to dispatch the provider's GUI.
+            mica_credential_action mica_credential_activate_session
+            if [ "$credential_issue" -ne 0 ]; then
+                sleep 3
+                mica_credential_action mica_credential_notify_issue
+            fi
+        ) </dev/null >/dev/null &
+    fi
+    if [ "$FIRST_START" -eq 0 ] &&
+        [ -r "${XDG_RUNTIME_DIR:-/nonexistent}/mica-credential-compat.status" ] &&
+        systemctl --user cat mica-session.target > /dev/null 2>&1; then
+        systemctl --user --no-block start mica-session.target
+    fi
+    if [ "$FIRST_START" -eq 1 ] && [ "${MICA_SECRET_CONFIGURED:-0}" = 0 ]; then
+        # An implicit KWallet fallback is NOT an explicit user decision.
+        # Show an actual choice dialog on every new login until the preference
+        # is saved; never write a preference automatically. Only this first
+        # session start launches the dialog, not supervised compositor restarts.
+        (
+            exec 9>&-
+            # Capture the identity of the login that scheduled this child.
+            # Reading STATE here races a subsequent logout/login if the child
+            # is delayed before its first instruction.
+            prompt_token=$session_token
+            attempt=0
+            # A fixed sleep is fragile on slow machines: wait until Settings
+            # can open or forward to the running instance. Never loop forever.
+            while [ "$attempt" -lt 10 ]; do
+                sleep 2
+                # Stop when this session exits, even if the display name is
+                # reused by another login while this helper was sleeping.
+                [ -r "$STATE" ] || exit 0
+                [ "$(cat "$STATE")" = "$prompt_token" ] || exit 0
+                if command -v mica-settings >/dev/null 2>&1 &&
+                    mica-settings --page credential-setup; then
+                    exit 0
+                fi
+                attempt=$((attempt + 1))
+            done
+            echo "mica-session-env: credential setup could not be opened after retries" >&2
+        ) >/dev/null &
+    fi
+    ;;
+stop)
+    if [ ! -e "$STATE" ]; then
+        mica_credential_unlock
+        exit 0
+    fi
+    rm -f "$STATE"
+    [ -z "${XDG_RUNTIME_DIR:-}" ] || rm -f "$XDG_RUNTIME_DIR/mica-credential-compat.status"
+    # Only the services started by Mica. Other user/PAM-owned daemons remain.
+    systemctl --user --no-block stop mica-gnome-keyring-compat.service mica-kwallet-compat.service 2> /dev/null
+    if systemctl --user cat mica-session.target > /dev/null 2>&1; then
+        systemctl --user --no-block stop mica-session.target
+    fi
+    systemctl --user -q unmask --runtime "$RESTORE" 2> /dev/null
+    # shellcheck disable=SC2086
+    systemctl --user unset-environment $VARS MESA_LOADER_DRIVER_OVERRIDE
+    ;;
+*)
+    echo "Usage: mica-session-env start|stop" >&2
+    exit 1
+    ;;
+esac
+mica_credential_unlock

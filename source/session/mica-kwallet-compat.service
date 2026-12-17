@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Mica contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+# TEMPORARY until Mica Secrets is available.
+
+[Unit]
+Description=Mica temporary KWallet compatibility
+PartOf=mica-session.target
+ConditionFileIsExecutable=/usr/bin/ksecretd
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ksecretd
+Slice=session.slice

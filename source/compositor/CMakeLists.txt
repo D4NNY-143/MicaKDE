@@ -1,0 +1,771 @@
+# SPDX-FileCopyrightText: 2026 Brando Giuffrida
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+find_package(PkgConfig REQUIRED)
+
+# wlroots changes API at every minor version and installs a pkg-config file
+# with the version in its name. Mica supports the 0.20 API.
+set(MICA_WLROOTS "wlroots-0.20" CACHE STRING "pkg-config name of wlroots")
+
+pkg_check_modules(WLROOTS REQUIRED IMPORTED_TARGET ${MICA_WLROOTS})
+pkg_check_modules(WAYLAND_SERVER REQUIRED IMPORTED_TARGET wayland-server)
+pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
+pkg_check_modules(PIXMAN REQUIRED IMPORTED_TARGET pixman-1)
+pkg_check_modules(LIBINPUT REQUIRED IMPORTED_TARGET libinput)
+# Mica's renderer (docs/renderer.md): Vulkan, output buffers with GBM.
+pkg_check_modules(VULKAN REQUIRED IMPORTED_TARGET vulkan>=1.4)
+pkg_check_modules(GBM REQUIRED IMPORTED_TARGET gbm)
+pkg_check_modules(LIBDRM REQUIRED IMPORTED_TARGET libdrm)
+# The compositor's text (window titles): KDE's fonts through fontconfig.
+pkg_check_modules(FONTS REQUIRED IMPORTED_TARGET freetype2 harfbuzz fontconfig)
+# App icons in the title bar (SVG): optional, without it no icons.
+pkg_check_modules(RSVG IMPORTED_TARGET librsvg-2.0 cairo)
+# The X11 window manager connection (xwayland.c), when wlroots has Xwayland.
+pkg_check_modules(XCB IMPORTED_TARGET xcb)
+find_program(GLSLC NAMES glslc REQUIRED)
+pkg_check_modules(WAYLAND_PROTOCOLS REQUIRED wayland-protocols>=1.32)
+pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)
+find_program(WAYLAND_SCANNER NAMES wayland-scanner REQUIRED)
+
+# Some wlroots headers include the protocols' "server" headers. With wlroots
+# 0.20 only some are installed, so generate the headers we use.
+set(MICA_GENERATED_DIR ${CMAKE_CURRENT_BINARY_DIR}/protocols)
+file(MAKE_DIRECTORY ${MICA_GENERATED_DIR})
+set(MICA_PROTOCOL_HEADERS)
+
+function(mica_server_protocol xml name)
+    set(header ${MICA_GENERATED_DIR}/${name}-protocol.h)
+    add_custom_command(
+        OUTPUT ${header}
+        COMMAND ${WAYLAND_SCANNER} server-header ${xml} ${header}
+        DEPENDS ${xml}
+        COMMENT "Generating ${name}-protocol.h")
+    list(APPEND MICA_PROTOCOL_HEADERS ${header})
+    set(MICA_PROTOCOL_HEADERS ${MICA_PROTOCOL_HEADERS} PARENT_SCOPE)
+endfunction()
+
+mica_server_protocol(${WAYLAND_PROTOCOLS_DIR}/stable/xdg-shell/xdg-shell.xml xdg-shell)
+mica_server_protocol(${WAYLAND_PROTOCOLS_DIR}/staging/cursor-shape/cursor-shape-v1.xml cursor-shape-v1)
+mica_server_protocol(${PROJECT_SOURCE_DIR}/protocols/wlr-layer-shell-unstable-v1.xml
+    wlr-layer-shell-unstable-v1)
+
+# Protocols implemented by Mica need interface code, including the output
+# capture adapter and its referenced foreign-toplevel interface.
+set(MICA_OWN_PROTOCOL_SOURCES)
+function(mica_own_protocol xml name)
+    set(header ${MICA_GENERATED_DIR}/${name}-protocol.h)
+    set(code ${MICA_GENERATED_DIR}/${name}-protocol.c)
+    add_custom_command(
+        OUTPUT ${header} ${code}
+        COMMAND ${WAYLAND_SCANNER} server-header ${xml} ${header}
+        COMMAND ${WAYLAND_SCANNER} private-code ${xml} ${code}
+        DEPENDS ${xml}
+        COMMENT "Generating the ${name} server")
+    list(APPEND MICA_OWN_PROTOCOL_SOURCES ${header} ${code})
+    set(MICA_OWN_PROTOCOL_SOURCES ${MICA_OWN_PROTOCOL_SOURCES} PARENT_SCOPE)
+endfunction()
+
+mica_own_protocol(${WAYLAND_PROTOCOLS_DIR}/staging/ext-background-effect/ext-background-effect-v1.xml
+    ext-background-effect-v1)
+mica_own_protocol(${PROJECT_SOURCE_DIR}/protocols/mica-output-preview-v1.xml mica-output-preview-v1)
+mica_own_protocol(${PROJECT_SOURCE_DIR}/protocols/mica-toplevel-identifier-v1.xml mica-toplevel-identifier-v1)
+mica_own_protocol(${WAYLAND_PROTOCOLS_DIR}/staging/ext-image-capture-source/ext-image-capture-source-v1.xml
+    ext-image-capture-source-v1)
+mica_own_protocol(${WAYLAND_PROTOCOLS_DIR}/staging/ext-foreign-toplevel-list/ext-foreign-toplevel-list-v1.xml
+    ext-foreign-toplevel-list-v1)
+# Xwayland's own xdg-output: the outputs in pixels (x11_root.c).
+mica_own_protocol(${WAYLAND_PROTOCOLS_DIR}/unstable/xdg-output/xdg-output-unstable-v1.xml
+    xdg-output-unstable-v1)
+
+# Client side, to talk to the host compositor when Mica runs in a window
+# (nested.c).
+pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
+set(MICA_CLIENT_PROTOCOL_SOURCES)
+function(mica_client_protocol xml name)
+    set(header ${MICA_GENERATED_DIR}/${name}-client-protocol.h)
+    set(code ${MICA_GENERATED_DIR}/${name}-protocol.c)
+    add_custom_command(
+        OUTPUT ${header} ${code}
+        COMMAND ${WAYLAND_SCANNER} client-header ${xml} ${header}
+        COMMAND ${WAYLAND_SCANNER} private-code ${xml} ${code}
+        DEPENDS ${xml}
+        COMMENT "Generating the ${name} client")
+    list(APPEND MICA_CLIENT_PROTOCOL_SOURCES ${header} ${code})
+    set(MICA_CLIENT_PROTOCOL_SOURCES ${MICA_CLIENT_PROTOCOL_SOURCES} PARENT_SCOPE)
+endfunction()
+
+mica_client_protocol(${WAYLAND_PROTOCOLS_DIR}/stable/viewporter/viewporter.xml viewporter)
+mica_client_protocol(${WAYLAND_PROTOCOLS_DIR}/staging/fractional-scale/fractional-scale-v1.xml fractional-scale-v1)
+mica_client_protocol(${WAYLAND_PROTOCOLS_DIR}/unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml
+    keyboard-shortcuts-inhibit-unstable-v1)
+
+# Shaders: GLSL -> SPIR-V during the build, included in the executable as a
+# list of numbers ("name.spv.inc", to put inside a uint32_t array).
+set(MICA_SHADER_DIR ${CMAKE_CURRENT_BINARY_DIR}/shaders)
+file(MAKE_DIRECTORY ${MICA_SHADER_DIR})
+set(MICA_SHADERS)
+foreach(shader quad.vert texture.frag rect.frag shadow.frag blur_down.frag blur_up.frag blur_mix.frag)
+    set(source ${CMAKE_CURRENT_SOURCE_DIR}/src/render/shaders/${shader})
+    set(output ${MICA_SHADER_DIR}/${shader}.spv.inc)
+    add_custom_command(
+        OUTPUT ${output}
+        COMMAND ${GLSLC} --target-env=vulkan1.4 -O -mfmt=num -o ${output} ${source}
+        DEPENDS ${source} ${CMAKE_CURRENT_SOURCE_DIR}/src/render/shaders/push.glsl
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/render/shaders/shape.glsl
+        COMMENT "Compiling shader ${shader}")
+    list(APPEND MICA_SHADERS ${output})
+endforeach()
+
+# The modules without wlroots or a GPU (pure logic, covered by the tests):
+# shared by the compositor and the tests.
+add_library(mica-pure STATIC
+    src/backlight_choice.c
+    src/brightness_model.c
+    src/buffer.c
+    src/color.c
+    src/config.c
+    src/cursor_config.c
+    src/desktop_conf.c
+    src/diagnostics.c
+    src/frame_clock.c
+    src/kde_config.c
+    src/geometry.c
+    src/icon_cache.c
+    src/incident.c
+    src/keymap_options.c
+    src/legacy_names.c
+    src/lock_keys.c
+    src/lock_state.c
+    src/motion.c
+    src/output_arrangement.c
+    src/output_config.c
+    src/output_key.c
+    src/path_security.c
+    src/security_policy.c
+    src/sun.c
+    src/supervisor_child.c
+    src/sync.c
+    src/util.c
+    src/x11_space.c)
+target_include_directories(mica-pure PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_definitions(mica-pure PUBLIC _GNU_SOURCE)
+target_compile_options(mica-pure PRIVATE -Wall -Wextra -Wno-unused-parameter)
+set_target_properties(mica-pure PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_link_libraries(mica-pure PUBLIC mica-alloc mica-shortcuts PkgConfig::XKBCOMMON)
+find_library(MATH_LIBRARY m)
+if(MATH_LIBRARY)
+    target_link_libraries(mica-pure PUBLIC ${MATH_LIBRARY})
+endif()
+
+# The compositor's objects, compiled once: the installed executable links
+# them, and so does the test build that counts allocations (below).
+add_library(mica-compositor-objects OBJECT
+    src/a11y.c
+    src/activation.c
+    src/capture_watch.c
+    src/error_screen.c
+    src/bindings.c
+    src/bluetooth.c
+    src/brightness.c
+    src/client_policy.c
+    src/command.c
+    src/decoration.c
+    src/focus.c
+    src/icons.c
+    src/input.c
+    src/interact.c
+    src/keyboard.c
+    src/layer.c
+    src/lock.c
+    src/main.c
+    src/nested.c
+    src/output.c
+    src/output_manager.c
+    src/output_preview.c
+    src/popup.c
+    src/polkit.c
+    src/process.c
+    src/server.c
+    src/session.c
+    src/shell.c
+    src/snap.c
+    src/snapshot.c
+    src/supervisor.c
+    src/supervisor_children.c
+    src/switcher.c
+    src/text.c
+    src/updates.c
+    src/view.c
+    src/workspace.c
+    src/x11_root.c
+    src/xwayland.c
+    src/render/allocator.c
+    src/render/formats.c
+    src/render/pass.c
+    src/render/pixel_buffer.c
+    src/render/renderer.c
+    src/render/wait_arrays.c
+    src/render/texture.c
+    src/render/vulkan.c
+    src/render/vulkan_allocator.c
+    src/scene/capture.c
+    src/scene/output_capture.c
+    src/scene/effects.c
+    src/scene/frame.c
+    src/scene/ready.c
+    src/scene/scene.c
+    src/scene/surface.c
+    ${MICA_SHADERS}
+    ${MICA_PROTOCOL_HEADERS}
+    ${MICA_CLIENT_PROTOCOL_SOURCES}
+    ${MICA_OWN_PROTOCOL_SOURCES})
+
+target_include_directories(mica-compositor-objects PRIVATE
+    ${MICA_GENERATED_DIR} ${MICA_SHADER_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_definitions(mica-compositor-objects PRIVATE WLR_USE_UNSTABLE
+    MICA_LIBEXECDIR="${CMAKE_INSTALL_FULL_LIBEXECDIR}")
+# With Vulkan, structs are initialized naming only the fields needed (the
+# others are zero): the warning about omitted fields would be noise.
+target_compile_options(mica-compositor-objects PRIVATE -Wall -Wextra -Wno-unused-parameter
+    -Wno-missing-field-initializers)
+set_target_properties(mica-compositor-objects PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+# Logind lock hints and initial lid state are best-effort.
+pkg_check_modules(MICA_COMPOSITOR_SYSTEMD IMPORTED_TARGET libsystemd)
+if(MICA_COMPOSITOR_SYSTEMD_FOUND)
+    target_compile_definitions(mica-compositor-objects PRIVATE MICA_HAVE_LOGIND=1)
+    target_link_libraries(mica-compositor-objects PUBLIC PkgConfig::MICA_COMPOSITOR_SYSTEMD)
+endif()
+
+target_link_libraries(mica-compositor-objects PUBLIC
+    mica-pure
+    PkgConfig::WLROOTS
+    PkgConfig::WAYLAND_SERVER
+    PkgConfig::WAYLAND_CLIENT
+    PkgConfig::XKBCOMMON
+    PkgConfig::PIXMAN
+    PkgConfig::LIBINPUT
+    PkgConfig::VULKAN
+    PkgConfig::GBM
+    PkgConfig::LIBDRM
+    PkgConfig::FONTS)
+if(XCB_FOUND)
+    target_link_libraries(mica-compositor-objects PUBLIC PkgConfig::XCB)
+endif()
+if(RSVG_FOUND)
+    target_link_libraries(mica-compositor-objects PUBLIC PkgConfig::RSVG)
+    target_compile_definitions(mica-compositor-objects PRIVATE MICA_HAVE_RSVG=1)
+else()
+    message(STATUS "librsvg not found: the title bar will have no icons")
+endif()
+
+add_executable(mica-compositor)
+target_link_libraries(mica-compositor PRIVATE mica-compositor-objects)
+
+install(TARGETS mica-compositor RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+# The compositor tests (ctest), without a GPU or wlroots: frame timing, curves,
+# sharpness geometry, color, sun, settings. They need GoogleTest (the gtest
+# package) and the test tools enabled.
+if(MICA_BUILD_TOOLS)
+    # The LD_PRELOAD test shims below are never instrumented. With ASan its
+    # runtime must come first in the initial library list, so a test's
+    # LD_PRELOAD becomes "<asan runtime>:<shim>"; ASan's interceptors then
+    # reach the shim as the next definition.
+    set(MICA_TEST_PRELOAD_PREFIX "")
+    set(MICA_TEST_ASAN OFF)
+    if(CMAKE_C_FLAGS MATCHES "-fsanitize=[^ ]*address")
+        set(MICA_TEST_ASAN ON)
+        foreach(runtime libasan.so libclang_rt.asan-x86_64.so)
+            execute_process(COMMAND ${CMAKE_C_COMPILER} -print-file-name=${runtime}
+                OUTPUT_VARIABLE asan_runtime OUTPUT_STRIP_TRAILING_WHITESPACE)
+            if(IS_ABSOLUTE "${asan_runtime}" AND EXISTS "${asan_runtime}")
+                set(MICA_TEST_PRELOAD_PREFIX "${asan_runtime}:")
+                break()
+            endif()
+        endforeach()
+    endif()
+    set(MICA_TEST_PRELOAD_PREFIX "${MICA_TEST_PRELOAD_PREFIX}" CACHE INTERNAL "ASan runtime before test shims")
+
+    # The helpers' entry points, wrapped by tests/alloc_count.c to count the
+    # calls of Mica's own code (docs/memory-allocation-policy.md, "Frame path").
+    set(MICA_ALLOC_COUNT_WRAP -Wl,--wrap=mica_alloc_at -Wl,--wrap=mica_grow_size_at
+        -Wl,--wrap=mica_grow_int_at -Wl,--wrap=mica_strdup_at -Wl,--wrap=mica_strndup_at
+        -Wl,--wrap=mica_asprintf_at)
+    # The same compositor, objects and all, with the counter: the functional
+    # frame-path test (tests/functional/test_frame_path.py) runs it. Never
+    # installed.
+    add_executable(mica-compositor-alloc-count tests/alloc_count.c)
+    target_link_libraries(mica-compositor-alloc-count PRIVATE mica-compositor-objects)
+    target_link_options(mica-compositor-alloc-count PRIVATE ${MICA_ALLOC_COUNT_WRAP})
+    target_compile_options(mica-compositor-alloc-count PRIVATE -Wall -Wextra -Werror)
+    set_target_properties(mica-compositor-alloc-count PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+
+    # LD_PRELOAD shim that makes one pixman region operation really fail
+    # (tests/functional/test_session.py, damage fallback).
+    add_library(mica-pixman-fail-preload MODULE tests/pixman_fail_preload.c)
+    target_link_libraries(mica-pixman-fail-preload PRIVATE PkgConfig::PIXMAN ${CMAKE_DL_LIBS})
+    target_compile_options(mica-pixman-fail-preload PRIVATE -Wall -Wextra -Werror -fno-sanitize=all)
+    set_target_properties(mica-pixman-fail-preload PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+
+    # LD_PRELOAD shim that makes getline fail partway through a chosen file,
+    # and the configuration-read test that runs under it.
+    add_library(mica-getline-fail-preload MODULE tests/getline_fail_preload.c)
+    target_link_libraries(mica-getline-fail-preload PRIVATE ${CMAKE_DL_LIBS})
+    target_compile_options(mica-getline-fail-preload PRIVATE -Wall -Wextra -Werror -fno-sanitize=all)
+    set_target_properties(mica-getline-fail-preload PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+    # sd-event sources that fail as with descriptors exhausted, for the
+    # daemons' tests (tests/updates, tests/bluetooth).
+    add_library(mica-sd-event-fail-preload MODULE tests/sd_event_fail_preload.c)
+    target_link_libraries(mica-sd-event-fail-preload PRIVATE ${CMAKE_DL_LIBS})
+    target_compile_options(mica-sd-event-fail-preload PRIVATE -Wall -Wextra -Werror -fno-sanitize=all)
+    set_target_properties(mica-sd-event-fail-preload PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+    # Supervisor libc failures and isolated command-event registration failure.
+    add_library(mica-libc-fail-preload MODULE tests/libc_fail_preload.c)
+    target_link_libraries(mica-libc-fail-preload PRIVATE ${CMAKE_DL_LIBS} PkgConfig::WAYLAND_SERVER)
+    target_compile_options(mica-libc-fail-preload PRIVATE -Wall -Wextra -Werror -fno-sanitize=all)
+    set_target_properties(mica-libc-fail-preload PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+    add_executable(mica-config-read-test tests/config_read_test.c)
+    target_link_libraries(mica-config-read-test PRIVATE mica-pure)
+    target_compile_options(mica-config-read-test PRIVATE -Wall -Wextra -Werror)
+    set_target_properties(mica-config-read-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+    add_dependencies(mica-config-read-test mica-getline-fail-preload)
+    # The ENOMEM case aborts in a child: flush its coverage.
+    if(CMAKE_C_FLAGS MATCHES "--coverage")
+        target_compile_definitions(mica-config-read-test PRIVATE MICA_TEST_COVERAGE)
+    endif()
+    add_test(NAME compositor.config-read COMMAND mica-config-read-test
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(compositor.config-read PROPERTIES
+        ENVIRONMENT "LD_PRELOAD=${MICA_TEST_PRELOAD_PREFIX}$<TARGET_FILE:mica-getline-fail-preload>")
+
+    # The icon cache's entry budget and least-recently-used eviction.
+    add_executable(mica-icon-cache-test tests/icon_cache_test.c)
+    target_link_libraries(mica-icon-cache-test PRIVATE mica-pure)
+    target_compile_options(mica-icon-cache-test PRIVATE -Wall -Wextra -Werror)
+    set_target_properties(mica-icon-cache-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+    add_test(NAME compositor.icon-cache COMMAND mica-icon-cache-test)
+
+    # The same budget through the icon loader, on an icon theme the test
+    # writes: icons.c itself, with librsvg when the compositor has it.
+    add_executable(mica-icons-test tests/icons_test.c src/icons.c)
+    target_link_libraries(mica-icons-test PRIVATE mica-pure PkgConfig::WLROOTS)
+    if(RSVG_FOUND)
+        target_link_libraries(mica-icons-test PRIVATE PkgConfig::RSVG)
+        target_compile_definitions(mica-icons-test PRIVATE MICA_HAVE_RSVG=1)
+    endif()
+    target_compile_options(mica-icons-test PRIVATE -Wall -Wextra -Werror)
+    set_target_properties(mica-icons-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+    add_test(NAME compositor.icons COMMAND mica-icons-test
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+
+    # The title text (text.c) against the renderer it replaced, on the Noto
+    # Sans subsets in tests/fonts: the old pixels kept, ink outside the line
+    # box, margins, the widths a title stays the same at, bitmap glyphs
+    # (docs/font-rendering-improvements.md).
+    add_executable(mica-text-test tests/text_test.c) # includes src/text.c
+    target_link_libraries(mica-text-test PRIVATE mica-pure PkgConfig::FONTS PkgConfig::WLROOTS)
+    target_compile_options(mica-text-test PRIVATE -Wall -Wextra -Werror)
+    set_target_properties(mica-text-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+    add_test(NAME compositor.text COMMAND mica-text-test ${CMAKE_CURRENT_SOURCE_DIR}/tests/fonts
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+
+    add_executable(mica-device-loss-policy-test tests/device_loss_policy_test.c)
+    target_include_directories(mica-device-loss-policy-test PRIVATE src)
+    set_target_properties(mica-device-loss-policy-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+    target_compile_options(mica-device-loss-policy-test PRIVATE -Wall -Wextra -Werror)
+    add_test(NAME compositor.device-loss-policy COMMAND mica-device-loss-policy-test)
+
+    # Run the production vkCreateDevice/mica_vulkan_create error path against
+    # deterministic entry-point stubs, without opening a GPU or Wayland session.
+    add_executable(mica-vulkan-device-init-test tests/vulkan_device_init_test.c src/render/formats.c)
+    target_include_directories(mica-vulkan-device-init-test PRIVATE src)
+    target_compile_definitions(mica-vulkan-device-init-test PRIVATE WLR_USE_UNSTABLE)
+    target_compile_options(mica-vulkan-device-init-test PRIVATE -ffunction-sections -fdata-sections
+        -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)
+    target_link_options(mica-vulkan-device-init-test PRIVATE -Wl,--gc-sections)
+    target_link_libraries(mica-vulkan-device-init-test PRIVATE mica-pure PkgConfig::VULKAN
+        PkgConfig::WLROOTS PkgConfig::WAYLAND_SERVER PkgConfig::LIBDRM)
+    set_target_properties(mica-vulkan-device-init-test PROPERTIES C_STANDARD 17
+        C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    add_test(NAME compositor.vulkan-device-init COMMAND mica-vulkan-device-init-test)
+
+    add_executable(mica-vulkan-allocator-test tests/vulkan_allocator_test.c src/render/formats.c)
+    target_include_directories(mica-vulkan-allocator-test PRIVATE src)
+    target_compile_definitions(mica-vulkan-allocator-test PRIVATE WLR_USE_UNSTABLE)
+    target_compile_options(mica-vulkan-allocator-test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+    target_link_libraries(mica-vulkan-allocator-test PRIVATE mica-pure PkgConfig::VULKAN
+        PkgConfig::WLROOTS PkgConfig::WAYLAND_SERVER PkgConfig::LIBDRM)
+    set_target_properties(mica-vulkan-allocator-test PROPERTIES C_STANDARD 17
+        C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    add_test(NAME compositor.vulkan-allocator COMMAND mica-vulkan-allocator-test)
+
+    # GPU-free policy test: verifies that the cursor-specific flags cannot
+    # leak into ordinary output/capture allocations.
+    add_executable(mica-cursor-policy-test tests/cursor_policy_test.c)
+    target_include_directories(mica-cursor-policy-test PRIVATE src)
+    target_compile_definitions(mica-cursor-policy-test PRIVATE WLR_USE_UNSTABLE)
+    target_link_libraries(mica-cursor-policy-test PRIVATE PkgConfig::GBM PkgConfig::LIBDRM PkgConfig::WLROOTS)
+    target_compile_options(mica-cursor-policy-test PRIVATE -Wall -Wextra -Werror)
+    set_target_properties(mica-cursor-policy-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+    add_test(NAME compositor.cursor-policy COMMAND mica-cursor-policy-test)
+
+    # Real focus selection and Unix socket framing, without a renderer/GPU.
+    add_executable(mica-shell-ipc-test tests/shell_ipc_test.c src/focus.c src/shell.c
+        ${MICA_PROTOCOL_HEADERS})
+    target_include_directories(mica-shell-ipc-test PRIVATE src ${MICA_GENERATED_DIR})
+    target_compile_definitions(mica-shell-ipc-test PRIVATE WLR_USE_UNSTABLE)
+    target_compile_options(mica-shell-ipc-test PRIVATE -ffunction-sections -fdata-sections
+        -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)
+    target_link_options(mica-shell-ipc-test PRIVATE -Wl,--gc-sections)
+    target_link_libraries(mica-shell-ipc-test PRIVATE mica-pure PkgConfig::WLROOTS
+        PkgConfig::WAYLAND_SERVER PkgConfig::VULKAN PkgConfig::LIBDRM PkgConfig::PIXMAN)
+    set_target_properties(mica-shell-ipc-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+    add_test(NAME compositor.shell-ipc COMMAND mica-shell-ipc-test)
+    set_tests_properties(compositor.shell-ipc PROPERTIES TIMEOUT 10)
+
+    # Exercise the actual display protocol and watchdog without Vulkan/DRM.
+    add_executable(mica-display-test-server
+        ${PROJECT_SOURCE_DIR}/settings/tests/display_server.c
+        src/output_manager.c src/output_preview.c ${MICA_OWN_PROTOCOL_SOURCES})
+    target_include_directories(mica-display-test-server PRIVATE src ${MICA_GENERATED_DIR})
+    target_compile_definitions(mica-display-test-server PRIVATE WLR_USE_UNSTABLE
+        MICA_OUTPUT_PREVIEW_TIMEOUT_MS=1200)
+    target_compile_options(mica-display-test-server PRIVATE -Wall -Wextra -Wno-unused-parameter)
+    target_link_options(mica-display-test-server PRIVATE -Wl,--wrap=wlr_output_test_state)
+    target_link_libraries(mica-display-test-server PRIVATE mica-pure PkgConfig::WLROOTS
+        PkgConfig::WAYLAND_SERVER)
+
+    # CPU scene comparison, using the actual private frame function. Discard
+    # unrelated rendering sections so these tools need no compositor or GPU.
+    set(MICA_SCENE_DIFF_REFERENCE "" CACHE FILEPATH
+        "Optional compatible frame.c from a prior revision, for scene-diff benchmarking")
+    set(diff_drivers mica-scene-diff-driver)
+    set(diff_targets mica-scene-diff-bench mica-scene-diff-test)
+    if(MICA_SCENE_DIFF_REFERENCE)
+        list(APPEND diff_drivers mica-scene-diff-reference-driver)
+        list(APPEND diff_targets mica-scene-diff-reference)
+    endif()
+    foreach(driver IN LISTS diff_drivers)
+        add_library(${driver} OBJECT tests/frame_diff_driver.c ${MICA_PROTOCOL_HEADERS})
+        target_include_directories(${driver} PRIVATE src ${MICA_GENERATED_DIR})
+        target_compile_definitions(${driver} PRIVATE WLR_USE_UNSTABLE)
+        target_compile_options(${driver} PRIVATE -ffunction-sections -fdata-sections
+            -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)
+        target_link_libraries(${driver} PRIVATE mica-pure PkgConfig::WLROOTS
+            PkgConfig::WAYLAND_SERVER PkgConfig::PIXMAN)
+        set_target_properties(${driver} PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    endforeach()
+    if(MICA_SCENE_DIFF_REFERENCE)
+        get_filename_component(diff_reference "${MICA_SCENE_DIFF_REFERENCE}" ABSOLUTE)
+        target_compile_definitions(mica-scene-diff-reference-driver PRIVATE MICA_FRAME_SOURCE="${diff_reference}")
+    endif()
+    foreach(target IN LISTS diff_targets)
+        set(driver mica-scene-diff-driver)
+        if(target STREQUAL "mica-scene-diff-reference")
+            set(driver mica-scene-diff-reference-driver)
+        endif()
+        add_executable(${target} tests/frame_diff_bench.c $<TARGET_OBJECTS:${driver}>)
+        target_include_directories(${target} PRIVATE src)
+        target_compile_definitions(${target} PRIVATE WLR_USE_UNSTABLE)
+        target_compile_options(${target} PRIVATE -Wall -Wextra)
+        target_link_options(${target} PRIVATE -Wl,--gc-sections)
+        target_link_libraries(${target} PRIVATE mica-pure PkgConfig::WLROOTS
+            PkgConfig::WAYLAND_SERVER PkgConfig::PIXMAN)
+        set_target_properties(${target} PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    endforeach()
+    target_compile_definitions(mica-scene-diff-test PRIVATE MICA_DIFF_ALLOCATION_TEST)
+
+    # The frame path's damage fallback on the CPU, with real pixman failures
+    # (the test's own malloc). Not with ASan, whose allocator it would replace.
+    if(NOT MICA_TEST_ASAN)
+        add_executable(mica-damage-fallback-test tests/damage_fallback_test.c ${MICA_PROTOCOL_HEADERS})
+        target_include_directories(mica-damage-fallback-test PRIVATE src ${MICA_GENERATED_DIR}
+            ${PROJECT_SOURCE_DIR}/common/tests)
+        target_compile_definitions(mica-damage-fallback-test PRIVATE WLR_USE_UNSTABLE)
+        target_compile_options(mica-damage-fallback-test PRIVATE -ffunction-sections -fdata-sections
+            -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-unused-function)
+        target_link_options(mica-damage-fallback-test PRIVATE -Wl,--gc-sections)
+        target_link_libraries(mica-damage-fallback-test PRIVATE mica-pure PkgConfig::WLROOTS
+            PkgConfig::WAYLAND_SERVER PkgConfig::PIXMAN)
+        set_target_properties(mica-damage-fallback-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON
+            C_EXTENSIONS OFF)
+        add_test(NAME compositor.damage-fallback COMMAND mica-damage-fallback-test)
+        set_tests_properties(compositor.damage-fallback PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+    target_link_options(mica-scene-diff-test PRIVATE -Wl,--wrap=calloc -Wl,--wrap=realloc -Wl,--wrap=free)
+    add_test(NAME compositor.scene-diff COMMAND mica-scene-diff-test --test)
+
+    # The locker recovery state machine must be exercised on CPU-only CI.
+    add_executable(mica-lock-retry-test tests/lock_retry_policy_test.c)
+    target_include_directories(mica-lock-retry-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    set_target_properties(mica-lock-retry-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+    target_compile_options(mica-lock-retry-test PRIVATE -Wall -Wextra -Werror)
+    add_test(NAME compositor.lock-retry-policy COMMAND mica-lock-retry-test)
+
+    # CPU-only Vulkan wait-array tests: force failure of either realloc and
+    # verify independent capacities and steady-state allocation reuse.
+    add_executable(mica-wait-arrays-oom-test
+        tests/wait_arrays_oom_test.c src/render/wait_arrays.c)
+    target_include_directories(mica-wait-arrays-oom-test PRIVATE src)
+    target_compile_options(mica-wait-arrays-oom-test PRIVATE -Wall -Wextra -Werror)
+    target_link_options(mica-wait-arrays-oom-test PRIVATE -Wl,--wrap=realloc)
+    target_link_libraries(mica-wait-arrays-oom-test PRIVATE mica-pure PkgConfig::VULKAN)
+    set_target_properties(mica-wait-arrays-oom-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+    add_test(NAME compositor.wait-arrays-oom COMMAND mica-wait-arrays-oom-test)
+
+    # Production readback helpers: packed alpha, untouched padding and Vulkan
+    # allocation/map failures, with Vulkan entry points stubbed instead of a GPU.
+    add_executable(mica-readback-test tests/readback_test.c src/render/formats.c
+        src/render/wait_arrays.c ${MICA_SHADERS})
+    target_include_directories(mica-readback-test PRIVATE src ${MICA_SHADER_DIR} ${MICA_GENERATED_DIR})
+    target_compile_definitions(mica-readback-test PRIVATE WLR_USE_UNSTABLE _POSIX_C_SOURCE=200809L)
+    target_compile_options(mica-readback-test PRIVATE -ffunction-sections -fdata-sections
+        -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)
+    target_link_options(mica-readback-test PRIVATE -Wl,--gc-sections)
+    target_link_libraries(mica-readback-test PRIVATE mica-pure PkgConfig::WLROOTS
+        PkgConfig::VULKAN PkgConfig::WAYLAND_SERVER PkgConfig::LIBDRM PkgConfig::PIXMAN)
+    set_target_properties(mica-readback-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    add_test(NAME compositor.readback COMMAND mica-readback-test)
+
+    # The frame path's drawing without a GPU: the production pass, renderer and
+    # texture code with Vulkan stubbed, counting the helpers' calls
+    # (docs/memory-allocation-policy.md, "Frame path"). libvulkan is not
+    # linked, so an entry point without its stub fails at link time instead
+    # of reaching the real loader with fake handles.
+    add_executable(mica-frame-path-test tests/frame_path_test.c tests/alloc_count.c src/render/formats.c
+        src/render/wait_arrays.c ${MICA_SHADERS})
+    target_include_directories(mica-frame-path-test PRIVATE src tests ${MICA_SHADER_DIR} ${MICA_GENERATED_DIR}
+        ${VULKAN_INCLUDE_DIRS})
+    target_compile_definitions(mica-frame-path-test PRIVATE WLR_USE_UNSTABLE _GNU_SOURCE)
+    target_compile_options(mica-frame-path-test PRIVATE -ffunction-sections -fdata-sections
+        -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)
+    target_link_options(mica-frame-path-test PRIVATE -Wl,--gc-sections ${MICA_ALLOC_COUNT_WRAP})
+    target_link_libraries(mica-frame-path-test PRIVATE mica-pure PkgConfig::WLROOTS
+        PkgConfig::WAYLAND_SERVER PkgConfig::LIBDRM PkgConfig::PIXMAN)
+    set_target_properties(mica-frame-path-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    add_test(NAME compositor.frame-path COMMAND mica-frame-path-test)
+
+    # Shared-memory uploads under the staging budget, the deferred uploads'
+    # atomic switch and progress, and the image-extent cap: the production
+    # renderer, texture and pass code on a fake device that runs the copies
+    # and draws in memory (docs/memory-allocation-policy.md, point 6).
+    add_executable(mica-upload-test tests/upload_test.c tests/alloc_count.c src/render/formats.c
+        src/render/wait_arrays.c ${MICA_SHADERS})
+    target_include_directories(mica-upload-test PRIVATE src tests ${MICA_SHADER_DIR} ${MICA_GENERATED_DIR}
+        ${VULKAN_INCLUDE_DIRS})
+    target_compile_definitions(mica-upload-test PRIVATE WLR_USE_UNSTABLE _GNU_SOURCE)
+    target_compile_options(mica-upload-test PRIVATE -ffunction-sections -fdata-sections
+        -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)
+    target_link_options(mica-upload-test PRIVATE -Wl,--gc-sections ${MICA_ALLOC_COUNT_WRAP})
+    target_link_libraries(mica-upload-test PRIVATE mica-pure PkgConfig::WLROOTS
+        PkgConfig::WAYLAND_SERVER PkgConfig::LIBDRM PkgConfig::PIXMAN)
+    set_target_properties(mica-upload-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    add_test(NAME compositor.upload-staging COMMAND mica-upload-test)
+
+    # Real output-source damage/idle policy with GPU work replaced by terminal
+    # frame notifications; no private wlroots session state is accessed.
+    add_executable(mica-capture-damage-test tests/capture_damage_test.c ${MICA_OWN_PROTOCOL_SOURCES})
+    target_include_directories(mica-capture-damage-test PRIVATE src ${MICA_GENERATED_DIR})
+    target_compile_definitions(mica-capture-damage-test PRIVATE WLR_USE_UNSTABLE _POSIX_C_SOURCE=200809L)
+    target_compile_options(mica-capture-damage-test PRIVATE -ffunction-sections -fdata-sections
+        -Wall -Wextra -Wno-unused-parameter)
+    target_link_options(mica-capture-damage-test PRIVATE -Wl,--gc-sections)
+    target_link_libraries(mica-capture-damage-test PRIVATE mica-alloc PkgConfig::WLROOTS
+        PkgConfig::WAYLAND_SERVER PkgConfig::LIBDRM PkgConfig::PIXMAN PkgConfig::VULKAN m)
+    set_target_properties(mica-capture-damage-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    add_test(NAME compositor.capture-damage COMMAND mica-capture-damage-test)
+
+    # Linux /proc enumeration and SIGTERM/SIGKILL child cleanup, no GPU.
+    add_executable(mica-supervisor-children-test
+        tests/supervisor_children_test.c src/supervisor_children.c)
+    target_include_directories(mica-supervisor-children-test PRIVATE src)
+    target_compile_definitions(mica-supervisor-children-test PRIVATE _GNU_SOURCE)
+    target_compile_options(mica-supervisor-children-test PRIVATE -Wall -Wextra -Werror)
+    set_target_properties(mica-supervisor-children-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+    add_test(NAME compositor.supervisor-children COMMAND mica-supervisor-children-test)
+
+    # Xwayland's own xdg-output: the global filter, the outputs in pixels and
+    # their updates, with headless wlroots outputs and two clients, no GPU.
+    set(xdg_output_client ${MICA_GENERATED_DIR}/xdg-output-unstable-v1-client-protocol.h)
+    add_custom_command(
+        OUTPUT ${xdg_output_client}
+        COMMAND ${WAYLAND_SCANNER} client-header
+            ${WAYLAND_PROTOCOLS_DIR}/unstable/xdg-output/xdg-output-unstable-v1.xml ${xdg_output_client}
+        DEPENDS ${WAYLAND_PROTOCOLS_DIR}/unstable/xdg-output/xdg-output-unstable-v1.xml
+        COMMENT "Generating xdg-output-unstable-v1-client-protocol.h")
+    add_executable(mica-x11-root-test tests/x11_root_test.c src/x11_root.c ${MICA_OWN_PROTOCOL_SOURCES}
+        ${MICA_PROTOCOL_HEADERS} ${xdg_output_client})
+    target_include_directories(mica-x11-root-test PRIVATE src ${MICA_GENERATED_DIR})
+    target_compile_definitions(mica-x11-root-test PRIVATE WLR_USE_UNSTABLE _POSIX_C_SOURCE=200809L)
+    target_compile_options(mica-x11-root-test PRIVATE -Wall -Wextra -Wno-unused-parameter
+        -Wno-missing-field-initializers)
+    target_link_libraries(mica-x11-root-test PRIVATE mica-pure PkgConfig::WLROOTS PkgConfig::WAYLAND_SERVER
+        PkgConfig::WAYLAND_CLIENT PkgConfig::PIXMAN)
+    set_target_properties(mica-x11-root-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    add_test(NAME compositor.x11-root COMMAND mica-x11-root-test)
+
+    # App activation over real Wayland sockets with wlroots' token/serial
+    # validation; focus effects are observed without rendering or a GPU.
+    set(activation_xml ${WAYLAND_PROTOCOLS_DIR}/staging/xdg-activation/xdg-activation-v1.xml)
+    set(activation_client ${MICA_GENERATED_DIR}/xdg-activation-v1-client-protocol.h)
+    set(activation_code ${MICA_GENERATED_DIR}/xdg-activation-v1-client-protocol.c)
+    add_custom_command(OUTPUT ${activation_client} ${activation_code}
+        COMMAND ${WAYLAND_SCANNER} client-header ${activation_xml} ${activation_client}
+        COMMAND ${WAYLAND_SCANNER} private-code ${activation_xml} ${activation_code}
+        DEPENDS ${activation_xml})
+    add_executable(mica-activation-test tests/activation_test.c src/activation.c ${activation_client}
+        ${activation_code} ${MICA_PROTOCOL_HEADERS})
+    target_include_directories(mica-activation-test PRIVATE src ${MICA_GENERATED_DIR})
+    target_compile_definitions(mica-activation-test PRIVATE WLR_USE_UNSTABLE _GNU_SOURCE)
+    target_compile_options(mica-activation-test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+    target_link_libraries(mica-activation-test PRIVATE mica-alloc PkgConfig::WLROOTS
+        PkgConfig::WAYLAND_SERVER PkgConfig::WAYLAND_CLIENT)
+    set_target_properties(mica-activation-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    add_test(NAME compositor.activation COMMAND mica-activation-test)
+    set_tests_properties(compositor.activation PROPERTIES TIMEOUT 10)
+
+    # Who captures the screen (capture_watch.c, docs/screen-sharing.md): wlroots'
+    # capture managers, a headless output drawn by pixman, clients in this
+    # process and a clock the test moves; no GPU.
+    set(capture_watch_clients)
+    foreach(protocol
+            staging/ext-foreign-toplevel-list/ext-foreign-toplevel-list-v1
+            staging/ext-image-capture-source/ext-image-capture-source-v1
+            staging/ext-image-copy-capture/ext-image-copy-capture-v1)
+        get_filename_component(name ${protocol} NAME)
+        set(header ${MICA_GENERATED_DIR}/${name}-client-protocol.h)
+        add_custom_command(OUTPUT ${header}
+            COMMAND ${WAYLAND_SCANNER} client-header ${WAYLAND_PROTOCOLS_DIR}/${protocol}.xml ${header}
+            DEPENDS ${WAYLAND_PROTOCOLS_DIR}/${protocol}.xml
+            COMMENT "Generating ${name}-client-protocol.h")
+        list(APPEND capture_watch_clients ${header})
+    endforeach()
+    # Not among Mica's own protocols: their interface code too.
+    foreach(protocol
+            ${WAYLAND_PROTOCOLS_DIR}/staging/ext-image-copy-capture/ext-image-copy-capture-v1.xml
+            ${PROJECT_SOURCE_DIR}/protocols/wlr-screencopy-unstable-v1.xml)
+        get_filename_component(name ${protocol} NAME_WE)
+        set(code ${MICA_GENERATED_DIR}/${name}-client-protocol.c)
+        add_custom_command(OUTPUT ${code}
+            COMMAND ${WAYLAND_SCANNER} private-code ${protocol} ${code}
+            DEPENDS ${protocol}
+            COMMENT "Generating ${name}-client-protocol.c")
+        list(APPEND capture_watch_clients ${code})
+    endforeach()
+    set(screencopy_client ${MICA_GENERATED_DIR}/wlr-screencopy-unstable-v1-client-protocol.h)
+    add_custom_command(OUTPUT ${screencopy_client}
+        COMMAND ${WAYLAND_SCANNER} client-header ${PROJECT_SOURCE_DIR}/protocols/wlr-screencopy-unstable-v1.xml
+            ${screencopy_client}
+        DEPENDS ${PROJECT_SOURCE_DIR}/protocols/wlr-screencopy-unstable-v1.xml
+        COMMENT "Generating wlr-screencopy-unstable-v1-client-protocol.h")
+    add_executable(mica-capture-watch-test tests/capture_watch_test.c src/capture_watch.c src/buffer.c
+        ${MICA_OWN_PROTOCOL_SOURCES} ${MICA_PROTOCOL_HEADERS} ${capture_watch_clients} ${screencopy_client})
+    target_include_directories(mica-capture-watch-test PRIVATE src ${MICA_GENERATED_DIR})
+    target_compile_definitions(mica-capture-watch-test PRIVATE WLR_USE_UNSTABLE _GNU_SOURCE)
+    target_compile_options(mica-capture-watch-test PRIVATE -Wall -Wextra -Wno-unused-parameter
+        -Wno-missing-field-initializers)
+    target_link_libraries(mica-capture-watch-test PRIVATE mica-alloc PkgConfig::WLROOTS PkgConfig::WAYLAND_SERVER
+        PkgConfig::WAYLAND_CLIENT PkgConfig::PIXMAN)
+    set_target_properties(mica-capture-watch-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+    add_test(NAME compositor.capture-watch COMMAND mica-capture-watch-test)
+
+    # Pull the production objects used by this fixture, leaving the compositor's
+    # main entry point in the archive. No graphics device is initialized.
+    add_library(mica-compositor-test-core STATIC)
+    target_link_libraries(mica-compositor-test-core PRIVATE mica-compositor-objects)
+    add_executable(mica-command-socket-test tests/command_socket_test.c)
+    target_include_directories(mica-command-socket-test PRIVATE src ${MICA_GENERATED_DIR})
+    target_compile_definitions(mica-command-socket-test PRIVATE WLR_USE_UNSTABLE)
+    target_compile_options(mica-command-socket-test PRIVATE -Wall -Wextra -Werror)
+    target_link_libraries(mica-command-socket-test PRIVATE mica-compositor-test-core mica-pure
+        PkgConfig::WLROOTS PkgConfig::WAYLAND_SERVER PkgConfig::PIXMAN)
+    target_link_options(mica-command-socket-test PRIVATE -Wl,--wrap=fopen -Wl,--wrap=accept4)
+    add_test(NAME compositor.command-socket COMMAND mica-command-socket-test)
+    set_tests_properties(compositor.command-socket PROPERTIES TIMEOUT 30)
+
+    add_executable(mica-lock-launcher-test tests/lock_launcher_test.c)
+    target_include_directories(mica-lock-launcher-test PRIVATE src ${MICA_GENERATED_DIR})
+    target_compile_definitions(mica-lock-launcher-test PRIVATE WLR_USE_UNSTABLE)
+    target_link_libraries(mica-lock-launcher-test PRIVATE mica-compositor-test-core mica-pure
+        PkgConfig::WLROOTS PkgConfig::WAYLAND_SERVER PkgConfig::PIXMAN)
+    add_test(NAME compositor.lock-launcher COMMAND mica-lock-launcher-test)
+    set_tests_properties(compositor.lock-launcher PROPERTIES TIMEOUT 15)
+
+    # The compositor's children on a real event loop, no GPU: an exit reaches
+    # its callback, and a child that can't be watched is reaped.
+    add_executable(mica-process-test tests/process_test.c src/process.c)
+    target_include_directories(mica-process-test PRIVATE src)
+    target_compile_definitions(mica-process-test PRIVATE MICA_LIBEXECDIR="${CMAKE_INSTALL_FULL_LIBEXECDIR}")
+    target_compile_options(mica-process-test PRIVATE -Wall -Wextra -Wno-unused-parameter -Werror)
+    target_link_libraries(mica-process-test PRIVATE mica-pure PkgConfig::WLROOTS PkgConfig::WAYLAND_SERVER)
+    set_target_properties(mica-process-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+    add_test(NAME compositor.process COMMAND mica-process-test)
+    set_tests_properties(compositor.process PROPERTIES TIMEOUT 30)
+
+    if(MICA_COMPOSITOR_SYSTEMD_FOUND)
+        add_executable(mica-bluetooth-hint-test tests/bluetooth_hint_test.c src/bluetooth.c)
+        target_include_directories(mica-bluetooth-hint-test PRIVATE src ${MICA_GENERATED_DIR})
+        target_compile_definitions(mica-bluetooth-hint-test PRIVATE WLR_USE_UNSTABLE MICA_HAVE_LOGIND=1)
+        target_link_libraries(mica-bluetooth-hint-test PRIVATE mica-pure PkgConfig::WLROOTS
+            PkgConfig::WAYLAND_SERVER PkgConfig::PIXMAN PkgConfig::MICA_COMPOSITOR_SYSTEMD)
+        target_link_options(mica-bluetooth-hint-test PRIVATE -Wl,--wrap=sd_bus_process)
+        add_test(NAME compositor.bluetooth-hint
+            COMMAND ${Python3_EXECUTABLE} -c
+                "import subprocess, sys
+from harness import PrivateBus
+with PrivateBus() as bus: subprocess.run([sys.argv[1], bus.address], check=True, timeout=10)"
+                $<TARGET_FILE:mica-bluetooth-hint-test>
+            WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}/tests/functional)
+        set_tests_properties(compositor.bluetooth-hint PROPERTIES TIMEOUT 20)
+    endif()
+
+    # Which mica-update-daemon the compositor starts, if any.
+    add_executable(mica-updates-start-test tests/updates_start_test.c src/updates.c)
+    target_include_directories(mica-updates-start-test PRIVATE src ${MICA_GENERATED_DIR})
+    target_compile_definitions(mica-updates-start-test PRIVATE WLR_USE_UNSTABLE _POSIX_C_SOURCE=200809L)
+    target_compile_options(mica-updates-start-test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+    target_link_libraries(mica-updates-start-test PRIVATE PkgConfig::WLROOTS PkgConfig::WAYLAND_SERVER
+        PkgConfig::PIXMAN)
+    set_target_properties(mica-updates-start-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    add_test(NAME compositor.updates-start COMMAND mica-updates-start-test)
+
+    find_package(GTest)
+    if(GTest_FOUND)
+        add_executable(mica-compositor-tests
+            tests/backlight_choice_test.cpp
+            tests/brightness_model_test.cpp
+            tests/frame_clock_test.cpp
+            tests/motion_test.cpp
+            tests/geometry_test.cpp
+            tests/color_sun_test.cpp
+            tests/settings_test.cpp
+            tests/output_arrangement_test.cpp
+            tests/output_config_test.cpp
+            tests/output_key_test.cpp
+            tests/path_security_test.cpp
+            tests/incident_test.cpp
+            tests/security_policy_test.cpp
+            tests/lock_state_test.cpp
+            tests/supervisor_child_test.cpp
+            tests/diagnostics_test.cpp
+            tests/super_numbers_test.cpp
+            tests/cursor_config_test.cpp
+            tests/kde_config_test.cpp
+            tests/shortcuts_test.cpp
+            tests/keymap_options_test.cpp
+            tests/lock_keys_test.cpp
+            tests/sync_test.cpp
+            tests/buffer_test.cpp
+            tests/x11_space_test.cpp)
+        target_compile_options(mica-compositor-tests PRIVATE -Wall -Wextra)
+        target_include_directories(mica-compositor-tests PRIVATE ${PROJECT_SOURCE_DIR}/common/tests)
+        target_compile_definitions(mica-compositor-tests PRIVATE
+            MICA_TEST_PRIVATE_DIR="${CMAKE_CURRENT_BINARY_DIR}/test-fixtures"
+            MICA_DOCS_DIR="${PROJECT_SOURCE_DIR}/docs")
+        target_link_libraries(mica-compositor-tests PRIVATE mica-pure GTest::gtest_main)
+        include(GoogleTest)
+        gtest_discover_tests(mica-compositor-tests TEST_PREFIX "compositor.")
+    else()
+        message(STATUS "GoogleTest not found: no compositor tests (package gtest)")
+    endif()
+endif()

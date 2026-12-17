@@ -1,0 +1,212 @@
+// SPDX-FileCopyrightText: 2026 Brando Giuffrida
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#ifndef MICA_INPUT_H
+#define MICA_INPUT_H
+
+// The seat and input devices, like Windows 11:
+//
+// - mouse: speed, "Enhance pointer precision" (acceleration), primary
+//   button, lines per wheel notch;
+// - touchpad: on or off (also only while a mouse is plugged in), speed, tap
+//   to click (two fingers: right button), scroll direction, no accidental
+//   touches while typing;
+// - three- and four-finger gestures: up for Task View, down for the desktop,
+//   sideways to switch app (Alt+Tab, following the fingers) or virtual
+//   desktop. Other gestures (pinch, swipes that aren't ours) go to the apps
+//   (pointer-gestures);
+// - games and apps that want the mouse to themselves: relative motion
+//   (relative-pointer) and a pointer locked or confined to the window
+//   (pointer-constraints); a focused app can keep the shortcuts to itself
+//   (keyboard-shortcuts-inhibit: virtual machines, remote desktop);
+// - clipboard, drag between apps (with the icon following the cursor),
+//   cursor shape asked by name.
+//
+// The choices are in mica.conf; MICA_NATURAL_SCROLL=0 wins over the
+// direction. Keyboards are in keyboard.h. Creates the server's seat and
+// cursor.
+
+#include <stdbool.h>
+#include <stdint.h>
+#include <wayland-server-core.h>
+
+#include "cursor_config.h"
+#include "lock_keys.h"
+#include "shortcuts.h"
+#include "super_numbers.h"
+
+struct mica_server;
+struct mica_tree;
+struct mica_surface_node;
+struct wlr_pointer_constraint_v1;
+struct wlr_pointer_constraints_v1;
+struct wlr_pointer_gestures_v1;
+struct wlr_relative_pointer_manager_v1;
+struct wlr_keyboard_shortcuts_inhibit_manager_v1;
+struct wlr_surface;
+
+enum mica_swipe_action {
+    MICA_SWIPE_NONE,
+    MICA_SWIPE_APP, // sideways: switch app (Alt+Tab)
+    MICA_SWIPE_DESKTOP, // sideways: switch virtual desktop
+    MICA_SWIPE_OTHER, // an unknown value in mica.conf: only up and down
+};
+
+// An icon dragged between apps: follows the cursor, offset as the app asks.
+struct mica_drag_icon {
+    struct mica_input *input;
+    struct wlr_surface *surface;
+    struct mica_tree *tree;
+    struct mica_surface_node *node;
+    double dx;
+    double dy;
+    struct wl_listener commit;
+    struct wl_listener destroy;
+};
+
+// A custom shortcut's combination (common/shortcuts/custom.h).
+struct mica_custom_shortcut {
+    struct mica_combo combo;
+    char text[128];
+};
+
+struct mica_input {
+    struct mica_server *server;
+    struct wl_list pointers; // mica_pointer.link
+    struct wl_list lid_switches;
+    struct wl_list keyboards; // mica_keyboard.link
+
+    // From mica.conf.
+    double wheel_factor; // lines per notch / 3
+    enum mica_swipe_action three_fingers;
+    enum mica_swipe_action four_fingers;
+
+    // The multi-finger swipe in progress: ours (an action) or the app's.
+    struct {
+        bool ours;
+        enum mica_swipe_action action;
+        int fingers;
+        double dx;
+        double dy;
+        int steps; // "switch app" steps already taken
+    } swipe;
+
+    // Super pressed and released alone: opens the Start menu, unless
+    // super-opens-start=no (docs/keyboard.md §10). The taskbar numbers
+    // while Super is held follow super_tap either way.
+    bool super_tap;
+    bool super_opens_start;
+    enum mica_super_numbers super_numbers;
+    struct wl_event_source *super_timer;
+    struct mica_keyboard *super_keyboard;
+    bool super_hints_visible;
+    // The layout written to the log last time (keyboard.c): only changes are
+    // logged.
+    char keymap_logged[1024];
+
+    // Caps Lock and Num Lock, the seat's (keyboard.c, docs/keyboard.md §8.1):
+    // every physical keyboard follows them. Known once the first physical
+    // keyboard has appeared and taken Num Lock's startup state (§7).
+    bool locks_known;
+    bool caps_locked;
+    bool num_locked;
+    enum mica_numlock numlock; // numlock= in mica.conf
+    bool caps_lock_osd; // caps-lock-osd= in mica.conf (§8.3)
+    // The user's custom shortcuts (shortcuts.conf, docs/keyboard.md §9.5):
+    // their combinations only, and each one's normalized text for the shell.
+    struct mica_custom_shortcut *custom;
+    size_t custom_count;
+    size_t custom_capacity;
+    // Num Lock's state to keep for numlock=last, written a second after the
+    // last change and at exit.
+    struct wl_event_source *numlock_timer;
+    bool numlock_unsaved;
+
+    // Implicit grab, as Wayland wants: while a button is held, the pointer
+    // stays with the surface it was pressed on (even outside it, even on
+    // another output), which so gets the release too.
+    struct {
+        struct wlr_surface *surface;
+        double origin_x; // where its origin is in the layout
+        double origin_y;
+    } implicit_grab;
+
+    struct mica_drag_icon *drag_icon;
+
+    struct wlr_pointer_gestures_v1 *gestures;
+    struct wlr_relative_pointer_manager_v1 *relative_pointers;
+    struct wlr_pointer_constraints_v1 *pointer_constraints;
+    struct wlr_pointer_constraint_v1 *active_constraint;
+    struct wlr_keyboard_shortcuts_inhibit_manager_v1 *shortcuts_inhibit;
+    struct wl_event_source *paste_timer;
+    const char *cursor_name; // the theme cursor shown (a static name); NULL: an app's surface, or none
+    struct mica_cursor_config cursor; // the theme and size loaded (cursor_config.h)
+
+    struct wl_listener new_input;
+    struct wl_listener new_virtual_pointer;
+    struct wl_listener new_virtual_keyboard;
+    struct wl_listener new_constraint;
+    struct wl_listener new_inhibitor;
+    struct wl_listener request_set_shape;
+    struct wl_listener request_set_cursor;
+    struct wl_listener request_set_selection;
+    struct wl_listener request_set_primary_selection;
+    struct wl_listener request_start_drag;
+    struct wl_listener start_drag;
+    struct wl_listener motion;
+    struct wl_listener motion_absolute;
+    struct wl_listener button;
+    struct wl_listener axis;
+    struct wl_listener frame;
+    struct wl_listener swipe_begin;
+    struct wl_listener swipe_update;
+    struct wl_listener swipe_end;
+    struct wl_listener pinch_begin;
+    struct wl_listener pinch_update;
+    struct wl_listener pinch_end;
+    struct wl_listener hold_begin;
+    struct wl_listener hold_end;
+};
+
+// Creates the seat, cursor and input protocols. MICA_DEBUG_INPUT=1 enables
+// virtual mice and keyboards (for tests: they let any program fake input).
+struct mica_input *mica_input_create(struct mica_server *server);
+// Before destroying cursor, backend and display.
+void mica_input_destroy(struct mica_input *input);
+
+// Rereads mica.conf ("reload-config"): keyboard layouts and repeat, mice and
+// touchpads.
+void mica_input_reload(struct mica_input *input);
+// "reload-cursor" (Settings): kcminputrc read again, the pointer in its
+// theme and size at once, the cursor shown included.
+void mica_input_reload_cursor(struct mica_input *input);
+// The pointer's image: a cursor of the theme by name, or an app's surface
+// (NULL hides the pointer). Every change goes through these two, so that a
+// new theme knows what wlr_cursor still holds.
+void mica_input_set_cursor_name(struct mica_server *server, const char *name);
+// The pointer's theme and size, as last loaded (for X11 apps and the
+// session's environment).
+const struct mica_cursor_config *mica_input_cursor(const struct mica_input *input);
+void mica_input_set_cursor_surface(struct mica_server *server, struct wlr_surface *surface, int32_t x, int32_t y);
+
+void mica_input_hide_super_hints(struct mica_input *input);
+bool mica_input_has_touchpad(const struct mica_input *input);
+// The focused app keeps the shortcuts to itself.
+bool mica_input_shortcuts_inhibited(const struct mica_input *input);
+
+// The pointer is on `surface` (NULL: none): its constraint, if any, becomes
+// active.
+void mica_input_constrain(struct mica_input *input, struct wlr_surface *surface);
+// The keyboard to this surface (also to an X11 menu that asks), with the keys
+// and modifiers held now.
+void mica_input_keyboard_enter(struct mica_input *input, struct wlr_surface *surface);
+
+// The drag icon where the cursor is.
+void mica_input_update_drag_icon(struct mica_input *input);
+
+// Win+V: pastes into the focused app what the shell has just put on the
+// clipboard (Ctrl+V, Ctrl+Shift+V in terminals), a moment after the panel
+// closed.
+void mica_input_paste(struct mica_input *input);
+
+#endif

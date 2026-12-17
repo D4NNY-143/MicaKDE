@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Mica contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+# TEMPORARY until Mica Secrets is available.
+
+[Unit]
+Description=Mica temporary GNOME Keyring compatibility
+PartOf=mica-session.target
+ConditionFileIsExecutable=/usr/bin/gnome-keyring-daemon
+
+[Service]
+Type=simple
+# --start reuses and initializes the daemon PAM may already have unlocked.
+ExecStart=/usr/bin/gnome-keyring-daemon --start --foreground --components=secrets
+Slice=session.slice

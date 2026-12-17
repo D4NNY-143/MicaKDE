@@ -1,0 +1,789 @@
+# SPDX-FileCopyrightText: 2026 Brando Giuffrida
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Automatic build on every push, in an Arch Linux container (the wlroots
+# and Qt versions Mica uses are Arch's).
+#
+# - build: the whole project, test tools included, and the tests (ctest):
+#   the compositor's (FrameClock, geometry, color...), the Explorer's, the
+#   .desktop and default app ones. The functional and sharpness tests
+#   (tests/functional) are reported as skipped here: the renderer wants a GPU
+#   with a DRM node, which GitHub runners don't have.
+# - package: PRs, main pushes and manual runs (including test branches),
+#   built with the PKGBUILD,
+#   downloadable from the run's page (Artifacts) and installable with
+#   sudo pacman -U.
+
+name: Build
+
+on:
+  push:
+    branches: [main, 'release/**']
+    # rehearsal/v0.x.y runs the same Beta pipeline and publishes a draft
+    # (docs/release-automation.md §4).
+    tags: ['v0.*', 'rehearsal/v0.*']
+  pull_request:
+  workflow_dispatch:
+
+# A new push on the same branch stops the previous build.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DEPENDENCIES: >-
+    base-devel git cmake ccache shaderc vulkan-headers vulkan-icd-loader gtest python
+    wayland wayland-protocols wlroots0.20 libxkbcommon pixman libinput libdrm
+    mesa freetype2 harfbuzz fontconfig librsvg cairo zlib pam polkit
+    qt6-base qt6-declarative qt6-svg qt6-wayland qt6-tools qt6-multimedia layer-shell-qt
+    hicolor-icon-theme shared-mime-info xorg-xwayland pipewire wireplumber systemd-libs
+
+jobs:
+  changes:
+    name: Detect source changes
+    runs-on: ubuntu-latest
+    outputs:
+      heavy: ${{ steps.detect.outputs.heavy }}
+      # The Beta version a v0.x.y or rehearsal/v0.x.y tag builds; empty for
+      # Experimental. Jobs read it instead of matching the ref themselves.
+      beta_version: ${{ steps.release.outputs.beta_version }}
+      # true for rehearsal/v0.x.y: the same jobs, but the release is a draft.
+      rehearsal: ${{ steps.release.outputs.rehearsal }}
+    steps:
+      - name: Derive the Beta version from a release or rehearsal tag
+        id: release
+        shell: bash
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          tag='' rehearsal=false
+          case "$REF" in
+            refs/tags/rehearsal/*) tag=${REF#refs/tags/rehearsal/} rehearsal=true ;;
+            refs/tags/*) tag=${REF#refs/tags/} ;;
+          esac
+          if [ -n "$tag" ] && [[ ! "$tag" =~ ^v0\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Not a numbered Beta tag: $REF"; exit 1
+          fi
+          echo "beta_version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "rehearsal=$rehearsal" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      # The notes come from CHANGELOG.md: stop before building a Beta that
+      # has none (scripts/release.py prepare writes the section).
+      - name: Check the Beta release notes
+        if: steps.release.outputs.beta_version != ''
+        env:
+          VERSION: ${{ steps.release.outputs.beta_version }}
+        run: python3 -I scripts/release-notes.py "$VERSION" --source-ref "$GITHUB_REF_NAME"
+      - name: Skip costly jobs for documentation-only PRs
+        id: detect
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" != pull_request ]; then
+            echo 'heavy=true' >> "$GITHUB_OUTPUT"
+          elif ! git rev-parse 'HEAD^2' >/dev/null 2>&1; then
+            # Fail open for unexpected checkout topology: run all checks.
+            echo 'heavy=true' >> "$GITHUB_OUTPUT"
+          else
+            # Capture all changed paths; avoid grep -q / SIGPIPE with pipefail.
+            non_docs=$(git diff --name-only 'HEAD^1' 'HEAD^2' |
+                grep -Ev '^(docs/|README\.md$|CONTRIBUTING\.md$|SECURITY\.md$|.*\.md$)' || true)
+            if [ -n "$non_docs" ]; then
+              echo 'heavy=true' >> "$GITHUB_OUTPUT"
+            else
+              echo 'heavy=false' >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+  packaging-tests:
+    needs: changes
+    if: needs.changes.outputs.heavy == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up minimum supported Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Validate standalone Sigstore verifier syntax
+        run: python3 -m py_compile packaging/verify-attestation.py packaging/mica-update-state
+      - name: Private session lifecycle and isolation (CPU-only)
+        run: python3 -m unittest discover -s scripts/tests -p 'test_private_session.py' -v
+      - name: Functional harness contracts (CPU-only)
+        run: PYTHONPATH=tests/functional python3 -m unittest discover -s tests/harness -p 'test_harness.py' -v
+      - name: Updater and package source contracts (no network or credentials)
+        run: python3 -m unittest discover -s packaging/tests -v
+      - name: Validate GPU functional test Python syntax (even without hardware)
+        run: python3 -m compileall -q tests/functional
+      - name: Reporter evidence contracts (no GPU or running session)
+        run: PYTHONPATH=report python3 -m unittest discover -s report/tests -v
+      - name: Recording timeline and promo contracts (no GPU needed)
+        run: python3 -m unittest discover -s scripts/tests -p 'test_record*.py' -v
+      - name: Package script syntax
+        run: |
+          sh -n packaging/mica-update packaging/mica-update-beta
+          sh -n session/mica-session.in scripts/test-sharpness.sh
+          bash -n packaging/arch/PKGBUILD packaging/arch/PKGBUILD.beta
+
+  # Pin the official Arch x86_64 container manifest. All these jobs run
+  # pacman -Syu, but cannot silently change their base image identity.
+  # Refresh the digest intentionally when updating the builder environment.
+  # Independent of packaging contracts; both jobs gate Beta publication.
+  build:
+    needs: changes
+    if: needs.changes.outputs.heavy == 'true'
+    runs-on: ubuntu-latest
+    container: archlinux@sha256:522dd24e4a16f41afe71c7561febe519f7575404c291565e9f0be823d1794ca4
+    steps:
+      - name: Dependencies
+        run: pacman -Syu --noconfirm --needed $DEPENDENCIES openssh xorg-server-xvfb xorg-xauth ttf-dejavu
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: ccache cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-${{ github.sha }}
+          restore-keys: ccache-
+
+      - name: Configure
+        run: >-
+          cmake -B build -S .
+          -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          -DMICA_BUILD_TOOLS=ON
+
+      - name: Build
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_MAXSIZE: 500M
+        run: |
+          ccache --zero-stats
+          cmake --build build -j "$(nproc)"
+          ccache --show-stats
+
+      - name: Tests
+        run: ctest --test-dir build --output-on-failure --parallel 4 -E '^packaging-update$'
+
+      # Run the actual glyph shaders on CPU-only runners. Direct invocation
+      # makes unavailable graphics (exit 77) fail here instead of silently skip.
+      - name: Text rendering through Mesa RHI
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          QT_QPA_PLATFORMTHEME: generic
+        run: |
+          xvfb-run -a build/common/mica-text-rendering-test --capture-dir build/text-rendering-frames
+          xvfb-run -a python3 scripts/compare-text-rendering.py build/common/mica-text-rendering-test --output build/text-rendering-frames/comparison
+
+      - name: Text rendering frames
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: text-rendering-frames
+          path: build/text-rendering-frames/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Scripts
+        run: |
+          for script in packaging/mica-update packaging/mica-update-beta session/mica-session-env scripts/*.sh; do
+            sh -n "$script"
+          done
+
+  # Package compilation can start alongside the test jobs. Beta publication
+  # waits for the packaging contracts, builds and clean-install smoke tests.
+  package:
+    needs: changes
+    if: needs.changes.outputs.heavy == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    container: archlinux@sha256:522dd24e4a16f41afe71c7561febe519f7575404c291565e9f0be823d1794ca4
+    env:
+      MICA_BETA_VERSION: ${{ needs.changes.outputs.beta_version }}
+      CCACHE_DIR: ${{ github.workspace }}/.ccache-package
+      CCACHE_MAXSIZE: 350M
+    steps:
+      - name: Dependencies
+        run: |
+          pacman -Syu --noconfirm --needed $DEPENDENCIES
+          # makepkg runs unprivileged without --syncdeps: install only the
+          # additional *runtime* desktop packages needed by the PKGBUILD.
+          # cosign is a hard dependency of PKGBUILD.beta (tag builds only).
+          pacman -S --noconfirm --needed \
+            konsole breeze-icons xdg-desktop-portal xdg-desktop-portal-gtk \
+            xdg-desktop-portal-wlr xdg-utils xdg-terminal-exec cosign
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the package version counts commits
+
+      - name: Restore Arch package compiler cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache-package
+          key: ccache-arch-package-v1-${{ github.sha }}
+          restore-keys: |
+            ccache-arch-package-v1-
+
+      # makepkg doesn't run as root: a dedicated user, which takes Mica from
+      # this copy of the repository.
+      - name: Package
+        run: |
+          useradd -m builder
+          mkdir -p "$CCACHE_DIR"
+          chown -R builder:builder "$CCACHE_DIR"
+          cp -r packaging/arch /home/builder/pkgbuild
+          if [[ -n "$MICA_BETA_VERSION" ]]; then
+            version="$MICA_BETA_VERSION"
+            sed -n 's/^[[:space:]]*VERSION[[:space:]]*\([0-9.]*\).*/\1/p' CMakeLists.txt | grep -Fx "$version" || {
+              echo "::error::Release tag and project version differ"; exit 1;
+            }
+            cp packaging/arch/PKGBUILD.beta /home/builder/pkgbuild/PKGBUILD
+          fi
+          chown -R builder /home/builder/pkgbuild
+          git config --system --add safe.directory '*'
+          # No -debug package: it doubles the time and weighs ten times as
+          # much.
+          sed -i '/^OPTIONS=/s/\([( ]\)debug\b/\1!debug/' /etc/makepkg.conf
+          cd /home/builder/pkgbuild
+          su -s /bin/bash builder -c "CCACHE_DIR=$CCACHE_DIR ccache --zero-stats"
+          su -s /bin/bash builder -c \
+            "cd /home/builder/pkgbuild && \
+            CCACHE_DIR=$CCACHE_DIR CCACHE_MAXSIZE=$CCACHE_MAXSIZE \
+            CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            MICA_GIT_URL=file://$GITHUB_WORKSPACE#commit=$GITHUB_SHA MICA_RELEASE_VERSION=$MICA_BETA_VERSION MAKEFLAGS=-j$(nproc) \
+            makepkg --noconfirm"
+
+
+      - name: Compiler cache statistics
+        if: always()
+        run: |
+          if command -v ccache >/dev/null 2>&1; then
+            ccache --show-stats
+          fi
+
+      - name: Assert exactly one package for this commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(/home/builder/pkgbuild/mica-*.pkg.tar.zst)
+          test "${#packages[@]}" -eq 1
+          if [[ -n "$MICA_BETA_VERSION" ]]; then
+            [[ "${packages[0]##*/}" == "mica-$MICA_BETA_VERSION-"* ]]
+          else
+            [[ "${packages[0]}" == *".g${GITHUB_SHA:0:7}-"* ]]
+          fi
+
+      # Signed SLSA provenance for the *actual* package bytes produced by
+      # this workflow. A public Sigstore attestation is bound to the artifact
+      # digest and the GitHub OIDC workflow/source identity.
+      - name: Attest package build provenance
+        # PR builds validate packaging, but only main/manual outputs are signed.
+        if: github.event_name != 'pull_request'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: /home/builder/pkgbuild/mica-*.pkg.tar.zst
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mica-git
+          path: /home/builder/pkgbuild/mica-*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 14
+
+  # Install and smoke-test the EXACT binary from the package job, not an
+  # independently rebuilt package in another workflow. This gates release.
+  package-smoke:
+    needs: [changes, package]
+    runs-on: ubuntu-latest
+    container: archlinux@sha256:522dd24e4a16f41afe71c7561febe519f7575404c291565e9f0be823d1794ca4
+    env:
+      MICA_BETA_VERSION: ${{ needs.changes.outputs.beta_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Update fresh Arch image
+        run: pacman -Syu --noconfirm
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mica-git
+          path: dist
+      - name: Install built Arch package and check runtime dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(dist/mica-*.pkg.tar.zst)
+          test "${#packages[@]}" -eq 1
+          if [[ -n "$MICA_BETA_VERSION" ]]; then
+            [[ "${packages[0]##*/}" == "mica-$MICA_BETA_VERSION-"* ]]
+            # A clean container needs all required Beta updater dependencies.
+            pacman -S --noconfirm --needed cosign
+          else
+            [[ "${packages[0]}" == *".g${GITHUB_SHA:0:7}-"* ]]
+          fi
+          pacman -U --noconfirm --needed "${packages[0]}"
+          package=mica-git
+          if [[ -n "$MICA_BETA_VERSION" ]]; then package=mica; fi
+          MICA_PACKAGE_NAME="$package" bash scripts/ci-check-package.sh
+          if [[ -n "$MICA_BETA_VERSION" ]]; then
+            # Exercise both directions of the actual pacman conflict transaction
+            # with a disposable minimal mica-git fixture, then restore the
+            # exact Beta binary being tested (never remove first).
+            pacman -S --noconfirm --needed base-devel
+            useradd -m mica-tester
+            work=$(mktemp -d)
+            chmod 755 "$work"
+            chown mica-tester:mica-tester "$work"
+            cat > "$work/PKGBUILD" <<'PKGBUILD'
+          pkgname=mica-git
+          pkgver=0.0.1
+          pkgrel=1
+          pkgdesc="Temporary channel replacement fixture"
+          arch=('any')
+          license=('GPL-3.0-or-later')
+          provides=('mica')
+          conflicts=('mica')
+          package() {
+            install -Dm644 /dev/null "$pkgdir/usr/share/mica-channel-smoke/marker"
+          }
+          PKGBUILD
+            chown mica-tester:mica-tester "$work/PKGBUILD"
+            su -s /bin/bash mica-tester -c "cd '$work' && makepkg --noconfirm"
+            pacman --noconfirm --ask=4 -U "$work/mica-git-0.0.1-1-any.pkg.tar.zst"
+            pacman -Q mica-git
+            # pacman -Q also answers for a provider, and mica-git provides
+            # mica: -Qq prints the installed package's own name.
+            if pacman -Qq mica 2>/dev/null | grep -Fxq mica; then
+              echo "::error::Beta still installed after replacement"; exit 1
+            fi
+            pacman --noconfirm --ask=4 -U "${packages[0]}"
+            pacman -Qq mica | grep -Fxq mica
+            if pacman -Q mica-git >/dev/null 2>&1; then
+              echo "::error::Experimental still installed after replacement"; exit 1
+            fi
+            rm -rf -- "$work"
+          fi
+
+  # Fedora CTest and updater integration tests gate releases.
+  fedora-tests:
+    needs: changes
+    if: needs.changes.outputs.heavy == 'true'
+    uses: ./.github/workflows/fedora.yml
+    with:
+      updater_fixtures: true
+      beta_version: ${{ needs.changes.outputs.beta_version }}
+    permissions:
+      contents: read
+
+  # Build native RPMs from the SAME revision as Arch for both supported Fedora releases.
+  fedora-package:
+    needs: changes
+    if: needs.changes.outputs.heavy == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - fedora: 44
+            image: fedora@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80
+            artifact: mica-fedora-rpm
+          - fedora: 45
+            image: fedora@sha256:aacbc26b38361ba0cb3d10f268da40b61b36aed6ed6fe5831a35871636bedb06
+            artifact: mica-fedora-45-rpm
+    env:
+      MICA_BETA_VERSION: ${{ needs.changes.outputs.beta_version }}
+      CCACHE_DIR: ${{ github.workspace }}/.ccache-fedora-rpm
+      CCACHE_MAXSIZE: 500M
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - name: Install RPM packaging dependencies
+        run: >-
+          dnf install -y
+          git rpm-build dnf5-plugins ccache cmake ninja-build gcc gcc-c++ pkgconf-pkg-config
+          glslc vulkan-headers vulkan-loader-devel
+          wayland-devel wayland-protocols-devel wlroots-devel
+          libxkbcommon-devel pixman-devel libinput-devel libdrm-devel
+          mesa-libgbm-devel freetype-devel harfbuzz-devel fontconfig-devel
+          librsvg2-devel cairo-devel zlib-devel pam-devel polkit-devel
+          qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel
+          qt6-qtsvg-devel qt6-qtwayland-devel qt6-qttools-devel
+          layer-shell-qt-devel python3 pipewire-devel wireplumber-devel systemd-devel
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Restore Fedora RPM compiler cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache-fedora-rpm
+          key: ccache-fedora${{ matrix.fedora }}-rpm-v1-${{ github.sha }}
+          restore-keys: ccache-fedora${{ matrix.fedora }}-rpm-v1-
+      - name: Create exact-commit source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          mkdir -p rpmbuild/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS}
+          cp packaging/fedora/mica.spec rpmbuild/SPECS/mica.spec
+          version=$(sed -n 's/^[[:space:]]*VERSION[[:space:]]\([0-9][0-9.]*\).*/\1/p' CMakeLists.txt | head -n 1)
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::Invalid project VERSION: $version"; exit 1; }
+          if [[ -n "$MICA_BETA_VERSION" ]]; then
+            test "$version" = "$MICA_BETA_VERSION" || {
+              echo "::error::RPM source version differs from release tag"; exit 1;
+            }
+          fi
+          echo "MICA_RPM_VERSION=$version" >> "$GITHUB_ENV"
+          git archive --format=tar.gz --prefix="mica-$version/" HEAD > "rpmbuild/SOURCES/mica-$version.tar.gz"
+      - name: Build RPM
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Exercise the actual spec with DNF5, not just an updater stub.
+          dnf builddep -y --define "mica_version $MICA_RPM_VERSION" rpmbuild/SPECS/mica.spec
+          channel=experimental
+          if [[ -n "$MICA_BETA_VERSION" ]]; then channel=beta; fi
+          rpmbuild -bb rpmbuild/SPECS/mica.spec \
+            --define "mica_channel $channel" \
+            --define "_topdir $GITHUB_WORKSPACE/rpmbuild" \
+            --define "mica_version $MICA_RPM_VERSION" \
+            --define "mica_commit $GITHUB_SHA" \
+            --define "mica_short $(git rev-parse --short=7 HEAD)" \
+            --define "mica_count $(git rev-list --count HEAD)" \
+            --define "mica_ccache 1"
+          shopt -s nullglob
+          # Select the main package only; RPM also builds debuginfo/debugsource.
+          if [[ -n "$MICA_BETA_VERSION" ]]; then
+            rpm_files=(rpmbuild/RPMS/x86_64/mica-[0-9]*.x86_64.rpm)
+            test "${#rpm_files[@]}" -eq 1
+            [[ "${rpm_files[0]##*/}" == "mica-$MICA_BETA_VERSION-"* ]]
+          else
+            rpm_files=(rpmbuild/RPMS/x86_64/mica-git-[0-9]*.x86_64.rpm)
+            test "${#rpm_files[@]}" -eq 1
+            [[ "${rpm_files[0]}" == *".g${GITHUB_SHA:0:7}."* ]]
+          fi
+          [[ "${rpm_files[0]}" == *".fc${{ matrix.fedora }}.x86_64.rpm" ]] || {
+            echo "::error::RPM was not built for Fedora ${{ matrix.fedora }}"; exit 1;
+          }
+      - name: Fedora RPM ccache statistics
+        if: always()
+        run: ccache --show-stats || true
+      - name: Attest Fedora RPM provenance
+        if: github.event_name != 'pull_request'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            rpmbuild/RPMS/x86_64/mica-git-[0-9]*.x86_64.rpm
+            rpmbuild/RPMS/x86_64/mica-[0-9]*.x86_64.rpm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            rpmbuild/RPMS/x86_64/mica-git-[0-9]*.x86_64.rpm
+            rpmbuild/RPMS/x86_64/mica-[0-9]*.x86_64.rpm
+          if-no-files-found: error
+          retention-days: 14
+
+  # Install exactly the signed binary, not a second independently built RPM.
+  fedora-package-smoke:
+    needs: [changes, fedora-package]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - fedora: 44
+            image: fedora@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80
+            artifact: mica-fedora-rpm
+          - fedora: 45
+            image: fedora@sha256:aacbc26b38361ba0cb3d10f268da40b61b36aed6ed6fe5831a35871636bedb06
+            artifact: mica-fedora-45-rpm
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    env:
+      MICA_BETA_VERSION: ${{ needs.changes.outputs.beta_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist
+      - name: Fresh Fedora install and file/linkage smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          rpms=(dist/mica-*.x86_64.rpm)
+          test "${#rpms[@]}" -eq 1
+          [[ "${rpms[0]}" == *".fc${{ matrix.fedora }}.x86_64.rpm" ]]
+          if [[ -n "$MICA_BETA_VERSION" ]]; then
+            [[ "${rpms[0]##*/}" == "mica-$MICA_BETA_VERSION-"* ]]
+          else
+            [[ "${rpms[0]}" == *".g${GITHUB_SHA:0:7}."* ]]
+          fi
+          # Use normal DNF defaults so recommended desktop/updater tools
+          # are exercised along with the mandatory runtime dependencies.
+          dnf --refresh install -y "${rpms[0]}"
+          # DNF installs the recommended GTK portal by default; the wlr capture
+          # backend must be available even when weak dependencies are disabled.
+          rpm -q xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr
+          test -f /usr/share/xdg-desktop-portal/mica-portals.conf
+          grep -Fxq 'default=gtk;kde' /usr/share/xdg-desktop-portal/mica-portals.conf
+          grep -Fxq 'org.freedesktop.impl.portal.ScreenCast=wlr' /usr/share/xdg-desktop-portal/mica-portals.conf
+          grep -Fxq 'org.freedesktop.impl.portal.Screenshot=wlr' /usr/share/xdg-desktop-portal/mica-portals.conf
+          package_name=mica-git
+          if [[ -n "$MICA_BETA_VERSION" ]]; then package_name=mica; fi
+          rpm -V "$package_name"
+          if [[ "$package_name" == mica ]]; then other_package=mica-git; else other_package=mica; fi
+          rpm -q --conflicts "$package_name" | grep -Fx "$other_package"
+          installed_requires=$(rpm -q --requires "$package_name")
+          for dependency in git util-linux rpm dnf5 xdg-desktop-portal-wlr; do
+            grep -Fx "$dependency" <<< "$installed_requires"
+          done
+          # The DNF fixture job exercises rpmbuild. Here, verify the package
+          # recommends the build toolchain for users who need a local build.
+          rpm -q --recommends "$package_name" | grep -Fx rpm-build
+          rpm -q --recommends "$package_name" | grep -Fx xdg-desktop-portal-gtk
+          for tool in git flock curl dnf python3; do
+            command -v "$tool"
+          done
+          for name in mica-compositor mica-session mica-shell mica-settings mica-files mica-lock mica-update mica-report; do
+            command -v "$name"
+          done
+          test -f /usr/share/wayland-sessions/mica.desktop
+          test -f /etc/pam.d/mica-lock
+          test -f /etc/xdg/xdg-desktop-portal-wlr/Mica
+          test -f /usr/lib/udev/rules.d/70-mica-i2c.rules
+          test -f /usr/lib/modules-load.d/mica-i2c.conf
+          for helper in mica-bluetooth mica-brightness mica-polkit-agent mica-polkit-prompt mica-report-gui mica-session-env mica-update-daemon; do
+            test -x "/usr/libexec/mica/$helper"
+          done
+          # Without sd-bus the helper builds, but can't change a laptop's backlight.
+          ldd /usr/libexec/mica/mica-brightness | grep -F libsystemd.so
+          ldd /usr/libexec/mica/mica-bluetooth | grep -F libsystemd.so
+          ldd /usr/libexec/mica/mica-update-daemon | grep -F libsystemd.so
+          # The terminal Settings > Updates runs mica-update in.
+          command -v xdg-terminal-exec
+          test -f /usr/libexec/mica/report/mica_report/cli.py
+          # The archive's source metadata must not inherit CI's parent git state.
+          grep -F "\"source_commit\": \"$GITHUB_SHA\"" /usr/bin/mica-report
+          grep -F '"dirty": "false" == "true"' /usr/bin/mica-report
+          mica-report --help >/dev/null
+          for exe in /usr/bin/mica-compositor /usr/bin/mica-shell /usr/bin/mica-settings /usr/bin/mica-files; do
+            if ldd "$exe" | grep -F 'not found'; then
+              echo "::error::Missing shared libraries for $exe"; exit 1
+            fi
+          done
+          test -f /usr/libexec/mica/verify-attestation.py
+          test -x /usr/libexec/mica/mica-update-state
+          sh -n /usr/bin/mica-update
+
+  # The exact Ubuntu Beta DEB must pass its clean-install smoke test.
+  ubuntu-beta:
+    needs: changes
+    if: github.event_name == 'push' && needs.changes.outputs.beta_version != ''
+    uses: ./.github/workflows/ubuntu.yml
+    with:
+      beta_version: ${{ needs.changes.outputs.beta_version }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+
+  # Upgrade from the previous published Beta to the exact packages built
+  # above, with each distribution's package manager, before anything is
+  # published (docs/release-automation.md §5, R2).
+  beta-upgrade:
+    name: Upgrade from the previous Beta (${{ matrix.distro }})
+    needs: [changes, package, fedora-package, ubuntu-beta]
+    if: github.event_name == 'push' && needs.changes.outputs.beta_version != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: arch
+            image: archlinux@sha256:522dd24e4a16f41afe71c7561febe519f7575404c291565e9f0be823d1794ca4
+            artifact: mica-git
+          - distro: fedora-44
+            image: fedora@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80
+            artifact: mica-fedora-rpm
+          - distro: fedora-45
+            image: fedora@sha256:aacbc26b38361ba0cb3d10f268da40b61b36aed6ed6fe5831a35871636bedb06
+            artifact: mica-fedora-45-rpm
+          - distro: ubuntu
+            image: ubuntu:26.10
+            artifact: mica-ubuntu-26.10-deb
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist
+      - name: Install the tools
+        run: sh scripts/ci-beta-upgrade-tools.sh
+      - name: Upgrade with the native package manager
+        env:
+          VERSION: ${{ needs.changes.outputs.beta_version }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/ci-beta-upgrade.py packages --version "$VERSION" --candidate dist
+
+  # Only version tags publish official Beta binaries. Ordinary pushes to
+  # main keep ephemeral Experimental build artifacts without GitHub Releases.
+  publish-beta:
+    if: github.event_name == 'push' && needs.changes.outputs.beta_version != ''
+    needs: [changes, build, packaging-tests, package, package-smoke, fedora-tests, fedora-package, fedora-package-smoke, ubuntu-beta, beta-upgrade]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mica-git
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mica-fedora-rpm
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mica-fedora-45-rpm
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mica-ubuntu-26.10-deb
+          path: dist
+      - name: Write the release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ needs.changes.outputs.beta_version }}
+        run: python3 -I scripts/release-notes.py "$VERSION" --source-ref "$GITHUB_REF_NAME" > release-notes.txt
+      - name: Publish signed Beta release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # A rehearsal tag publishes the same assets as a draft, which the
+          # updater never sees and which can be deleted with its tag
+          # (docs/release-automation.md §4).
+          case "$GITHUB_REF_NAME" in
+            rehearsal/*) tag=${GITHUB_REF_NAME#rehearsal/} draft=true ;;
+            *) tag=$GITHUB_REF_NAME draft=false ;;
+          esac
+          [[ "$tag" =~ ^v0\.[0-9]+\.[0-9]+$ ]] || {
+            echo "::error::Only numbered v0.x.y Beta tags can publish"; exit 1;
+          }
+          version=${tag#v}
+          cd dist
+          shopt -s nullglob
+          packages=(mica-[0-9]*.pkg.tar.zst)
+          fedora44_packages=(mica-[0-9]*.fc44.x86_64.rpm)
+          fedora45_packages=(mica-[0-9]*.fc45.x86_64.rpm)
+          ubuntu_packages=(mica_[0-9]*_amd64.deb)
+          test "${#packages[@]}" -eq 1
+          test "${#fedora44_packages[@]}" -eq 1
+          test "${#fedora45_packages[@]}" -eq 1
+          test "${#ubuntu_packages[@]}" -eq 1
+          for p in "${packages[0]}" "${fedora44_packages[0]}" "${fedora45_packages[0]}"; do
+            gh attestation verify "$p" \
+              --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/build.yml" \
+              --source-digest "$GITHUB_SHA" \
+              --source-ref "$GITHUB_REF" \
+              --deny-self-hosted-runners
+          done
+          gh attestation verify "${ubuntu_packages[0]}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ubuntu.yml" \
+            --source-digest "$GITHUB_SHA" \
+            --source-ref "$GITHUB_REF" \
+            --deny-self-hosted-runners
+          sha256sum "${ubuntu_packages[0]}" > SHA256SUMS-ubuntu
+          sha256sum "${packages[0]}" > SHA256SUMS
+          # Preserve the Fedora 44 manifest name for backward compatibility.
+          sha256sum "${fedora44_packages[0]}" > SHA256SUMS-fedora
+          sha256sum "${fedora45_packages[0]}" > SHA256SUMS-fedora-45
+          # Reruns must never overwrite already-published release bytes.
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --json isDraft --jq '.isDraft' | grep -Fxq "$draft"
+            for asset in "${packages[0]}" "${fedora44_packages[0]}" "${fedora45_packages[0]}" "${ubuntu_packages[0]}" \
+                         SHA256SUMS SHA256SUMS-fedora SHA256SUMS-fedora-45 SHA256SUMS-ubuntu; do
+              gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+                --json assets --jq '.assets[].name' | grep -Fxq "$asset"
+            done
+            mkdir -p previous
+            gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --pattern 'SHA256SUMS*' --dir previous
+            for manifest in SHA256SUMS SHA256SUMS-fedora SHA256SUMS-fedora-45 SHA256SUMS-ubuntu; do
+              cmp "$manifest" "previous/$manifest"
+            done
+            echo ":: Existing release matches verified packages; keeping it unchanged"
+          else
+            assets=("${packages[0]}" SHA256SUMS
+                    "${fedora44_packages[0]}" SHA256SUMS-fedora
+                    "${fedora45_packages[0]}" SHA256SUMS-fedora-45
+                    "${ubuntu_packages[0]}" SHA256SUMS-ubuntu)
+            if [ "$draft" = true ]; then
+              # The same notes, to read before tagging, under a warning.
+              { printf 'Rehearsal of v%s on %s. Not a release: delete it with scripts/release.py clean %s.\n\n' \
+                  "$version" "$GITHUB_SHA" "$version"
+                cat ../release-notes.txt; } > ../rehearsal-notes.txt
+              gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+                --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease=false \
+                --title "Rehearsal of Mica $version Beta" --notes-file ../rehearsal-notes.txt
+            else
+              gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+                --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease=false \
+                --title "Mica $version Beta" --notes-file ../release-notes.txt
+            fi
+          fi
+
+  # Once a real Beta is published, its users' path: the previous Beta's
+  # updater checks it unless a newer Beta is already published.
+  # A rehearsal's draft can't be read by an updater.
+  beta-update-check:
+    needs: [changes, publish-beta]
+    if: needs.changes.outputs.beta_version != '' && needs.changes.outputs.rehearsal == 'false'
+    uses: ./.github/workflows/beta-update-check.yml
+    with:
+      version: ${{ needs.changes.outputs.beta_version }}
+    permissions:
+      contents: read

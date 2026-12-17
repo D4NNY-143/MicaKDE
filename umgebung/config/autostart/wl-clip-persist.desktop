@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Clipboard Persist
-Comment=Hält die Zwischenablage, auch wenn das kopierende Programm beendet wird
-Exec=wl-clip-persist --clipboard regular --reconnect-tries INF
-Terminal=false
-NoDisplay=true
-X-GNOME-Autostart-enabled=true
