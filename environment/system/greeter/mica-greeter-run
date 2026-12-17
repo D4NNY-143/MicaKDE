@@ -1,0 +1,16 @@
+#!/bin/sh
+# The greeter client inside the greeter compositor.
+#
+# mica-compositor -s runs this script directly, so $PPID is the compositor.
+# When mica-greeter exits (successful login, cancel or failure), stop the
+# compositor: that ends the greetd greeter session, and greetd can then start
+# the session the greeter scheduled.
+
+/usr/bin/mica-greeter
+status=$?
+
+# TERM the compositor even when the greeter failed, so greetd does not stay
+# blocked on a greeter session that will never start a user session.
+kill -TERM "$PPID" 2>/dev/null || true
+
+exit "$status"

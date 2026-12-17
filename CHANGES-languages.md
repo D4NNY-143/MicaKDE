@@ -20,13 +20,13 @@ One catalog per program per language (`<program>_<language>.ts`, compiled to
 
 | Program | Catalog(s) | Messages |
 |---|---|---|
-| `mica-settings` | `settings/i18n/mica-settings_{de,fr,es,it}.ts` | 1047 |
-| `mica-shell` | `shell/i18n/mica-shell_{de,fr,es,it}.ts` | 464 |
+| `mica-settings` | `settings/i18n/mica-settings_{de,fr,es,it}.ts` | 1068 |
+| `mica-shell` | `shell/i18n/mica-shell_{de,fr,es,it}.ts` | 457 |
 | `mica-files` | `explorer/i18n/mica-files_{de,fr,es,it}.ts` | 277 |
 | `mica-lock` | `lock/i18n/mica-lock_{de,fr,es,it}.ts` | 3 |
 | `mica-polkit-prompt` | `polkit/i18n/mica-polkit-prompt_{de,fr,es,it}.ts` | 14 |
 
-That makes **1805 texts per language**, 4 languages = 7220 translations.
+That makes **1819 texts per language**, 4 languages = 7276 translations.
 
 ## The rule: English stays English
 

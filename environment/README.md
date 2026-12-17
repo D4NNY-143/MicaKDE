@@ -83,12 +83,24 @@ sudo ./system/services/setup.sh
 
 ## Greeter (login screen)
 
-The login screen runs on the same compositor as the desktop: **SDDM** with
-`mica-compositor` and the Mica theme. No KWin and no Plasma Login Manager.
+The login screen is the built-in **Mica greeter** (`mica-greeter`, built from
+`source/greeter/`): **greetd** starts `mica-compositor` and the greeter as its
+only client. No SDDM, no theme, no KWin and no Plasma Login Manager.
 See `system/greeter/README.md`; install it after the desktop:
 
 ```sh
 sudo ./system/greeter/install-greeter.sh
+```
+
+The login has two modes. The installer keeps an existing Plasma Login Manager
+autologin by writing a greetd `[initial_session]` for that user, so the desktop
+starts directly at boot. Without that block, the built-in greeter appears.
+Switch modes by removing or adding the block in `/etc/greetd/config.toml`:
+
+```toml
+[initial_session]
+command = "/usr/bin/mica-session"
+user = "<user>"
 ```
 
 ## Deliberately not included
@@ -108,6 +120,8 @@ sudo ./system/greeter/install-greeter.sh
 ## Requirements
 
 - Mica Desktop (see project), tested on CachyOS with Wayland
+- Greeter: `greetd` (installed by `system/greeter/install-greeter.sh`), plus
+  `mica-greeter` from `build.sh`
 - Optional for the services: `clamav`, `ufw`, `mangohud`/`lib32-mangohud`,
   `protonplus` (see `system/services/`)
 - Desktop apps: `plasma-systemmonitor`, `vlc`, `kate`, `gwenview` (or Fotos)

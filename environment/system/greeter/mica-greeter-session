@@ -1,0 +1,24 @@
+#!/bin/sh
+# greetd greeter session: the Mica compositor with the built-in greeter.
+#
+# greetd runs this script as the "greeter" user on the configured VT. The
+# compositor starts mica-greeter-run as its only client; mica-greeter speaks
+# the greetd IPC protocol over GREETD_SOCK and starts the Mica session after a
+# successful login.
+
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=Mica-Greeter
+
+# The package-created greeter user has no writable home on some systems. Give
+# Qt and the compositor one for their caches; the installer owns this path.
+export HOME=/var/lib/greetd
+
+# The login screen runs none of the desktop session services: no polkit agent,
+# no Bluetooth, no update daemon. It must also never blank, lock or suspend
+# itself while waiting for a user.
+export MICA_POLKIT_AGENT=0
+export MICA_BLUETOOTH=0
+export MICA_UPDATE_DAEMON=0
+export MICA_SCREEN_OFF=0
+
+exec /usr/bin/mica-compositor -s /usr/lib/mica/mica-greeter-run

@@ -2,10 +2,11 @@
 # Mica Desktop: builds the whole tree and installs it.
 #
 # Everything is built and installed: compositor, shell (Mica Desktop),
-# Settings, Files, lock screen, the file dialog provider (mica-portal), the
-# polkit agent and the diagnostic report. Installation runs through the
-# project's CMake install rules, so no file is forgotten — the session
-# (mica.desktop), the portals and the services included.
+# Settings, Files, lock screen, the built-in greeter (mica-greeter), the file
+# dialog provider (mica-portal), the polkit agent and the diagnostic report.
+# Installation runs through the project's CMake install rules, so no file is
+# forgotten — the session (mica.desktop), the portals and the services
+# included.
 #
 # The tree is a fork of Vela Desktop and fully renamed to "Mica"
 # (see CHANGES-name-and-fork.md).
@@ -40,6 +41,11 @@ for B in mica-shell mica-settings mica-files mica-lock; do
     echo "   /usr/bin/$B"
 done
 
+# The greeter is part of the build (target mica-greeter) but is not running
+# while build.sh runs, so it is installed with the files below.
+[ -f "$STAGE/usr/bin/mica-greeter" ] || { echo "   MISSING: mica-greeter" >&2; exit 1; }
+echo "   /usr/bin/mica-greeter"
+
 # Everything else (programs in /usr/lib/mica, session, portals, services,
 # desktop entries, systemd/udev rules, PAM): from the staging directory,
 # without the running programs already replaced.
@@ -60,5 +66,5 @@ if [ -f "$HOME/.config/vela/vela.conf" ] && [ ! -f "$HOME/.config/mica/mica.conf
 fi
 
 echo "Done. Log out and back in once for the changes to take effect."
-echo "For the Mica greeter (SDDM + Mica compositor), run:"
+echo "For the login screen (greetd + built-in Mica greeter), run:"
 echo "  sudo environment/system/greeter/install-greeter.sh"

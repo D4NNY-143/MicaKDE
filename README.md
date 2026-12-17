@@ -7,9 +7,10 @@ the **source to build**, the dependencies and ready-made patches.
 
 > **Updated 17.12.2026:** `source/` is the complete, buildable source tree,
 > rebased on **Vela 0.2.0**. `./build.sh` builds and installs **everything**:
-> compositor, shell, Settings, Files, lock screen, the `mica-portal` provider
-> with its D-Bus activation, the portal selection (`mica-portals.conf`), the
-> application entries and the system-wide associations (folders, trash, archives).
+> compositor, shell, Settings, Files, lock screen, the built-in greeter
+> (`mica-greeter`), the `mica-portal` provider with its D-Bus activation, the
+> portal selection (`mica-portals.conf`), the application entries and the
+> system-wide associations (folders, trash, archives).
 
 ## Contents
 
@@ -18,11 +19,11 @@ the **source to build**, the dependencies and ready-made patches.
 | `source/` | the complete source tree **with all customizations** (renamed from Vela to Mica, based on Vela 0.2.0) — builds as-is |
 | `mica-rename.patch` | the Vela → Mica rename across the whole tree, applied first |
 | `mica-shell-taskbar.patch` | the shell changes (taskbar, Start menu, app model, language logic) |
-| `mica-settings.patch` | the Settings changes, plus Files, lock screen, portal, session and packaging |
+| `mica-settings.patch` | the Settings changes, plus Files, lock screen, built-in greeter, portal, session and packaging |
 | `CHANGES-settings.md` | what changed in the Settings app |
 | `CHANGES-taskbar.md` | what changed in the taskbar, Start menu and desktop |
 | `CHANGES-file-manager.md` | what changed in the file manager, the file dialogs of other apps (portal) and the desktop grid |
-| `CHANGES-greeter.md` | the Mica greeter: SDDM with the Mica compositor, no KWin |
+| `CHANGES-greeter.md` | the built-in Mica greeter (`mica-greeter`): greetd and the Mica compositor, no SDDM, no theme |
 | `CHANGES-languages.md` | the five languages (English, French, Spanish, German, Italian) and the rule that English stays English |
 | `CHANGES-name-and-fork.md` | the Vela → Mica rename and the fork notice in Settings |
 | `DEPENDENCIES.md` | **all** dependencies (build, runtime, features) with versions |
@@ -30,13 +31,13 @@ the **source to build**, the dependencies and ready-made patches.
 | `references/` | the project's **reference images**: taskbar/menus and window decoration (`references/`), and the desktop target (`references/desktop-target/`: file manager main window, multi-selection and folder picker, plus the `MicaDesktop-*` menu and Settings images) |
 | `tools/fixde.py` | fills the German catalogues (`*_de.ts`) with the reviewed translations after `ninja …_lupdate` |
 | `environment/` | the installable Mica environment (theme, shell, taskbar, GTK/KDE settings, default apps, wallpaper) with `install.sh` and its own README — no personal data, paths as placeholders |
-| `environment/system/greeter/` | the Mica greeter: SDDM with the Mica compositor and a Mica theme, replacing Plasma Login Manager/KWin |
+| `environment/system/greeter/` | greetd configuration and wrappers for the built-in Mica greeter (`mica-greeter`); no SDDM, no KWin, no Plasma Login Manager |
 
 ## Quick build
 
 ```bash
 cd "~/Documents/mica-desktop"
-./build.sh          # builds and installs Settings + Shell + Files + lock screen
+./build.sh          # builds Settings, Shell, Files, lock screen and the greeter
 ```
 
 Or by hand, see `build.sh` and `DEPENDENCIES.md`.
@@ -123,5 +124,6 @@ git apply "~/Documents/mica-desktop/mica-settings.patch"
 taskbar, file manager view, GTK/KDE settings, default apps, wallpaper and the
 four fixed desktop apps — **Task Manager** (Plasma System Monitor), **VLC**,
 **Fotos** and **Kate** — plus their configuration. See
-`environment/README.md` for installation and `environment/system/services/`
-for ClamAV, UFW and AdGuard Home.
+`environment/README.md` for installation, `environment/system/greeter/` for
+the greetd greeter and `environment/system/services/` for ClamAV, UFW and
+AdGuard Home.

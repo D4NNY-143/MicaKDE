@@ -14,8 +14,8 @@ Base: Vela **v0.2.0**. The changes are next to it as a patch:
 * "Find a setting" now sits **at the top, centered**, as a **pill with rounded
   corners** (radius = half the height), with the magnifier on the left. Before,
   it was on the left below the account.
-* Next to it, at the top left, is "Settings" with a **back arrow**, as in
-  Windows 11.
+* Next to it, at the top left, "Settings" stood with a **back arrow**, as in
+  Windows 11 (removed later, see Window and color).
 
 **Navigation** (`qml/Main.qml`)
 
@@ -227,7 +227,7 @@ the system **requires** stays out. pacman itself decides this
   ProtonPlus, Volume Control, NVIDIA Settings, CachyOS Tools …).
 
 Also tidied up along the way: machine-translated placeholders that broke
-(`%1` became `1`) are fixed — including "27 Apps gefunden".
+(`%1` became `1`) are fixed — including "27 apps found".
 
 ### Network: Wi-Fi only with Wi-Fi hardware
 
@@ -291,9 +291,9 @@ German is now the third language, the same everywhere:
   (`qml/pages/TimeLanguagePage.qml`).
 * German catalogs lie next to the Italian ones and are compiled into
   `:/i18n/<name>_de.qm` at build time:
-  `settings/i18n/mica-settings_de.ts` (885 texts),
-  `shell/i18n/mica-shell_de.ts` (420),
-  `explorer/i18n/mica-files_de.ts` (275),
+  `settings/i18n/mica-settings_de.ts` (1068 texts),
+  `shell/i18n/mica-shell_de.ts` (457),
+  `explorer/i18n/mica-files_de.ts` (277),
   `lock/i18n/mica-lock_de.ts` (3).
 * Switching is live: the watcher on `mica.conf` reloads the translation and
   `QQmlEngine::retranslate()` updates the interface without a restart.

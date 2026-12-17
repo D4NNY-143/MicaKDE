@@ -53,7 +53,7 @@ ninja -C build mica-settings mica-shell mica-files mica-lock
 | `xdg-desktop-portal` | 1.22.1-2.1 | File dialogs, screen sharing |
 | `xdg-desktop-portal-gtk` | 1.15.3-2.1 | the same, GTK side |
 | `xdg-desktop-portal-wlr` | 0.8.4-1.1 | Screen sharing under Wayland |
-| `pacman-contrib` | 1.13.1-1.2 | `paccache` for the Updates page's package cache cleanup (without it, `pacman -Sc` cleans) |
+| `pacman-contrib` | 1.13.1-1.2 | `paccache` for the Updates page's package cache cleanup (without it, the page falls back to `pacman -Sc`) |
 | `ffmpeg` (**shared libraries, full codec set**) | 2:9.0.2-3 | File manager, two things: (1) **video thumbnails** — the file manager runs the `ffmpeg` **program** for this (first frame → PNG); (2) the **shared ffmpeg libraries** (`libavcodec.so.63`, `libavformat.so.63`, `libswscale.so.10`, `libswresample.so.7`) for playback in the quick preview. Without ffmpeg, videos keep the file type's icon |
 | `qt6-multimedia` + `qt6-multimedia-ffmpeg` | 6.12.0-1.1 | Quick preview: play videos and sounds. `qt6-multimedia-ffmpeg` is the **backend** (`libffmpegmediaplugin.so`) and links the shared ffmpeg libraries — **`qt6-multimedia` does not pull it in**, it must be installed as well |
 | `xdg-utils` | 1.2.1-2 | "open in browser" etc. |
@@ -137,10 +137,13 @@ protection page is part of the shipped scope.
 * **No password prompt** for Firewall/AdGuard/Proton/MTU: `sudo` without a
   password for the user (here `/etc/sudoers.d/10-nopasswd`). Without that, the
   app asks through **pkexec** and the polkit agent.
-* **Greeter**: no KDE login stack. `sddm` starts `mica-compositor` as the
-  greeter compositor and the Mica theme as its client (`layer-shell-qt` for
-  the Qt layer-shell integration). See `environment/system/greeter/` and
-  `CHANGES-greeter.md`. Plasma Login Manager and KWin are not used.
+* **Greeter**: no KDE login stack. **greetd** starts a `mica-compositor`
+  session that runs the built-in `mica-greeter` (Qt Quick; built by `build.sh`
+  as target `mica-greeter`). The greeter authenticates over greetd's socket and
+  starts `/usr/bin/mica-session`; it runs as the unprivileged `greeter` user.
+  No SDDM, no KWin, no Plasma Login Manager, no `layer-shell-qt` for the greeter
+  and no theme files. See `environment/system/greeter/` and
+  `CHANGES-greeter.md`.
 
 ## 6. Tools that only served to create the images/translations
 

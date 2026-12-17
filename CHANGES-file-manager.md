@@ -22,8 +22,8 @@ window of running actions). Base: Vela **v0.2.0**.
 * In the details list, **photos, videos and applications** were only generic
   document icons; the reference shows small previews or the application's icon
   there.
-* The search field on the right read "Suchen<foldername>" (the translation had
-  swallowed the space). Windows: `In "<folder>" suchen`.
+* In German, the search field on the right read "Suchen<foldername>" (the
+  translation had swallowed the space). Windows: `In "<folder>" suchen`.
 
 ## What is different now
 
@@ -93,7 +93,7 @@ graph):
 
 * **A card's ✕ removes it**: if the operation is still running, it is
   **cancelled and the card goes** (Windows leaves no "cancelled" corpse
-  behind) — the file manager now cleans up a window the user ended itself
+  behind) — the file manager now cleans up a window the user closed
   (`if (ok || cancelled)` instead of only `if (ok)`, so an error still stays
   readable).
 * Even if the **process is already gone**, the card disappears:
@@ -188,8 +188,9 @@ mica-files --pick-file   [where]   # choose a file
 
 ### The name: File Manager
 
-It is now called **Datei-Manager** everywhere in German (English `File
-Manager`, Italian `Gestore di file`): in the application entry
+It is now called **File Manager** everywhere (German: `Datei-Manager` in the
+interface and `Dateimanager` in the application entry; Italian: `Gestore di
+file`): in the application entry
 (`explorer/mica-files.desktop`, `Name` and `GenericName`), in the window title
 ("Downloads - Datei-Manager", the Mica session part comes from the window
 itself), in the error message shown when closing during a transfer, and in the
@@ -412,7 +413,7 @@ window, search, picker, application) are in the script's `OVER` dictionary.
 * The small previews: a folder with two images, a video and a `.desktop` file
   shows two thumbnails, a video image (created with ffmpeg) and the Kate icon
   with the type `Application`; the search field on the right reads
-  `Search in "klein"`.
+  `In "klein" suchen` ("Search in \"klein\"").
 * Test series (own build with `-DMICA_BUILD_TOOLS=ON`):
   `mica-transfer-monitor-test` **14/14**, `mica-files-views-test` **24/24**
   (Qt Quick Test; the eight cases of the removed progress panel went with it,

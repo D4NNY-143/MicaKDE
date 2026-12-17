@@ -1,0 +1,16 @@
+# /etc/greetd/config.toml - the Mica greeter.
+#
+# greetd starts mica-greeter-session on VT 1 as the unprivileged "greeter"
+# user. That script starts mica-compositor, which runs the built-in
+# mica-greeter as its only client. After a successful login the greeter asks
+# greetd to start /usr/bin/mica-session, the normal Mica desktop session.
+
+[terminal]
+vt = 1
+
+[default_session]
+command = "/usr/lib/mica/mica-greeter-session"
+user = "greeter"
+
+# Autologin is optional: the installer can start the Mica session directly at
+# boot instead of this greeter.

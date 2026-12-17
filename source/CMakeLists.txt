@@ -103,6 +103,7 @@ if(MICA_BUILD_SHELL)
     add_subdirectory(explorer)
     add_subdirectory(lock)
     add_subdirectory(portal)
+    add_subdirectory(greeter)
     # Theme and style files and the styles' pictures (docs/configuration.md,
     # "Theme files"): theme= and the *-style= keys of mica.conf pick them.
     install(DIRECTORY themes/ DESTINATION ${CMAKE_INSTALL_DATADIR}/mica/themes FILES_MATCHING PATTERN "*.conf" PATTERN "*.png")

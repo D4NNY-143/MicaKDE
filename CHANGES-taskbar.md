@@ -199,8 +199,8 @@ Bildung, Weitere.
     closes the surface.
   * **Grid** — alphabetical, 8 icons per row.
   * **List** — a **single-column, scrollable list** of icon and name.
-* **Structure of the app surface:** a `ListView` with one row per row — four
-  category cards, eight grid tiles or one list row. The opened category lies
+* **Structure of the app surface:** a `ListView` with one row per grid row —
+  four category cards, eight grid tiles or one list row. The opened category lies
   above it as its own surface (with a shadow).
 * **Measurements as in the reference, at the size at which it is viewed** (the
   1440p crop is shown at 81 % in Gwenview): panel **706 × 728** (5 % above the
