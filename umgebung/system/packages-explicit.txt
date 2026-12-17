@@ -1,4 +1,8 @@
 # Explizit installierte Pakete (CachyOS, pacman -Qqe)
+#
+# Referenz für den Nachbau, keine Installationsliste. Die vom Environment
+# gebrauchten Pakete stehen in system/dienste/README.md.
+# AdGuard Home ist kein pacman-Paket (manuell unter /opt/AdGuardHome).
 
 accountsservice
 alsa-firmware

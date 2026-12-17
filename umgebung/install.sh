@@ -71,6 +71,9 @@ install_config "$SRC/config/konsolerc"                         "$CONFIG/konsoler
 install_config "$SRC/config/mimeapps.list"                     "$CONFIG/mimeapps.list"
 install_config "$SRC/config/autostart/wl-clip-persist.desktop" "$CONFIG/autostart/wl-clip-persist.desktop"
 
+info "Installiere Gaming-Konfiguration"
+install_config "$SRC/config/MangoHud/MangoHud.conf"            "$CONFIG/MangoHud/MangoHud.conf"
+
 if [[ -f "$SRC/wallpapers/fish-oled-dark-4r.jpg" ]]; then
   info "Installiere Wallpaper"
   mkdir -p "$(dirname "$WALLPAPER")"

@@ -36,14 +36,38 @@ Mica-Sitzung die Einstellungen einmal öffnen; Mica lädt die Dateien beim Start
 | `config/kdeglobals`, `katerc`, `konsolerc` | KDE-App-Einstellungen |
 | `config/mimeapps.list` | Standard-Apps |
 | `config/autostart/wl-clip-persist.desktop` | Zwischenablage-Persistenz |
+| `config/MangoHud/MangoHud.conf` | MangoHud-Overlay (GPU/VRAM/CPU/FPS) |
 | `wallpapers/fish-oled-dark-4r.jpg` | Wallpaper |
 
 Dazu `system/packages-explicit.txt` mit den explizit installierten Paketen als
 Referenz für den Nachbau (nicht Teil der Installation).
 
+## Dienste (ClamAV, UFW, AdGuard Home, MangoHud)
+
+Die Mica-Einstellungen binden Systemdienste ein. Details und Befehle stehen in
+`system/dienste/README.md`; das optionale Setup-Skript richtet sie ein:
+
+```sh
+sudo ./system/dienste/setup.sh
+```
+
+- **ClamAV** (`clamav`): Echtzeitschutz für `/home` über `clamav-daemon` und
+  `clamav-clamonacc`; Quarantäne `/root/quarantine`; Signatur-Updates über
+  `clamav-freshclam`.
+- **UFW** (`ufw`, `ufw-extras`): eingehend DROP, ausgehend ACCEPT, IPv6 an;
+  Regeln verwaltet die Firewall-Seite von Mica.
+- **AdGuard Home** (manuell, `/opt/AdGuardHome`): DNS-Filter mit
+  Cloudflare-DNS-over-TLS als Upstream und den Filtern AdGuard DNS + AdAway.
+  Die Zugangsdaten sind **nicht** enthalten und werden einmal in Mica
+  eingetragen.
+- **MangoHud** (`mangohud`, `lib32-mangohud`): Overlay-Konfiguration, wird von
+  `install.sh` nach `~/.config/MangoHud/` kopiert. **ProtonPlus** ist als Paket
+  gelistet, hat keine eigene Konfiguration.
+
 ## Bewusst nicht enthalten
 
-- **Zugangsdaten** (AdGuard-Konto aus `mica.conf`), Token, Schlüssel.
+- **Zugangsdaten** (AdGuard-Panel-Login aus `mica.conf`), Token, Schlüssel.
+  Die AdGuard-Einstellungen selbst stehen in `system/dienste/adguard/README.md`.
 - **Persönliche Pfade und App-Verknüpfungen**: absolute Pfade sind durch
   `@HOME@`, `@DOWNLOAD@`, `@DOCUMENTS@` usw. ersetzt und werden beim
   Installieren aufgelöst; der Installer fragt die XDG-Ordner ab.
@@ -56,6 +80,8 @@ Referenz für den Nachbau (nicht Teil der Installation).
 ## Voraussetzungen
 
 - Mica-Desktop (siehe Projekt), getestet unter CachyOS mit Wayland
+- Optional für die Dienste: `clamav`, `ufw`, `mangohud`/`lib32-mangohud`,
+  `protonplus` (siehe `system/dienste/`)
 - Optional: `wl-clip-persist` für den Autostart-Eintrag
 - Optional: KDE-Apps (Kate, Konsole, Dolphin, …) für die gepinnten Startmenü-Einträge
 
