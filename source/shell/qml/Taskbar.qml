@@ -171,8 +171,9 @@ Window {
         }
     }
     function openWinX(keyboard) {
-        const p = screenPoint(startButton, 0, 0)
-        root.openMenu(winXEntries(), p.x, menuBottom, { above: true, keyboard: keyboard, classic: true })
+        // Like Windows: the classic menu is centered on the Start button.
+        const p = screenPoint(startButton, startButton.width / 2, 0)
+        root.openMenu(winXEntries(), p.x, menuBottom, { above: true, centered: true, keyboard: keyboard, classic: true })
     }
 
     // The menu of a notification area icon (the app decides it).

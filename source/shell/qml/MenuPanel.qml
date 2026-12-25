@@ -54,7 +54,7 @@ Item {
 
     FontMetrics {
         id: metrics
-        font.pixelSize: Theme.fontBody
+        font.pixelSize: panel.classic ? 11 : Theme.fontBody
     }
 
     function plainText(text) {
@@ -234,7 +234,7 @@ Item {
             id: look
             anchors.fill: parent
             radius: panel.classic ? 0 : Theme.radiusOverlay
-            color: panel.fill
+            color: panel.classic ? "#2c2c2c" : panel.fill
             border.width: 1
             border.color: Theme.stroke
         }

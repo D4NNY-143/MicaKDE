@@ -1479,11 +1479,11 @@
     </message>
     <message>
         <source>S&amp;ystem</source>
-        <translation>&amp;S&lt;x id=&quot;3&quot;/&gt;ystem</translation>
+        <translation>&amp;System</translation>
     </message>
     <message>
         <source>Device &amp;manager</source>
-        <translation>&amp;GerÃ¤te-Einrichtung</translation>
+        <translation>&amp;Geräte-Manager</translation>
     </message>
     <message>
         <source>Net&amp;work connections</source>

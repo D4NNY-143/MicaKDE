@@ -603,7 +603,7 @@ index 0000000000000000000000000000000000000000..b6bd5d1dc236144c342c23459f747d50
 +</svg>
 diff --git a/shell/i18n/mica-shell_de.ts b/shell/i18n/mica-shell_de.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..c80d45e4d7fb035ef06db867333c0736b2499acb
+index 0000000000000000000000000000000000000000..6a77394d2984369381152c9feb4972cf59a0cd9b
 --- /dev/null
 +++ b/shell/i18n/mica-shell_de.ts
 @@ -0,0 +1,1934 @@
@@ -2088,11 +2088,11 @@ index 0000000000000000000000000000000000000000..c80d45e4d7fb035ef06db867333c0736
 +    </message>
 +    <message>
 +        <source>S&amp;ystem</source>
-+        <translation>&amp;S&lt;x id=&quot;3&quot;/&gt;ystem</translation>
++        <translation>&amp;System</translation>
 +    </message>
 +    <message>
 +        <source>Device &amp;manager</source>
-+        <translation>&amp;GerÃ¤te-Einrichtung</translation>
++        <translation>&amp;Geräte-Manager</translation>
 +    </message>
 +    <message>
 +        <source>Net&amp;work connections</source>
@@ -9731,7 +9731,7 @@ index 0000000000000000000000000000000000000000..acddea02dbf1e44230fe75940423d0f5
 +    }
 +}
 diff --git a/shell/qml/MenuPanel.qml b/shell/qml/MenuPanel.qml
-index 5e33eb7d46941dc5792b7ec2052217094d392bef..fb7cd7753022171878e64030db2fb772f3af1262 100644
+index 5e33eb7d46941dc5792b7ec2052217094d392bef..b65c34ba12fb3ab43fcabf203783400260654f58 100644
 --- a/shell/qml/MenuPanel.qml
 +++ b/shell/qml/MenuPanel.qml
 @@ -5,45 +5,14 @@ import QtQuick
@@ -9792,7 +9792,7 @@ index 5e33eb7d46941dc5792b7ec2052217094d392bef..fb7cd7753022171878e64030db2fb772
      property int currentIndex: -1
      property int parentIndex: -1 // the parent's entry that opened it
      // The shell's menus are surfaces the compositor blurs; an app's are drawn
-@@ -74,13 +44,13 @@ Item {
+@@ -74,17 +44,17 @@ Item {
      signal pinToggled() // the entries must be rebuilt (a file was pinned or unpinned)
  
      // --- sizes ---
@@ -9811,6 +9811,11 @@ index 5e33eb7d46941dc5792b7ec2052217094d392bef..fb7cd7753022171878e64030db2fb772
  
      FontMetrics {
          id: metrics
+-        font.pixelSize: Theme.fontBody
++        font.pixelSize: panel.classic ? 11 : Theme.fontBody
+     }
+ 
+     function plainText(text) {
 @@ -122,11 +92,7 @@ Item {
          let widest = 0
          let shortcut = 0
@@ -9925,9 +9930,10 @@ index 5e33eb7d46941dc5792b7ec2052217094d392bef..fb7cd7753022171878e64030db2fb772
              id: look
              anchors.fill: parent
 -            radius: Theme.radiusOverlay
-+            radius: panel.classic ? 0 : Theme.radiusOverlay
-             color: panel.fill
+-            color: panel.fill
 -            border.width: panel.expressive ? 0 : 1
++            radius: panel.classic ? 0 : Theme.radiusOverlay
++            color: panel.classic ? "#2c2c2c" : panel.fill
 +            border.width: 1
              border.color: Theme.stroke
          }
@@ -14236,7 +14242,7 @@ index 8a7eef91436f5fe5b596221b75c3ad01d6ecabbb..cdc7f7e94a5a02b59d08f7257161f4a9
                                      z: 2
                                      Text {
 diff --git a/shell/qml/Taskbar.qml b/shell/qml/Taskbar.qml
-index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab3a5fa0a8 100644
+index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..7d636706ef6a670fb6ebfbb0ff17812c5ac2bd28 100644
 --- a/shell/qml/Taskbar.qml
 +++ b/shell/qml/Taskbar.qml
 @@ -12,231 +12,24 @@ Window {
@@ -14679,7 +14685,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
              })
          }
          return entries
-@@ -430,56 +126,53 @@ Window {
+@@ -430,56 +126,54 @@ Window {
  
      // Win+X: the Start button menu.
      function winXEntries() {
@@ -14755,12 +14761,13 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
      }
      function openWinX(keyboard) {
 -        root.openFromBar(winXEntries(), startButton, 0, 0, { keyboard: keyboard })
-+        const p = screenPoint(startButton, 0, 0)
-+        root.openMenu(winXEntries(), p.x, menuBottom, { above: true, keyboard: keyboard, classic: true })
++        // Like Windows: the classic menu is centered on the Start button.
++        const p = screenPoint(startButton, startButton.width / 2, 0)
++        root.openMenu(winXEntries(), p.x, menuBottom, { above: true, centered: true, keyboard: keyboard, classic: true })
      }
  
      // The menu of a notification area icon (the app decides it).
-@@ -487,8 +180,6 @@ Window {
+@@ -487,8 +181,6 @@ Window {
          target: Tray
          enabled: root.primary
          function onMenuReady(row, anchorX, entries) {
@@ -14769,7 +14776,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
              const convert = list => list.map(e => e.separator ? { separator: true } : {
                  text: e.label,
                  icon: e.icon,
-@@ -496,74 +187,15 @@ Window {
+@@ -496,74 +188,15 @@ Window {
                  checked: e.checkable ? e.checked : undefined,
                  radio: e.radio,
                  children: e.children.length > 0 ? convert(e.children) : undefined,
@@ -14847,7 +14854,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
  
          // Empty space: Task Manager and taskbar settings.
          MouseArea {
-@@ -571,281 +203,175 @@ Window {
+@@ -571,281 +204,175 @@ Window {
              anchors.fill: parent
              acceptedButtons: Qt.RightButton
              onClicked: mouse => {
@@ -15274,7 +15281,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
              }
          }
      }
-@@ -855,7 +381,7 @@ Window {
+@@ -855,7 +382,7 @@ Window {
          id: transferIndicator
          objectName: "transferIndicator"
          visible: root.primary && Transfers.activeCount > 0
@@ -15283,7 +15290,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
          width: visible ? 68 : 0
          readonly property var running: Transfers.jobs.filter(job => !job.finished)
          readonly property real progress: {
-@@ -920,27 +446,19 @@ Window {
+@@ -920,27 +447,19 @@ Window {
              root.openAbove(entries, transferIndicator, true, { minWidth: 360 })
          }
          Fill {
@@ -15316,7 +15323,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
              text: transferIndicator.progress >= 0 ? transferIndicator.progress + "%"
                  : String(Transfers.activeCount)
              color: Theme.text
-@@ -954,306 +472,48 @@ Window {
+@@ -954,306 +473,48 @@ Window {
          }
      }
  
@@ -15652,7 +15659,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
          }
      }
  
-@@ -1261,7 +521,6 @@ Window {
+@@ -1261,7 +522,6 @@ Window {
      // in the tooltip, a click opens Settings > Sound.
      Item {
          id: microphone
@@ -15660,7 +15667,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
          visible: root.primary && Audio.microphoneUsers.length > 0
          anchors { right: caffeine.left; top: parent.top; bottom: parent.bottom }
          width: visible ? 32 : 0
-@@ -1274,7 +533,8 @@ Window {
+@@ -1274,7 +534,8 @@ Window {
              return [qsTr("These apps are using your microphone:")].concat(users.map(u => u.name)).join("\n")
          }
          function showTooltip() {
@@ -15670,7 +15677,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
          }
          function hideTooltip() {
              tooltipDelay.stop()
-@@ -1291,14 +551,8 @@ Window {
+@@ -1291,14 +552,8 @@ Window {
              onTriggered: microphone.showTooltip()
          }
          Fill {
@@ -15687,7 +15694,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
              color: microphoneMouse.pressed ? Theme.subtlePressed : microphoneMouse.containsMouse ? Theme.subtleHover : Theme.subtleRest
          }
          Icon {
-@@ -1322,9 +576,8 @@ Window {
+@@ -1322,9 +577,8 @@ Window {
      // tooltip and at the top of the menu. Breeze's only cup is KTeaTime's.
      Item {
          id: caffeine
@@ -15699,7 +15706,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
          width: visible ? 32 : 0
  
          function remainingText(secs) {
-@@ -1341,7 +594,8 @@ Window {
+@@ -1341,7 +595,8 @@ Window {
              : Access.caffeineSecs > 0 ? qsTr("Caffeine: %1").arg(remainingText(Access.caffeineSecs))
              : qsTr("Caffeine: keeping the computer awake")
          function showTooltip() {
@@ -15709,7 +15716,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
          }
          function hideTooltip() {
              caffeineTooltipDelay.stop()
-@@ -1373,7 +627,7 @@ Window {
+@@ -1373,7 +628,7 @@ Window {
              }
              entries.push({ separator: true },
                           { text: qsTr("Turn &off"), enabled: Access.caffeine, action: () => Access.caffeine = false },
@@ -15718,7 +15725,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
                             enabled: System.available("power"), action: () => System.trigger("power") })
              root.openAbove(entries, caffeine, true, { minWidth: 220 })
          }
-@@ -1384,14 +638,8 @@ Window {
+@@ -1384,14 +639,8 @@ Window {
              onTriggered: caffeine.showTooltip()
          }
          Fill {
@@ -15735,7 +15742,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
              color: caffeineMouse.pressed ? Theme.subtlePressed : Theme.subtleHover
              opacity: caffeineMouse.containsMouse ? 1 : 0
              Behavior on opacity { NumberAnimation { duration: Theme.fast } }
-@@ -1423,40 +671,55 @@ Window {
+@@ -1423,40 +672,55 @@ Window {
      // it; the right button opens their menus (§14.5).
      Item {
          id: systemIcons
@@ -15808,7 +15815,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
              }
          }
          MouseArea {
-@@ -1471,16 +734,16 @@ Window {
+@@ -1471,16 +735,16 @@ Window {
                      return
                  }
                  // The menu of the icon under the mouse: volume or network.
@@ -15833,7 +15840,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
              }
              // Like the keyboard's volume keys, with the indicator: a step every
              // notch (120), touchpads add up their small ones.
-@@ -1490,135 +753,72 @@ Window {
+@@ -1490,135 +754,72 @@ Window {
                  while (Math.abs(wheelRest) >= 120) {
                      root.fromHere()
                      Sound.press(wheelRest > 0 ? "up" : "down")
@@ -15996,7 +16003,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
              }
          }
  
-@@ -1633,10 +833,11 @@ Window {
+@@ -1633,10 +834,11 @@ Window {
                      Shell.notificationCenterRequested()
                      return
                  }
@@ -16012,7 +16019,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
              }
          }
      }
-@@ -1647,13 +848,13 @@ Window {
+@@ -1647,13 +849,13 @@ Window {
          id: showDesktop
          anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
          width: 8
@@ -16028,7 +16035,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
                  screen: root.screenName,
                  owner: "show-desktop"
              }
-@@ -1686,10 +887,9 @@ Window {
+@@ -1686,10 +888,9 @@ Window {
              }
          }
          Rectangle {
@@ -16042,7 +16049,7 @@ index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..4d592e992a687b3d6c0dbd78107593ab
              radius: 1
              color: Theme.textSecondary
              opacity: showDesktopMouse.containsMouse ? 0.9 : 0
-@@ -1713,71 +913,4 @@ Window {
+@@ -1713,71 +914,4 @@ Window {
              }
          }
      }
