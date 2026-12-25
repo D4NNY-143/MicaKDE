@@ -156,6 +156,7 @@ private:
     void savePosition(const QString& name, const QPointF& position);
     QPointF cellPosition(int column, int row) const;
     int rows() const;
+    int columns() const;
     QString uniqueName(const QString& name) const;
     static QString uniqueNameIn(const QString& dir, const QString& name);
     void pushUndo(UndoStep step);

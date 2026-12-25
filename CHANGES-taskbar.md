@@ -302,3 +302,35 @@ is German), and the shell has its own catalog
 `shell/i18n/mica-shell_de.ts`. The apps' German catalogs are in the other
 patch (`mica-settings.patch`); apply both to build. Details are in
 `CHANGES-settings.md`.
+
+## Referenz-Durchgang (25.12.2026): Desktop, Taskleiste, Startmenü
+
+Die Shell folgt jetzt den Maßen der Referenzbilder in
+`~/Dokumente/windowsUI` (Windows 11, 2560 × 1440, 100 %):
+
+- **Taskleiste:** 48 px hoch, `#1C1C1C`, 1-px-Oberkante `#404040`, Marke
+  24 px, Button-Raster 44 px (ohne Lücke), aktiver Balken `#40BDFF`.
+- **Startmenü:** 832 × 864 px, Panel `#242424`, Such-/Fußband `#1C1C1C`,
+  Kategoriekarten 154 × 154 px (vier je Reihe, 30 px Abstand), ohne
+  angeheftete Sektion — die Kategorien sind der erste Inhalt, wie in der
+  Referenz.
+- **Desktop:** 22 × 13 Raster, Zelle 116 × 70 px, Zeilenabstand 98 px,
+  Ursprung (0, 5), 48-px-Icons, 12-px-Beschriftung; Einzelauswahl
+  `#232323`, Mehrfachauswahl `#464646`, Auswahlrahmen `#0078D4`.
+- **Win+X:** klassisches, eckiges Menü ohne Icons (kompakte Zeilen).
+
+**Keine Apps im Code.** Taskleisten- und Start-Verknüpfungen kommen aus
+`taskbar/pinned` bzw. `start/pinned` in `mica-shell.conf`, die
+Desktop-Symbole aus `~/Schreibtisch`, die Start-Kategorien aus den
+`Categories` der `.desktop`-Dateien. Die früheren Listen
+(`defaultStartPins`, `pinnedIds` in `Taskbar.qml`) sind entfernt.
+
+Einmalig stellt `desktop/gridVersion=2` das alte 75-px-Raster auf das
+Referenzraster um und ordnet die Symbole neu an (links zwei Spalten, der
+Rest am rechten Rand). Danach bleiben eigene Positionen erhalten.
+
+Technisch außerdem: `Styles.qml` ist jetzt als Singleton im
+QML-Modul registriert (`shell/CMakeLists.txt`), und die Shell baut die
+0.2.1-`appearance.*`/`iconprovider.h` (tonal, iconRevision, Theme-Dateien)
+statt der alten 0.2.0-Fassung — das war die Ursache für die leeren
+Taskleisten-Kacheln nach dem 0.2.1-Rebase.

@@ -106,7 +106,7 @@ QtObject {
         readonly property bool flush: styles.flag("taskbar-flush", false)
         // Expressive: none, as the expressive panels (M3's floating toolbar
         // has no outline).
-        readonly property color stroke: Theme.themed("taskbar-stroke", Theme.expressive ? "transparent" : Theme.stroke)
+        readonly property color stroke: Theme.themed("taskbar-stroke", Theme.expressive ? "transparent" : "#404040")
         // The buttons.
         readonly property int buttonWidth: styles.size("taskbar-button-width", 44, 24, 96)
         readonly property int buttonHeight: styles.size("taskbar-button-height", 40, 24, 96)

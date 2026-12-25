@@ -175,8 +175,6 @@ Window {
             system(qsTr("&Display settings"), "\uE7F4", "\uE713", "display"),
             system(qsTr("&Personalize"), "\uE771", "", "personalize"),
             { separator: true },
-            { text: qsTr("Open in &Terminal"), glyph: "\uE756", action: () => System.openTerminal(Desktop.directory) },
-            { separator: true },
             { text: qsTr("Show more options"), glyph: "\uE8A7", action: () => root.showMoreOptions([]) }
         )
         return entries
@@ -262,6 +260,7 @@ Window {
         Binding { target: Desktop; property: "areaHeight"; value: icons.height; when: root.primary }
 
         property var selection: ({}) // path -> true
+        property string lastPath: "" // the clicked one: Windows draws it darker
         property string anchorPath: "" // for Shift+click
         property string renamingPath: ""
         property point dragPress // where the drag of desktop icons started
@@ -301,6 +300,9 @@ Window {
         function isSelected(path) {
             return selection[path] === true
         }
+        function selectionCount() {
+            return Object.keys(selection).filter(p => selection[p]).length
+        }
         function selectOnly(path) {
             const s = {}
             if (path !== "") {
@@ -308,12 +310,14 @@ Window {
             }
             selection = s
             anchorPath = path
+            lastPath = path
         }
         function toggle(path) {
             const s = Object.assign({}, selection)
             s[path] = !s[path]
             selection = s
             anchorPath = path
+            lastPath = path
         }
         function selectRange(path) {
             const from = indexOf(anchorPath)
@@ -327,6 +331,7 @@ Window {
                 s[repeater.itemAt(i).path] = true
             }
             selection = s
+            lastPath = path
         }
         function indexOf(path) {
             for (let i = 0; i < repeater.count; ++i) {
@@ -488,6 +493,7 @@ Window {
                     icons.selectOnly("")
                 }
                 origin = Qt.point(mouse.x, mouse.y)
+                icons.lastPath = "" // a box selects all of them equally
                 banding = true
                 band.x = mouse.x
                 band.y = mouse.y
@@ -526,13 +532,13 @@ Window {
             }
         }
 
-        // The selection box, light blue like in Windows.
+        // The selection box: Windows' blue, 1 px, translucent inside.
         Rectangle {
             id: band
             visible: background.banding && width > 2 && height > 2
-            color: Qt.rgba(0.36, 0.55, 1.0, 0.25)
+            color: Qt.rgba(0.0, 0.47, 0.83, 0.22)
             border.width: 1
-            border.color: Qt.rgba(0.36, 0.55, 1.0, 0.8)
+            border.color: "#0078d4"
             z: 2
         }
 
@@ -556,6 +562,9 @@ Window {
                 required property real cellY
 
                 readonly property bool selected: icons.isSelected(path)
+                // The one just clicked keeps Windows' darker fill when
+                // several are selected; all the others share the lighter one.
+                readonly property bool primary: selected && (icons.lastPath === path || icons.selectionCount() === 1)
                 readonly property bool renaming: icons.renamingPath === path
                 readonly property bool isDesktopIcon: true // to recognize them when they come back to the desktop
 
@@ -592,28 +601,35 @@ Window {
                     visible: iconDrop.containsDrag
                 }
 
+                // The cell is 116 wide and 70 high, as in the reference; the
+                // 98-px row pitch (the 28 between cells) comes from the
+                // model's cellHeight.
                 width: Desktop.cellWidth
-                height: Desktop.cellHeight
+                // One line: 70 (48 + 8 above + 14); a wrapped name gets the
+                // second line's height, as Windows grows "Epic Games
+                // Launcher" to 85.
+                height: Desktop.iconPixels + 22 + (label.lineCount > 1 ? 14 : 0)
                 x: cellX
                 y: cellY
                 z: selected ? 1 : 0
 
-                // Highlight: on hover, and stronger if selected.
-                Fill {
-                    anchors.fill: content
-                    anchors.margins: -2
+                // Selection: #232323 for the clicked icon, #464646 for the
+                // rest of a multiple selection (Windows 11's desktop).
+                Rectangle {
+                    anchors.fill: parent
                     radius: 4
-                    color: icon.selected ? Qt.rgba(0.36, 0.55, 1.0, 0.30) : iconMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0)
+                    color: icon.selected ? (icon.primary ? "#232323" : "#464646")
+                        : iconMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
                     border.width: icon.selected ? 1 : 0
-                    border.color: Qt.rgba(0.6, 0.75, 1.0, 0.6)
+                    border.color: icon.primary ? "#222222" : "#434343"
                 }
 
                 Column {
                     id: content
-                    x: 2
-                    y: 2
-                    width: parent.width - 4
-                    spacing: 4
+                    x: 0
+                    y: 8
+                    width: parent.width
+                    spacing: 5
 
                     // The file type's icon, or the thumbnail (images, and what
                     // other apps already put in the cache: videos, PDFs).
@@ -666,10 +682,10 @@ Window {
                             width: parent.width
                             text: icon.name
                             color: "white"
-                            font.pixelSize: Theme.fontCaption
+                            font.pixelSize: 12
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
-                            maximumLineCount: icon.selected ? 6 : 2
+                            maximumLineCount: 2
                             elide: Text.ElideRight
                             layer.enabled: true
                             layer.effect: MultiEffect {

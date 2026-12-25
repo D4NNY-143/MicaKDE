@@ -43,7 +43,8 @@ Window {
                 anchorX: x, anchorY: y,
                 above: !!options.above, centered: !!options.centered,
                 minWidth: options.minWidth || 0,
-                keyboardMode: !!options.keyboard
+                keyboardMode: !!options.keyboard,
+                classic: !!options.classic
             }, !!options.keyboard)
         }
         function onCloseRequested() {
@@ -74,7 +75,7 @@ Window {
         panel.submenuRequested.connect((index, rowY, keyboard) => root.openSubmenu(panel, index, rowY, keyboard))
         panel.contextRequested.connect((entry, px, py) => {
             root.openLevel(panel.level + 1, entry.context, {
-                anchorX: px, anchorY: py, keyboardMode: panel.keyboardMode
+                anchorX: px, anchorY: py, keyboardMode: panel.keyboardMode, classic: panel.classic
             }, false)
         })
         panel.backRequested.connect(() => {
@@ -118,7 +119,8 @@ Window {
             anchorX: parentPanel.x + parentPanel.width - 4,
             altX: parentPanel.x + 4,
             anchorY: parentPanel.y + rowY - 4,
-            keyboardMode: parentPanel.keyboardMode
+            keyboardMode: parentPanel.keyboardMode,
+            classic: parentPanel.classic
         }, keyboard)
         panel.parentIndex = index
         parentPanel.currentIndex = index

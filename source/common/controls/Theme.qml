@@ -112,7 +112,7 @@ QtObject {
     readonly property color desktop: "#06182d" // below the wallpaper, its darkest blue
     readonly property color taskbar: themed("taskbar", expressive ? surfaceContainer : light
         ? (acrylic ? Qt.rgba(0.95, 0.95, 0.96, 0.66) : Qt.rgba(0.94, 0.94, 0.95, 0.96))
-        : (acrylic ? Qt.rgba(0.11, 0.11, 0.13, 0.62) : Qt.rgba(0.10, 0.10, 0.12, 0.94)))
+        : "#1c1c1c")
     readonly property color surface: themed("surface", expressive ? surfaceContainer : light
         ? (acrylic ? Qt.rgba(0.96, 0.96, 0.97, 0.74) : Qt.rgba(0.95, 0.95, 0.96, 0.98))
         : (acrylic ? Qt.rgba(0.14, 0.14, 0.16, 0.72) : Qt.rgba(0.14, 0.14, 0.16, 0.97)))

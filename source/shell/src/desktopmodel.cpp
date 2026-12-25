@@ -43,7 +43,14 @@
 
 namespace {
 
-constexpr qreal margin = 6.0; // from the output edge, like in Windows
+// The reference desktop's grid (Windows 11, 96 dpi, 2560 x 1440): cells of
+// 116 x 98 px from x = 0, y = 5, 48-px icons, 22 columns and 13 rows. The
+// right block is not a hardcoded set of apps: whatever does not fit in the
+// left two columns is placed against the right edge, so any number of
+// desktop items (shortcuts, files, the Recycle Bin) lands like the reference.
+constexpr qreal marginX = 0.0;
+constexpr qreal marginY = 5.0;
+constexpr int gridVersion = 2;
 const QString trashPath = QStringLiteral("trash:/");
 
 QString trashFilesDir()
@@ -186,6 +193,13 @@ DesktopModel::DesktopModel(AppModel* apps, QObject* parent)
     QDir().mkpath(m_dir);
 
     QSettings settings;
+    // The grid moved from 75 x 75 cells to the reference's 116 x 98 (version
+    // 2). Once, the old pixel positions are dropped and the items are laid
+    // out again; after that the user's own arrangement is kept.
+    if (settings.value(QStringLiteral("desktop/gridVersion"), 0).toInt() < gridVersion) {
+        settings.remove(QStringLiteral("desktop-positions"));
+        settings.setValue(QStringLiteral("desktop/gridVersion"), gridVersion);
+    }
     m_iconSize = std::clamp(settings.value(QStringLiteral("desktop/iconSize"), 1).toInt(), 0, 2);
     m_sortMode = std::clamp(settings.value(QStringLiteral("desktop/sortMode"), 0).toInt(), 0, 3);
     m_autoArrange = settings.value(QStringLiteral("desktop/autoArrange"), false).toBool();
@@ -267,13 +281,13 @@ int DesktopModel::iconPixels() const
 // 48-pixel taskbar that is 34 columns and 18 rows, 612 cells.
 int DesktopModel::cellWidth() const
 {
-    static constexpr int widths[] { 124, 75, 75 };
+    static constexpr int widths[] { 124, 116, 75 };
     return widths[m_iconSize];
 }
 
 int DesktopModel::cellHeight() const
 {
-    static constexpr int heights[] { 142, 75, 75 };
+    static constexpr int heights[] { 142, 98, 75 };
     return heights[m_iconSize];
 }
 
@@ -347,12 +361,19 @@ void DesktopModel::setAreaHeight(qreal height)
 
 int DesktopModel::rows() const
 {
-    return std::max(1, int((m_areaHeight - 2 * margin) / cellHeight()));
+    // 13 rows on the reference's 1440-high output: the last row ends well
+    // above the taskbar, as there.
+    return std::max(1, int((m_areaHeight - marginY - 70) / cellHeight()));
+}
+
+int DesktopModel::columns() const
+{
+    return std::max(1, int((m_areaWidth - marginX) / cellWidth()));
 }
 
 QPointF DesktopModel::cellPosition(int column, int row) const
 {
-    return QPointF(margin + column * cellWidth(), margin + row * cellHeight());
+    return QPointF(marginX + column * cellWidth(), marginY + row * cellHeight());
 }
 
 void DesktopModel::sortBy(int mode)
@@ -481,8 +502,8 @@ void DesktopModel::layout(bool notify)
     const qreal ch = cellHeight();
     QSet<qint64> used; // occupied cells: column * 1000 + row
     const auto cellOf = [&](const QPointF& p) {
-        return std::pair(std::max(0, int(std::lround((p.x() - margin) / cw))),
-            std::clamp(int(std::lround((p.y() - margin) / ch)), 0, rowCount - 1));
+        return std::pair(std::max(0, int(std::lround((p.x() - marginX) / cw))),
+            std::clamp(int(std::lround((p.y() - marginY) / ch)), 0, rowCount - 1));
     };
     // The free cell closest to the wanted one.
     const auto nearestFree = [&](int column, int row) {
@@ -522,20 +543,38 @@ void DesktopModel::layout(bool notify)
                 std::clamp(saved.y(), 0.0, std::max(0.0, m_areaHeight - ch)));
         }
     }
-    int column = 0;
-    int row = 0;
+    // The reference's two blocks: the first two columns from the left, then
+    // what is left against the right edge (columns - 2 and - 1). Which app
+    // goes where comes from the items themselves (sort order, the user's
+    // pins on the desktop), never from a list in the code.
+    const int rowLimit = rowCount;
+    const int leftCapacity = 2 * rowLimit;
+    const int columnCount = columns();
+    int unplaced = 0;
     for (qsizetype i = 0; i < m_items.size(); ++i) {
         if (positions[i].x() >= 0) {
             continue;
         }
+        int column = 0;
+        int row = 0;
+        if (unplaced < leftCapacity) {
+            column = unplaced / rowLimit;
+            row = unplaced % rowLimit;
+        } else {
+            const int right = unplaced - leftCapacity;
+            column = std::max(0, columnCount - 1 - right / rowLimit);
+            row = right % rowLimit;
+        }
+        // A saved item may already sit there: the first free cell after it.
         while (used.contains(qint64(column) * 1000 + row)) {
-            if (++row >= rowCount) {
+            if (++row >= rowLimit) {
                 row = 0;
                 ++column;
             }
         }
         used.insert(qint64(column) * 1000 + row);
         positions[i] = cellPosition(column, row);
+        ++unplaced;
     }
 
     // The positions to show; the saved ones stay in m_items as a request.

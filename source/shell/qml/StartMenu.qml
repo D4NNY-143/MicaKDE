@@ -29,11 +29,11 @@ Window {
     property bool atLeft: false
     readonly property real room: shadow.reach
     readonly property real roomLeft: atLeft ? 12 : room
-    width: roomLeft + 706 + room
+    width: roomLeft + 832 + room
     // On short outputs it gets shorter: the search at the top must stay
     // visible, the shadow above it is cut.
-    readonly property real panelHeight: Math.min(728, Screen.height - Theme.taskbarHeight - 44)
-    height: Math.min(room + panelHeight + 12, Screen.height - Theme.taskbarHeight)
+    readonly property real panelHeight: Math.min(864, Screen.height - Theme.taskbarHeight - 28)
+    height: Math.min(room + panelHeight + 14, Screen.height - Theme.taskbarHeight)
     color: "transparent"
     // Asked of logind only once: can the computer suspend?
     readonly property bool canSuspend: Shell.canSuspend()
@@ -41,7 +41,7 @@ Window {
     // in the reference (which is dark mode only).
     readonly property color bandColor: Theme.light ? Theme.footer : "#1c1c1c"
     // The panel's own corners, a touch rounder than the other panels'.
-    readonly property int panelRadius: 12
+    readonly property int panelRadius: 8
 
     // ------------------------------------------------------------ the views --
     // The All section's view, like Windows 11's: the categories, the alphabetic
@@ -117,7 +117,10 @@ Window {
     readonly property bool pinsExpandable: pinned.length > pinnedLimit
 
     // Without pins the heading goes away with them, as on Windows.
-    readonly property bool showPinned: !searching && pinned.length > 0
+    // The reference (Windows 11 26H2, category view) has no pinned section:
+    // the categories are the Start menu's first content. Pins stay available
+    // in the taskbar and in the app menus.
+    readonly property bool showPinned: false
     readonly property bool pinsShown: showPinned
 
     // The keyboard's cell: a pinned one (`pinnedSelection`, its index) or the
@@ -260,9 +263,9 @@ Window {
             id: box
             // The panel grew by 5%, the card keeps its 130: the gain shows
             // up as the gap between the cards.
-            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 12; rightMargin: 12 }
+            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 11; rightMargin: 11 }
             height: width
-            radius: Theme.radiusCard + 2
+            radius: 8
             color: cardMouse.pressed ? Theme.cardPressed : cardMouse.containsMouse || card.current ? Theme.cardHover : Theme.card
             border.width: 1
             border.color: card.current ? Theme.stroke : Theme.cardStroke
@@ -270,16 +273,16 @@ Window {
             Grid {
                 anchors.centerIn: parent
                 columns: 2
-                // The reference spreads the icons over the whole card (a pitch
-                // of ~55 at this size); each of the four places is a 30-box.
-                spacing: 25
+                // The reference spreads the icons over the whole card: two
+                // 40-unit boxes, 72 apart, a 2x2 cluster in the fourth.
+                spacing: 32
                 Repeater {
                     model: 4
                     delegate: Item {
                         id: place
                         required property int index
-                        width: 30
-                        height: 30
+                        width: 40
+                        height: 40
                         // The fourth place holds the small cluster when there
                         // are more than four apps.
                         readonly property bool clustered: index === 3 && card.smallApps.length > 0
@@ -289,7 +292,7 @@ Window {
                             visible: !place.clustered && place.index < card.bigApps.length
                             name: place.index < card.bigApps.length
                                 ? (card.bigApps[place.index].icon || "") : ""
-                            size: 30
+                            size: 40
                             smooth: true
                             mipmap: true
                         }
@@ -303,7 +306,7 @@ Window {
                                 delegate: Icon {
                                     required property var modelData
                                     name: modelData.icon
-                                    size: 14
+                                    size: 20
                                     smooth: true
                                     mipmap: true
                                 }
@@ -314,11 +317,11 @@ Window {
             }
         }
         Text {
-            anchors { left: parent.left; right: parent.right; top: box.bottom; topMargin: 5 }
+            anchors { left: parent.left; right: parent.right; top: box.bottom; topMargin: 6 }
             text: root.categoryName(card.category && card.category.key ? card.category.key : "")
             color: Theme.text
-            font.pixelSize: 11
-            font.weight: Font.DemiBold
+            font.pixelSize: 12
+            font.weight: Font.Normal
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             maximumLineCount: 2
@@ -590,8 +593,8 @@ Window {
     PanelMotion {
         id: motion
         x: root.roomLeft
-        y: root.height - 12 - height
-        width: 706
+        y: root.height - 14 - height
+        width: 832
         height: root.panelHeight
         offset: Qt.point(0, 140)
         onClosed: root.visible = false
@@ -607,7 +610,7 @@ Window {
 
             anchors.fill: parent
             radius: root.panelRadius
-            color: Theme.surface
+            color: Theme.light ? Theme.surface : "#242424"
             border.width: 1
             border.color: Theme.stroke
 
@@ -616,7 +619,7 @@ Window {
                 id: searchBand
                 z: 0
                 anchors { left: parent.left; right: parent.right; top: parent.top }
-                height: 48
+                height: 64
                 color: root.bandColor
                 topLeftRadius: panel.radius
                 topRightRadius: panel.radius
@@ -625,14 +628,14 @@ Window {
             // --- search ---
             Rectangle {
                 id: searchBox
-                anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 10; leftMargin: 44; rightMargin: 44 }
-                height: 28
+                anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 16; leftMargin: 32; rightMargin: 32 }
+                height: 32
                 radius: height / 2
                 // The reference's search field is #202020, a touch lighter
                 // than the #1c1c1c band behind it.
-                color: Theme.light ? Theme.control : "#202020"
-                border.width: search.activeFocus ? 1 : 0
-                border.color: Theme.accent
+                color: Theme.light ? Theme.control : "#1d1d1d"
+                border.width: 1
+                border.color: "#3a3a3a"
 
                 // The magnifier, Windows 11's own, in the accent color.
                 Text {
@@ -641,7 +644,7 @@ Window {
                     text: "\uE721"
                     color: Theme.accent
                     font.family: "Segoe Fluent Icons"
-                    font.pixelSize: 12
+                    font.pixelSize: 14
                 }
 
                 Text {
@@ -649,7 +652,7 @@ Window {
                     visible: search.text.length === 0
                     text: qsTr("Search apps, settings and documents")
                     color: Theme.textSecondary
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     elide: Text.ElideRight
                 }
 
@@ -684,7 +687,7 @@ Window {
                 anchors {
                     top: searchBand.bottom; bottom: footer.top
                     left: parent.left; right: parent.right
-                    topMargin: 8; leftMargin: 44; rightMargin: 44; bottomMargin: 10
+                    topMargin: 0; leftMargin: 63; rightMargin: 63; bottomMargin: 10
                 }
                 clip: true
                 model: root.rows
@@ -693,7 +696,7 @@ Window {
                 highlightFollowsCurrentItem: false
                 // One card of the category grid is as tall as it is wide plus
                 // room for its name (the unfolded list adds to its row).
-                readonly property real cardRowHeight: Math.floor(width / 4) + 28
+                readonly property real cardRowHeight: Math.floor(width / 4) - 22 + 50
 
                 delegate: Item {
                     id: listRow
@@ -849,7 +852,7 @@ Window {
                         // "Alle" and the view switch
                         Item {
                             width: parent.width
-                            height: root.searching ? 0 : 42
+                            height: root.searching ? 0 : 82
                             visible: !root.searching
 
                             Text {
@@ -1030,7 +1033,7 @@ Window {
                 id: footer
                 z: 5
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: 49
+                height: 62
                 color: root.bandColor
                 bottomLeftRadius: panel.radius
                 bottomRightRadius: panel.radius
@@ -1072,16 +1075,6 @@ Window {
                     anchors { right: parent.right; rightMargin: 44; verticalCenter: parent.verticalCenter }
                     spacing: 2
 
-                    FooterButton {
-                        glyph: "\uE8B7" // Folder
-                        Accessible.name: qsTr("File Explorer")
-                        onClicked: System.trigger("files")
-                    }
-                    FooterButton {
-                        glyph: "\uE713" // Settings
-                        Accessible.name: qsTr("Settings")
-                        onClicked: System.trigger("settings")
-                    }
                     // Power, where Windows has it: sleep, sign out (closes
                     // Mica, not the computer), restart, shut down.
                     FooterButton {

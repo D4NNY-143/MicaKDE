@@ -53632,7 +53632,7 @@ index 5df777ca40d93abe7a6fe0fe16d72c15e0ceb6f0..5f1721a14e9ec5622450b3eb2d8b0e0f
              Updates.status = "update-available"
              Updates.version = "0.1.1"
 diff --git a/shell/CMakeLists.txt b/shell/CMakeLists.txt
-index 6950028d9105fe37a835c57f57cb458229941175..766234a71619874d53017187dbb07d0d874b68bd 100644
+index f9a876e2e9977d634078d135f2fd652b95b1e925..85309a452b6311cf9589f83f05b152c593df0a13 100644
 --- a/shell/CMakeLists.txt
 +++ b/shell/CMakeLists.txt
 @@ -47,7 +47,6 @@ mica_add_model(mica-taskbar-model taskbarmodel mica-launcher-entry mica-apps mic

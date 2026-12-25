@@ -34,8 +34,8 @@ Item {
 
     Fill {
         anchors.fill: parent
-        radius: Theme.radius
-        color: mouse.pressed ? Theme.subtlePressed : mouse.containsMouse || root.active ? Theme.subtleHover : Theme.subtleRest
+        radius: 6
+        color: mouse.pressed ? Theme.subtlePressed : root.active ? "#2d2d2d" : mouse.containsMouse ? Theme.subtleHover : Theme.subtleRest
     }
 
     Item {
@@ -56,7 +56,7 @@ Item {
         height: 3
         radius: 1.5
         width: root.active ? 16 : root.running ? 6 : 0
-        color: root.active ? Theme.accent : Theme.textSecondary
+        color: root.active ? "#40bdff" : Theme.textSecondary
         opacity: root.active || root.running ? 1 : 0
 
         Behavior on width {

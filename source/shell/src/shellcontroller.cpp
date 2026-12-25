@@ -48,23 +48,9 @@ FileDialogRequest parseFileDialogRequest(const QByteArray& payload)
     return { json.array(), {} };
 }
 
-const QStringList defaultStartPins {
-    QStringLiteral("firefox.desktop"),
-    QStringLiteral("org.mozilla.firefox.desktop"),
-    QStringLiteral("chromium.desktop"),
-    QStringLiteral("mica-files.desktop"),
-    QStringLiteral("org.kde.dolphin.desktop"),
-    QStringLiteral("org.kde.konsole.desktop"),
-    QStringLiteral("org.kde.kate.desktop"),
-    QStringLiteral("org.kde.okular.desktop"),
-    QStringLiteral("org.kde.gwenview.desktop"),
-    QStringLiteral("org.kde.spectacle.desktop"),
-    QStringLiteral("org.kde.kcalc.desktop"),
-    QStringLiteral("org.kde.plasma-systemmonitor.desktop"),
-    QStringLiteral("mica-settings.desktop"),
-    QStringLiteral("systemsettings.desktop"),
-};
-
+// Start's pinned apps begin empty: what shows there is the user's choice
+// (start/pinned in mica-shell.conf), never a list baked into the code.
+const QStringList defaultStartPins {};
 } // namespace
 
 ShellController::ShellController(QObject* parent)

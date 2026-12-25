@@ -1198,7 +1198,7 @@
     </message>
     <message>
         <source>Utilities &amp; tools</source>
-        <translation>Dienstprogramme und Tools</translation>
+        <translation>Dienstprogramme &amp; Tools</translation>
     </message>
     <message>
         <source>Social</source>
@@ -1499,7 +1499,7 @@
     </message>
     <message>
         <source>&amp;Terminal</source>
-        <translation>&amp;Klemme</translation>
+        <translation>&amp;Terminal</translation>
     </message>
     <message>
         <source>Terminal (&amp;Admin)</source>

@@ -7,41 +7,71 @@
 #include "iconprovider.h"
 #include "language.h"
 #include "mica.h"
+#include "scheme.h"
+#include "systemfont.h"
+#include "themefile.h"
+#include "micaconf.h"
 
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFont>
+#include <QGuiApplication>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QSet>
 #include <QSettings>
 
 namespace {
 
-// animation-effects and animation-duration in mica.conf (the compositor
-// reads them too): on, at Mica's durations, unless it says otherwise.
-struct Motion {
-    bool effects = true;
-    qreal duration = 1.0;
-};
-
-Motion configuredMotion()
+// Every text in `from`, the old system font, now in `to`: a Qt Quick text
+// keeps the font it was made with, so a new application font alone shows
+// only in what is made afterwards. Only the family changes (the size each
+// text binds stays its own), and a text with another family (a monospace
+// one) keeps it.
+void refamily(QObject* object, const QString& from, const QString& to)
 {
-    Motion motion;
-    QFile file(mica::language::configPath());
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        return motion;
+    const QVariant value = object->property("font");
+    if (value.typeId() != QMetaType::QFont) {
+        return;
     }
-    while (!file.atEnd()) {
-        const QString line = QString::fromUtf8(file.readLine()).trimmed();
-        if (line.startsWith(QLatin1String("animation-effects="))) {
-            const QString value = line.mid(18).trimmed();
-            motion.effects
-                = value != QLatin1String("no") && value != QLatin1String("0") && value != QLatin1String("false");
-        } else if (line.startsWith(QLatin1String("animation-duration="))) {
-            bool ok = false;
-            const int percent = line.mid(19).trimmed().toInt(&ok);
-            motion.duration = ok ? qBound(50, percent, 300) / 100.0 : 1.0;
+    QFont font = value.value<QFont>();
+    if (font.family() == from) {
+        font.setFamily(to);
+        object->setProperty("font", font);
+    }
+}
+
+void refamilyWindows(const QString& from, const QString& to)
+{
+    QSet<QObject*> done;
+    const QWindowList windows = QGuiApplication::allWindows();
+    for (QWindow* window : windows) {
+        auto* quick = qobject_cast<QQuickWindow*>(window);
+        if (!quick) {
+            continue;
+        }
+        // What is shown (the visual tree), and what is made but not shown
+        // now (a closed popup's items, owned by the window).
+        QList<QQuickItem*> pending { quick->contentItem() };
+        pending += quick->findChildren<QQuickItem*>();
+        while (!pending.isEmpty()) {
+            QQuickItem* item = pending.takeLast();
+            if (!item || done.contains(item)) {
+                continue;
+            }
+            done.insert(item);
+            refamily(item, from, to);
+            pending += item->childItems();
+        }
+        const QList<QObject*> objects = quick->findChildren<QObject*>();
+        for (QObject* object : objects) {
+            if (!done.contains(object) && !qobject_cast<QQuickItem*>(object)) {
+                done.insert(object);
+                refamily(object, from, to); // a Popup's own font
+            }
         }
     }
-    return motion;
 }
 
 } // namespace
@@ -63,13 +93,31 @@ void Appearance::watch()
 {
     // Whoever writes the files replaces them: the directories are watched too.
     const QString shellConfig = QSettings(QStringLiteral("Mica"), QStringLiteral("mica-shell")).fileName();
-    for (const QString& path : { shellConfig, wallpaperTintCachePath(), mica::language::configPath() }) {
+    // The chosen theme and styles and what they inherit too: editing one shows
+    // at once.
+    QStringList paths { shellConfig, wallpaperTintCachePath(), wallpaperColorCachePath(), mica::language::configPath() };
+    // KDE's icon theme and font, in kdeglobals or a Global Theme's defaults.
+    paths += mica::kde::configFiles(QStringLiteral("kdeglobals"));
+    paths += m_loaded.files();
+    for (const QString& path : std::as_const(paths)) {
+        if (path.isEmpty()) {
+            continue;
+        }
         const QFileInfo info(path);
         if (info.exists() && !m_watcher.files().contains(path)) {
             m_watcher.addPath(path);
         }
         if (info.dir().exists() && !m_watcher.directories().contains(info.absolutePath())) {
             m_watcher.addPath(info.absolutePath());
+        }
+    }
+    // The themes' and styles' directories: a file added, removed or replaced
+    // there (the chosen one may be missing yet) shows at once too.
+    for (int i = 0; i < mica::themes::LayerCount; ++i) {
+        for (const QString& dir : mica::themes::watchedDirectories(mica::themes::Layer(i))) {
+            if (!m_watcher.directories().contains(dir)) {
+                m_watcher.addPath(dir);
+            }
         }
     }
     if (!m_watching) {
@@ -79,22 +127,164 @@ void Appearance::watch()
     }
 }
 
+QStringList Appearance::chosenStyles() const
+{
+    QStringList chosen;
+    for (int i = mica::themes::Taskbar; i < mica::themes::LayerCount; ++i) {
+        if (styleChosen(mica::themes::Layer(i))) {
+            chosen.append(QLatin1String(mica::themes::layerInfo(mica::themes::Layer(i)).directory));
+        }
+    }
+    return chosen;
+}
+
+QVariantMap Appearance::taskbarLayout(const QVariantMap& tokens, bool light, const QString& alignment) const
+{
+    const mica::themes::TaskbarLayout layout = mica::themes::taskbarLayout(tokens, light);
+    return {
+        { QStringLiteral("variant"), layout.variant },
+        { QStringLiteral("margin"), layout.margin },
+        { QStringLiteral("radius"), layout.radius },
+        { QStringLiteral("floating"), layout.floating },
+        { QStringLiteral("fit"), layout.fit },
+        { QStringLiteral("edge"), layout.edge },
+        { QStringLiteral("appsAtLeft"), layout.appsAtLeft(alignment) },
+    };
+}
+
+QVariantMap Appearance::tonalOf(const QColor& source, bool light) const
+{
+    const mica::color::Roles roles = mica::color::tonalSpot(source.rgb(), !light);
+    QVariantMap tonal;
+    for (const mica::color::RoleName& role : mica::color::roleNames) {
+        tonal.insert(QLatin1String(role.name), QColor::fromRgb(roles.*role.member));
+    }
+    return tonal;
+}
+
+QColor Appearance::schemeSource(bool light) const
+{
+    return mica::accent::schemeSource(m_theme, light, m_accentSource, m_chosenAccent, m_wallpaperColor);
+}
+
+void Appearance::applySystemFont()
+{
+    // What the platform gave, before Mica makes the font its own: the
+    // fallback (mica::fonts::defaultFamily()) and the family the open texts
+    // start in.
+    if (mica::fonts::platformFamily().isEmpty()) {
+        mica::fonts::platformFamily() = QGuiApplication::font().family();
+    }
+    if (m_textFamily.isEmpty()) {
+        m_textFamily = QGuiApplication::font().family();
+    }
+    // [General] font in kdeglobals (Settings', KDE's, a Global Theme's):
+    // Mica's apps take it as KDE's platform plugin would, also without it
+    // (docs/system-appearance.md §4). Without one, the platform's stays, or
+    // comes back once the choice is removed.
+    const std::optional<QString> value =
+        mica::kde::readConfig(QStringLiteral("kdeglobals"), QStringLiteral("General"), QStringLiteral("font"));
+    QString family;
+    if (value) {
+        QFont font;
+        if (*value == m_systemFont || !font.fromString(*value)) {
+            return;
+        }
+        m_systemFont = *value;
+        family = font.family();
+    } else {
+        if (m_systemFont.isEmpty()) {
+            return;
+        }
+        m_systemFont.clear();
+        family = mica::fonts::defaultFamily();
+    }
+    // The family only: Mica's sizes are its theme's.
+    QFont application = QGuiApplication::font();
+    application.setFamily(family);
+    application.setStyleName(QString());
+    QGuiApplication::setFont(application);
+    // From the family the texts really have: KDE's platform plugin may have
+    // changed the application's already (refreshFonts), not theirs.
+    if (m_textFamily != family) {
+        refamilyWindows(m_textFamily, family);
+        m_textFamily = family;
+    }
+}
+
 void Appearance::reload()
 {
+    applySystemFont();
     QSettings shell(QStringLiteral("Mica"), QStringLiteral("mica-shell"));
     shell.sync();
+    // Apart from the look: it changes nothing else.
+    QStringList hidden = shell.value(QStringLiteral("menus/hidden")).toStringList();
+    hidden.removeAll(QString());
+    if (hidden != m_hiddenMenuEntries) {
+        m_hiddenMenuEntries = hidden;
+        emit hiddenMenuEntriesChanged();
+    }
     const QString key = m_mode == Mode::Shell ? QStringLiteral("appearance/shellTheme") : QStringLiteral("appearance/appTheme");
     const bool light = shell.value(key).toString() == QLatin1String("light");
-    QColor accent(shell.value(QStringLiteral("appearance/accent")).toString());
-    if (!accent.isValid()) {
-        accent = mica::defaults::accent();
+    QColor chosen(shell.value(QStringLiteral("appearance/accent")).toString());
+    if (!chosen.isValid()) {
+        chosen = mica::defaults::accent();
     }
+    const mica::accent::Source source
+        = mica::accent::sourceFromString(shell.value(QStringLiteral("appearance/accentSource")).toString());
+    const QColor wallpaper = cachedWallpaperColor();
     const QColor tint = cachedWallpaperTint();
     const QColor mica = micaFromTint(tint, true, light);
     const QColor micaInactive = micaFromTint(tint, false, light);
-    const Motion motion = configuredMotion();
-    if (light == m_light && accent == m_accent && mica == m_mica && micaInactive == m_micaInactive) {
-        if (motion.effects != m_animationEffects || motion.duration != m_animationDuration) {
+    const mica::conf::Motion motion = mica::conf::motion(mica::conf::read(mica::language::configPath()));
+    // The icon theme chosen in Settings (or in KDE): a new one reloads the
+    // icons as a new mode does.
+    const QString iconTheme = configuredIconTheme();
+    const bool iconThemeChanged = iconTheme != m_iconTheme;
+    mica::themes::Loaded loaded = mica::themes::loadConfigured(mica::language::configPath());
+    const QStringList files = loaded.files();
+    const bool filesChanged = files != m_loaded.files();
+    if (filesChanged) {
+        for (const QString& file : m_loaded.files()) {
+            if (!files.contains(file)) {
+                m_watcher.removePath(file);
+            }
+        }
+    }
+    const QVariantMap theme = loaded.merged();
+    // A style chosen or dropped changes the blur look even with the same keys.
+    const bool themeChanged = theme != m_theme || loaded.layers != m_loaded.layers;
+    m_loaded = std::move(loaded);
+    m_theme = theme;
+    if (filesChanged && m_watching) {
+        watch();
+    }
+    // The accent after the theme: it may ask for the wallpaper's.
+    m_accentSource = source;
+    m_chosenAccent = chosen;
+    const bool wallpaperChanged = wallpaper != m_wallpaperColor;
+    m_wallpaperColor = wallpaper;
+    const QColor accent = mica::accent::userAccent(theme, light, source, chosen, wallpaper).color;
+    // The palette only when its source or the mode changed: the quantized
+    // wallpaper is cached, but a scheme is still some HCT solving.
+    const QColor tonalSource = schemeSource(light);
+    const bool tonalChanged = m_tonal.isEmpty() || tonalSource != m_tonalSource || light != m_light;
+    if (tonalChanged) {
+        m_tonalSource = tonalSource;
+        m_tonal = tonalOf(tonalSource, light);
+    }
+    // The other mode's palette too: with the shell dark and the apps light,
+    // the title bars take the light palette's surface, whose source may
+    // change (the chosen accent) while this mode's stays (the wallpaper's).
+    const QColor otherSource = schemeSource(!light);
+    const bool otherChanged = otherSource != m_otherTonalSource;
+    m_otherTonalSource = otherSource;
+    if (light == m_light && accent == m_accent && mica == m_mica && micaInactive == m_micaInactive
+        && !iconThemeChanged) {
+        // Only the theme, the palette, the wallpaper's color (Settings shows
+        // it) or the motion: the icons stay as they are.
+        if (themeChanged || tonalChanged || otherChanged || wallpaperChanged || motion.effects != m_animationEffects
+            || motion.duration != m_animationDuration) {
             m_animationEffects = motion.effects;
             m_animationDuration = motion.duration;
             emit changed();
@@ -108,6 +298,7 @@ void Appearance::reload()
     m_accent = accent;
     m_mica = mica;
     m_micaInactive = micaInactive;
+    m_iconTheme = iconTheme;
     applyIconTheme(light); // before QML asks for the icons
     const QString mode = light ? QStringLiteral("l/") : QStringLiteral("d/");
     if (first) {
@@ -118,10 +309,14 @@ void Appearance::reload()
     // The image://icon prefix a moment later, when the icon caches
     // (KIconLoader's too, which gets the D-Bus signal) are empty: only then
     // QML asks for the icons again.
-    QTimer::singleShot(300, this, [this, mode] {
+    QTimer::singleShot(300, this, [this, mode, iconThemeChanged] {
         if (mode != m_iconMode) {
             m_iconMode = mode;
             emit iconModeChanged();
+        }
+        if (iconThemeChanged) {
+            ++m_iconRevision;
+            emit iconRevisionChanged();
         }
     });
 }

@@ -23,6 +23,8 @@ Item {
     property bool centered: false // anchorX is the center
     property real minWidth: 0
     property bool keyboardMode: false
+    // Windows' classic menus (Win+X): square, small rows, no icons.
+    property bool classic: false
     property int currentIndex: -1
     property int parentIndex: -1 // the parent's entry that opened it
     // The shell's menus are surfaces the compositor blurs; an app's are drawn
@@ -42,13 +44,13 @@ Item {
     signal pinToggled() // the entries must be rebuilt (a file was pinned or unpinned)
 
     // --- sizes ---
-    readonly property int padding: 4
-    readonly property int rowHeight: 32
-    readonly property int separatorHeight: 9
+    readonly property int padding: classic ? 3 : 4
+    readonly property int rowHeight: classic ? 20 : 32
+    readonly property int separatorHeight: classic ? 7 : 9
     readonly property int headerHeight: 30
     readonly property int iconRowHeight: 44
-    readonly property bool hasIcons: entries.some(e => !e.separator && !e.header && !e.iconRow && (e.icon || e.glyph || e.checked !== undefined))
-    readonly property real textLeft: hasIcons ? 44 : 16
+    readonly property bool hasIcons: !classic && entries.some(e => !e.separator && !e.header && !e.iconRow && (e.icon || e.glyph || e.checked !== undefined))
+    readonly property real textLeft: classic ? 10 : hasIcons ? 44 : 16
 
     FontMetrics {
         id: metrics
@@ -231,7 +233,7 @@ Item {
         Rectangle {
             id: look
             anchors.fill: parent
-            radius: Theme.radiusOverlay
+            radius: panel.classic ? 0 : Theme.radiusOverlay
             color: panel.fill
             border.width: 1
             border.color: Theme.stroke
@@ -323,12 +325,14 @@ Item {
                         anchors.fill: parent
 
                         Fill {
-                            x: 4
-                            width: parent.width - 8
+                            x: panel.classic ? 0 : 4
+                            width: panel.classic ? parent.width : parent.width - 8
                             height: parent.height
-                            radius: Theme.radius
-                            color: !row.isCurrent || !row.usable ? Theme.subtleRest
-                                 : rowMouse.pressed ? Theme.subtlePressed : Theme.subtleHover
+                            radius: panel.classic ? 0 : Theme.radius
+                            color: panel.classic
+                                ? (row.isCurrent && row.usable ? "#3a3a3a" : "transparent")
+                                : !row.isCurrent || !row.usable ? Theme.subtleRest
+                                : rowMouse.pressed ? Theme.subtlePressed : Theme.subtleHover
                         }
 
                         // Icon, or the check mark or dot of choice entries.
@@ -408,7 +412,7 @@ Item {
                                 return panel.keyboardMode ? panel.styledText(label) : panel.plainText(label)
                             }
                             color: row.usable ? Theme.text : Theme.textSecondary
-                            font.pixelSize: Theme.fontBody
+                            font.pixelSize: panel.classic ? 11 : Theme.fontBody
                             elide: Text.ElideRight
                         }
                         Text {

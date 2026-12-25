@@ -157,6 +157,7 @@ endforeach()
 target_include_directories(mica-clipboard PRIVATE ${SHELL_GENERATED_DIR})
 
 set(MICA_QML_FILES
+    qml/Styles.qml
     qml/Taskbar.qml
     qml/TaskbarButton.qml
     qml/StartGlyph.qml
@@ -202,6 +203,7 @@ foreach(file IN LISTS MICA_QML_FILES)
     set_source_files_properties(${file} PROPERTIES QT_RESOURCE_ALIAS ${name})
 endforeach()
 set_source_files_properties(qml/Menus.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Styles.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_qml_module(mica-shell
     URI Mica.Shell

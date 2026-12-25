@@ -21,26 +21,11 @@ Window {
     height: Theme.taskbarHeight
     color: "transparent"
 
-    // The apps pinned at first start (.desktop ids; those not installed are
-    // skipped). Afterwards the user's choices apply: pinned and unpinned from
-    // the menus, reordered by dragging the buttons.
-    readonly property list<string> pinnedIds: [
-        "mica-files.desktop",
-        "org.kde.konsole.desktop",
-        "firefox.desktop",
-        "org.mozilla.firefox.desktop",
-        "chromium.desktop",
-        "org.kde.kate.desktop",
-        "mica-settings.desktop"
-    ]
-    // Only at first start: afterwards the saved ones apply (pinned and
-    // unpinned from the menus).
-    Component.onCompleted: {
-        if (!Tasks.pinsSaved) {
-            Tasks.pinnedIds = pinnedIds
-        }
-        updateBlur()
-    }
+    // Nothing is pinned from the code: the taskbar shows the Start button,
+    // the apps the user pinned (taskbar/pinned in mica-shell.conf) and every
+    // open window. The list is the live one from Tasks, so installing or
+    // removing an app changes it without a rebuild.
+    Component.onCompleted: updateBlur()
 
     // The whole taskbar above the blurred background (acrylic).
     function updateBlur() {
@@ -187,7 +172,7 @@ Window {
     }
     function openWinX(keyboard) {
         const p = screenPoint(startButton, 0, 0)
-        root.openMenu(winXEntries(), p.x, menuBottom, { above: true, keyboard: keyboard })
+        root.openMenu(winXEntries(), p.x, menuBottom, { above: true, keyboard: keyboard, classic: true })
     }
 
     // The menu of a notification area icon (the app decides it).
@@ -230,7 +215,7 @@ Window {
         Rectangle {
             anchors { left: parent.left; right: parent.right; top: parent.top }
             height: 1
-            color: Theme.stroke
+            color: Styles.taskbar.stroke
         }
     }
 
@@ -241,7 +226,7 @@ Window {
         // the left, like earlier versions of Windows.
         x: Config.taskbarAlignment === "left" ? 12 : Math.round((parent.width - width) / 2)
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 4
+        spacing: 0
 
         Behavior on x {
             enabled: Theme.motion > 0
@@ -827,13 +812,13 @@ Window {
                 anchors.right: parent.right
                 text: Qt.formatTime(clock.now, "HH:mm")
                 color: Theme.text
-                font.pixelSize: Theme.fontCaption
+                font.pixelSize: 14
             }
             Text {
                 anchors.right: parent.right
                 text: Qt.formatDate(clock.now, "dd.MM.yyyy")
                 color: Theme.text
-                font.pixelSize: Theme.fontCaption
+                font.pixelSize: 12
             }
         }
 
