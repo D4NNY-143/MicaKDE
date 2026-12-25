@@ -47,9 +47,10 @@ Window {
 
     property point menuPoint // where the last menu opened: "Show more options" opens there
 
-    function openMenu(entries, x, y, keyboard) {
+    function openMenu(entries, x, y, keyboard, classic) {
         menuPoint = Qt.point(x, y)
-        Menus.open(entries, x, y, { screen: root.screen ? root.screen.name : "", keyboard: !!keyboard })
+        Menus.open(entries, x, y, { screen: root.screen ? root.screen.name : "", keyboard: !!keyboard,
+            classic: !!classic })
     }
 
     // The KDE service menu entries for these files, in their submenus.
@@ -77,7 +78,7 @@ Window {
     function showMoreOptions(paths) {
         const x = menuPoint.x
         const y = menuPoint.y
-        Qt.callLater(() => openMenu(paths.length > 0 ? classicFileEntries(paths) : classicDesktopEntries(), x, y))
+        Qt.callLater(() => openMenu(paths.length > 0 ? classicFileEntries(paths) : classicDesktopEntries(), x, y, false, true))
     }
 
     function classicDesktopEntries() {
@@ -85,9 +86,12 @@ Window {
         const entries = [modern[0], modern[1], modern[2], { separator: true },
             { text: qsTr("&Paste"), enabled: Desktop.canPaste, action: () => Desktop.paste() },
             { text: qsTr("Paste &shortcut"), enabled: Desktop.canPaste, action: () => { FileActions.pasteLinks(Desktop.directory); Desktop.refresh() } }]
-        if (Desktop.undoText !== "") {
-            entries.push({ text: qsTr("&Undo ") + Desktop.undoText, shortcut: "Ctrl+Z", action: () => Desktop.undo() })
-        }
+        entries.push({
+            text: Desktop.undoText !== "" ? qsTr("&Undo ") + Desktop.undoText : qsTr("&Undo rename"),
+            shortcut: "Ctrl+Z",
+            enabled: Desktop.undoText !== "",
+            action: () => Desktop.undo()
+        })
         const services = serviceEntries([Desktop.directory])
         entries.push({ separator: true })
         if (services.length > 0) {
@@ -136,7 +140,7 @@ Window {
         // The icons are Windows 11's own (Segoe Fluent Icons glyphs, the
         // reference design's set) instead of the theme's.
         const system = (text, glyph, badge, name) => ({ text: text, glyph: glyph, glyphBadge: badge,
-            glyphBadgeColor: Theme.accentFill, enabled: System.available(name), action: () => System.trigger(name) })
+            glyphBadgeColor: "#4cc2ff", enabled: System.available(name), action: () => System.trigger(name) })
         const size = (text, value, shortcut) => ({ text: text, radio: true, checked: Desktop.iconSize === value, shortcut: shortcut, action: () => Desktop.iconSize = value })
         const sort = (text, value) => ({ text: text, radio: true, checked: Desktop.sortMode === value, action: () => Desktop.sortBy(value) })
         const newEntries = [
@@ -162,15 +166,21 @@ Window {
             ] },
             { text: qsTr("R&efresh"), glyph: "\uE72C", action: () => Desktop.refresh() }
         ]
-        if (Desktop.undoText !== "") {
-            entries.push({ text: qsTr("&Undo ") + Desktop.undoText, icon: "edit-undo", shortcut: "Ctrl+Z", action: () => Desktop.undo() })
-        }
+        entries.push({ separator: true })
+        // Windows keeps "Undo rename" in the menu, greyed out while there is
+        // nothing to undo. When something is, it says what (Mica's undo).
+        entries.push({
+            text: Desktop.undoText !== "" ? qsTr("&Undo ") + Desktop.undoText : qsTr("&Undo rename"),
+            icon: "edit-undo",
+            shortcut: "Ctrl+Z",
+            enabled: Desktop.undoText !== "",
+            action: () => Desktop.undo()
+        })
         if (Desktop.canPaste) {
             entries.push({ text: qsTr("&Paste"), icon: "edit-paste", shortcut: "Ctrl+V", action: () => Desktop.paste() })
         }
         entries.push(
-            { separator: true },
-            { text: qsTr("&New"), glyph: "\uECC8", glyphColor: Theme.accentFill, children: newEntries },
+            { text: qsTr("&New"), glyph: "\uECC8", glyphColor: "#4cc2ff", children: newEntries },
             { separator: true },
             system(qsTr("&Display settings"), "\uE7F4", "\uE713", "display"),
             system(qsTr("&Personalize"), "\uE771", "", "personalize"),
@@ -362,9 +372,9 @@ Window {
             const item = paths.length > 0 ? itemFor(paths[0]) : null
             if (item) {
                 root.openMenu(classic ? root.classicFileEntries(paths) : root.fileEntries(paths),
-                    item.x + item.width / 2, item.y + item.height / 2, true)
+                    item.x + item.width / 2, item.y + item.height / 2, true, classic)
             } else {
-                root.openMenu(classic ? root.classicDesktopEntries() : root.desktopEntries(), 40, 40, true)
+                root.openMenu(classic ? root.classicDesktopEntries() : root.desktopEntries(), 40, 40, true, classic)
             }
         }
         // Arrows: the nearest icon in that direction.
@@ -527,7 +537,7 @@ Window {
             onClicked: mouse => {
                 if (mouse.button === Qt.RightButton) {
                     const classic = (mouse.modifiers & Qt.ShiftModifier) || Shell.shiftHeld()
-                    root.openMenu(classic ? root.classicDesktopEntries() : root.desktopEntries(), mouse.x, mouse.y)
+                    root.openMenu(classic ? root.classicDesktopEntries() : root.desktopEntries(), mouse.x, mouse.y, false, classic)
                 }
             }
         }
@@ -781,7 +791,7 @@ Window {
                             const p = mapToItem(icons, mouse.x, mouse.y)
                             const classic = (mouse.modifiers & Qt.ShiftModifier) || Shell.shiftHeld()
                             const paths = icons.selectedPaths()
-                            root.openMenu(classic ? root.classicFileEntries(paths) : root.fileEntries(paths), p.x, p.y)
+                            root.openMenu(classic ? root.classicFileEntries(paths) : root.fileEntries(paths), p.x, p.y, false, classic)
                         }
                     }
                     onDoubleClicked: mouse => {

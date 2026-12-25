@@ -29,7 +29,9 @@ Item {
     property int parentIndex: -1 // the parent's entry that opened it
     // The shell's menus are surfaces the compositor blurs; an app's are drawn
     // inside its window (Files: Theme.flyout).
-    property color fill: Theme.popup
+    // Windows' menus are a neutral dark grey, not the wallpaper's tint (the
+    // Start menu and quick settings keep their own surfaces).
+    property color fill: Theme.light ? Theme.popup : "#2b2b2b"
 
     // The container (the whole output) to keep it within the edges.
     readonly property real areaWidth: parent ? parent.width : 0
@@ -236,7 +238,7 @@ Item {
             radius: panel.classic ? 0 : Theme.radiusOverlay
             color: panel.classic ? "#2c2c2c" : panel.fill
             border.width: 1
-            border.color: Theme.stroke
+            border.color: Theme.light ? Theme.stroke : "#3a3a3a"
         }
 
         // Clicks on the panel don't close the menu.

@@ -551,7 +551,7 @@
     </message>
     <message>
         <source>&amp;Paste</source>
-        <translation>&amp;Paste</translation>
+        <translation>&amp;Einfügen</translation>
     </message>
     <message>
         <source>&amp;Delete</source>
@@ -1660,12 +1660,16 @@
 <context>
     <name>Wallpaper</name>
     <message>
+        <source>&amp;Undo rename</source>
+        <translation>&amp;Umbenennen rückgängig machen</translation>
+    </message>
+    <message>
         <source>&amp;Paste</source>
-        <translation>&amp;Paste</translation>
+        <translation>&amp;Einfügen</translation>
     </message>
     <message>
         <source>Paste &amp;shortcut</source>
-        <translation>&amp;Tastenkombination einfügen</translation>
+        <translation>&amp;Verknüpfung einfügen</translation>
     </message>
     <message>
         <source>&amp;Undo </source>

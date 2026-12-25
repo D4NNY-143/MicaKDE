@@ -318,6 +318,10 @@ Die Shell folgt jetzt den Maßen der Referenzbilder in
   Ursprung (0, 5), 48-px-Icons, 12-px-Beschriftung; Einzelauswahl
   `#232323`, Mehrfachauswahl `#464646`, Auswahlrahmen `#0078D4`.
 - **Win+X:** klassisches, eckiges Menü ohne Icons (kompakte Zeilen).
+- **Kontextmenüs:** neutrales `#2B2B2B` statt Wallpaper-Tönung, feste
+  Zeile „Umbenennen rückgängig machen“ (ohne Verlauf ausgegraut),
+  Windows-blaue Glyphen `#4CC2FF`; „Weitere Optionen anzeigen“ öffnet das
+  klassische, eckige Menü.
 
 **Keine Apps im Code.** Taskleisten- und Start-Verknüpfungen kommen aus
 `taskbar/pinned` bzw. `start/pinned` in `mica-shell.conf`, die
