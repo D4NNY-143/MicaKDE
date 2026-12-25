@@ -109,6 +109,11 @@ if ! grep -q pam_gnome_keyring /etc/pam.d/* /usr/lib/pam.d/* 2>/dev/null; then
   warn "The login keyring is not unlocked by PAM yet."
   warn "After setting up the login manager: sudo system/keyring/install-keyring-pam.sh"
 fi
+if grep -Rqs '^User=' /etc/plasmalogin.conf /etc/plasmalogin.conf.d 2>/dev/null ||
+   grep -qs '^\[initial_session\]' /etc/greetd/config.toml 2>/dev/null; then
+  info "Autologin detected: for the keyring without a password prompt run"
+  info "  environment/system/keyring/setup-passwordless.sh   (as your user, inside Mica)"
+fi
 
 echo
 info "Done. Backed-up files are in: ${BACKUP#"$HOME"/}"

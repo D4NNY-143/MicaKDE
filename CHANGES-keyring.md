@@ -41,12 +41,30 @@ sudo environment/system/keyring/install-keyring-pam.sh
 For another login manager, name its PAM service:
 `--pam-service sddm` or `--pam-service plasmalogin`.
 
-## Autologin
+## Autologin without a password prompt
 
-greetd's `[initial_session]` starts the session without PAM, so there is no
-password to unlock the login keyring. Apps then ask for the keyring password
-themselves. Use the normal greeter login when stored sign-ins should be
-available directly.
+With autologin there is no login password for PAM to unlock the keyring with.
+The way out is a login keyring with an **empty password**: it is stored
+unencrypted, but nothing ever asks for it. Mica's environment sets this up as
+the normal autologin path:
+
+```sh
+environment/system/keyring/setup-passwordless.sh
+```
+
+The script (run as your user, inside Mica):
+
+- sets `secret-backend=gnome` in `~/.config/mica/mica.conf`;
+- starts GNOME Keyring with `--login` and an empty password through a drop-in
+  for `mica-gnome-keyring-compat.service`;
+- disables the distribution's own socket activation and comments the keyring
+  lines in the login manager's PAM service, so no locked daemon can win;
+- verifies that a secret is stored and read back without a prompt.
+
+**Security:** `~/.local/share/keyrings/login.keyring` is then stored in clear
+text. Anyone who can read your home directory can read every secret in it.
+That is the same exposure autologin already gives at the machine itself; do
+not use it if the keyring must stay encrypted.
 
 ## Verify
 

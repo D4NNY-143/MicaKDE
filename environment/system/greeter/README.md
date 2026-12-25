@@ -272,9 +272,11 @@ sudo rm -f /usr/lib/mica/mica-greeter
 - The autologin user is fixed in `/etc/greetd/config.toml`. Changing
   `/etc/plasmalogin.conf*` later does not change greetd until the installer is
   rerun.
-- Autologin skips PAM: the login keyring stays locked and apps ask for their
-  password again. Use the normal greeter login when stored sign-ins should be
-  available directly.
+- Autologin skips PAM: without a password, an encrypted keyring cannot be
+  unlocked. Run `environment/system/keyring/setup-passwordless.sh` as the
+  autologin user to use an unencrypted keyring with an empty password; apps
+  then keep their sign-ins without any prompt. The script warns about the
+  security trade-off.
 - In greeter mode, login is password-based through greetd and PAM. The UI
   presents a user list and one password field; flows that need a second factor
   or a different answer to a PAM prompt do not work.

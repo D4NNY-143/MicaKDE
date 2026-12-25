@@ -50,12 +50,35 @@ systemctl --user status mica-gnome-keyring-compat.service
 
 Settings → System → Password storage shows the same state.
 
-## Autologin
+## Autologin: kein Passwort, keine Abfrage
 
-greetd's `[initial_session]` starts the session without a PAM password, so the
-login keyring stays locked and apps ask for it separately. Use the normal
-greeter login (or an empty keyring password) if Discord and other apps should
-find their sign-ins unlocked.
+Bei Autologin (Plasma Login, greetd `[initial_session]`) gibt es kein
+Login-Passwort für PAM. Dafür gibt es den Keyring mit **leerem Passwort**:
+unverschlüsselt gespeichert, aber ohne jede Abfrage. Das richtet ein:
+
+```sh
+environment/system/keyring/setup-passwordless.sh
+```
+
+Das Skript läuft als normaler Benutzer in der Mica-Sitzung und
+
+- setzt `secret-backend=gnome` in `~/.config/mica/mica.conf`;
+- startet GNOME Keyring über einen Drop-in mit `--login` und leerem Passwort;
+- maskiert die Verteilungssockets und kommentiert die Keyring-Zeilen in der
+  PAM-Datei des Login-Managers, damit kein gesperrter Daemon dazwischenkommt;
+- prüft, dass ein Testgeheimnis ohne Abfrage gespeichert und gelesen wird.
+
+**Sicherheit:** `~/.local/share/keyrings/login.keyring` liegt dann unverschlüsselt
+auf der Platte. Wer dein Home lesen kann, liest alle Geheimnisse. Das ist nur
+sinnvoll, wenn Autologin ohnehin jedem am Rechner den Zugang erlaubt.
+
+Zurück zu einem verschlüsselten Keyring: Drop-in
+`~/.config/systemd/user/mica-gnome-keyring-compat.service.d/autologin.conf`
+löschen, `systemctl --user unmask gnome-keyring-daemon.socket
+gnome-keyring-daemon.service`, `/etc/pam.d/plasmalogin*` entfernen (die
+Herstellerdateien in `/usr/lib/pam.d/` gelten dann wieder) und
+`~/.local/share/keyrings/login.keyring` löschen — dabei gehen die gespeicherten
+Geheimnisse verloren.
 
 ## Troubleshooting
 

@@ -117,9 +117,18 @@ sudo ./system/keyring/install-keyring-pam.sh # unlock it with the login password
 
 The greeter installer does both automatically. For another login manager pass
 `--pam-service sddm` (or `plasmalogin`). Details and troubleshooting:
-`system/keyring/README.md`. Autologin skips PAM, so the login keyring stays
-locked; use the normal greeter login if apps should find their saved
-sign-ins.
+`system/keyring/README.md`.
+
+With autologin there is no password for PAM: use the **passwordless keyring**
+(empty keyring password, stored unencrypted) instead:
+
+```sh
+environment/system/keyring/setup-passwordless.sh   # as your user, inside Mica
+```
+
+It sets `secret-backend=gnome`, starts GNOME Keyring in login mode with the
+empty password, keeps PAM out, and verifies that Discord & Co. can store their
+sign-ins without any prompt.
 
 ## Deliberately not included
 
