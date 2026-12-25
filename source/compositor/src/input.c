@@ -540,6 +540,14 @@ void mica_input_constrain(struct mica_input *input, struct wlr_surface *surface)
     }
 }
 
+void mica_input_release_constraint(struct mica_input *input, struct wlr_surface *surface)
+{
+    struct wlr_pointer_constraint_v1 *constraint = input->active_constraint;
+    if (constraint && surface && wlr_surface_get_root_surface(constraint->surface) == surface) {
+        mica_input_constrain(input, NULL);
+    }
+}
+
 // Relative mouse motion: false if the pointer is locked; if confined, the
 // motion stops at the region's edge.
 static bool constrain_motion(struct mica_input *input, double *dx, double *dy)

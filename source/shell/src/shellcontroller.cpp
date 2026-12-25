@@ -545,3 +545,5 @@ bool ShellController::shiftHeld() const
     constexpr int shift = 1; // WLR_MODIFIER_SHIFT
     return socket.readLine().trimmed().toInt() & shift;
 }
+
+#include "moc_shellcontroller.cpp"

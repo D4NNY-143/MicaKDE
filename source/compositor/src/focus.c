@@ -302,7 +302,7 @@ struct mica_layer_surface *mica_focus_modal_layer(struct mica_server *server)
     struct mica_layer_surface *layer;
     wl_list_for_each_reverse (layer, &server->layer_surfaces, link) {
         const struct wlr_layer_surface_v1 *wlr = layer->wlr;
-        if (wlr->surface->mapped && wlr->current.layer == ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY
+        if (wlr->surface->mapped && !layer->held_initial && wlr->current.layer == ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY
             && wlr->current.keyboard_interactive == ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE) {
             return layer;
         }

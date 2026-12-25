@@ -7,7 +7,7 @@ file transfer part of the shell to the reference images in
 `DateiExplorer Multi.png`, `DateiExplorer Ordner picker.png`).
 
 Affected programs: **mica-files** (the file manager) and **mica-shell** (the
-window of running actions). Base: Vela **v0.2.0**.
+window of running actions). Base: Vela **v0.2.1**.
 
 ## What was the problem
 
@@ -364,8 +364,8 @@ otherwise.
 ## Building and installing
 
 ```sh
-# Fetch the source (v0.2.0 only, the base these patches apply to):
-git clone --depth 1 --branch v0.2.0 https://github.com/vela-desktop/vela
+# Fetch the source (v0.2.1 only, the base these patches apply to):
+git clone --depth 1 --branch v0.2.1 https://github.com/vela-desktop/vela
 cd vela
 
 # Apply these patches (all three together: common/ and explorer/ are spread

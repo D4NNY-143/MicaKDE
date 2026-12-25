@@ -29,7 +29,7 @@ foreach(xml
     list(APPEND LOCK_PROTOCOL_SOURCES ${header} ${code})
 endforeach()
 
-qt_add_executable(mica-lock main.cpp drawing.h look.h ${LOCK_PROTOCOL_SOURCES})
+qt_add_executable(mica-lock main.cpp coredump.h drawing.h look.h secret.h pam_auth.h shm_pool.h ${LOCK_PROTOCOL_SOURCES})
 # The shell's default wallpaper.
 qt_add_resources(mica-lock "images"
     PREFIX "/mica"
@@ -47,24 +47,29 @@ if(MICA_BUILD_TOOLS)
     add_executable(mica-lock-blur-tests tests/test_wallpaper_blur.cpp)
     target_link_libraries(mica-lock-blur-tests PRIVATE Qt6::Gui)
     target_compile_options(mica-lock-blur-tests PRIVATE -Wall -Wextra)
-    add_test(NAME lock-wallpaper-blur COMMAND mica-lock-blur-tests)
-    set_tests_properties(lock-wallpaper-blur PROPERTIES TIMEOUT 30 LABELS unit)
+    mica_add_qt_test(NAME lock-wallpaper-blur COMMAND mica-lock-blur-tests TIMEOUT 30 LABELS unit)
 
     # The lock's theme, accent and colors (look.h), on private settings.
     add_executable(mica-lock-look-tests tests/test_lock_look.cpp)
     target_include_directories(mica-lock-look-tests PRIVATE ${PROJECT_SOURCE_DIR}/shell/src)
     target_link_libraries(mica-lock-look-tests PRIVATE Qt6::Gui mica-color mica-theme-tokens)
     target_compile_options(mica-lock-look-tests PRIVATE -Wall -Wextra)
-    add_test(NAME lock-look COMMAND mica-lock-look-tests)
-    set_tests_properties(lock-look PROPERTIES TIMEOUT 30 LABELS unit)
+    mica_add_qt_test(NAME lock-look COMMAND mica-lock-look-tests TIMEOUT 30 LABELS unit)
 
     # The lock's drawing (drawing.h), painted offscreen and read back.
     add_executable(mica-lock-drawing-tests tests/test_lock_drawing.cpp)
     target_include_directories(mica-lock-drawing-tests PRIVATE ${PROJECT_SOURCE_DIR}/shell/src)
     target_link_libraries(mica-lock-drawing-tests PRIVATE Qt6::Gui mica-color mica-theme-tokens)
     target_compile_options(mica-lock-drawing-tests PRIVATE -Wall -Wextra)
-    add_test(NAME lock-drawing COMMAND mica-lock-drawing-tests)
-    set_tests_properties(lock-drawing PROPERTIES TIMEOUT 30 LABELS unit)
+    mica_add_qt_test(NAME lock-drawing COMMAND mica-lock-drawing-tests ISOLATE_XDG TIMEOUT 30 LABELS unit)
+
+    # Pure C++20 tests for mica-lock's security-sensitive pieces (no Qt,
+    # Wayland server, or system PAM needed).
+    add_executable(mica-lock-security-tests tests/test_lock_security.cpp)
+    target_link_libraries(mica-lock-security-tests PRIVATE PkgConfig::LOCK_DEPS ${PAM_LIBRARY})
+    target_compile_options(mica-lock-security-tests PRIVATE -Wall -Wextra -Werror)
+    add_test(NAME lock-security COMMAND mica-lock-security-tests)
+    set_tests_properties(lock-security PROPERTIES TIMEOUT 30 LABELS unit)
 endif()
 
 install(TARGETS mica-lock RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

@@ -41,7 +41,8 @@ ninja -C build mica-settings mica-shell mica-files mica-lock
 | `qt6-declarative` | 6.12.0-4.1 | the interface (QML) |
 | `qt6-svg` | 6.12.0-1.1 | icons |
 | `qt6-wayland` | 6.12.0-1.1 | Wayland windows |
-| `pam` | 1.7.3-1.1 | User accounts (Accounts page) |
+| `pam` | 1.7.3-1.1 | User accounts (Accounts page); the keyring unlock at login |
+| `gnome-keyring` | 1:51.1-1.1 | **Password storage** (Secret Service) for Discord, Chrome, VS Code and other apps; the session starts it when `secret-backend=gnome`. KWallet (`kwallet`) is the alternative |
 | `polkit` | 128-1.1 | Permission prompts (pkexec) |
 | `hicolor-icon-theme` | 0.18-1 | Icons |
 | `breeze-icons` | 6.31.0-1.1 | Icon theme |

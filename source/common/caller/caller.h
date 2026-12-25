@@ -11,19 +11,22 @@
 // it keeps sandboxed apps, and for some calls any app but Mica's own UI
 // (recognised by executable), from acting through the daemon.
 
+#include "caller/sandbox.h"
+
 #include <stdbool.h>
 #include <sys/types.h>
 #include <systemd/sd-bus.h>
 
 enum mica_caller_trust {
     MICA_CALLER_SAME_USER,
-    MICA_CALLER_UNSANDBOXED, // same user, not a Flatpak or a Snap
+    MICA_CALLER_UNSANDBOXED, // same user, not a Flatpak or a strict Snap
     MICA_CALLER_MICA_UI, // same user, not sandboxed, and one of Mica's UI executables
 };
 
-// The process is a Flatpak (/.flatpak-info in its root) or a Snap (a
-// "snap." cgroup), as xdg-desktop-portal tells them. `proc` is /proc, or
-// the tests' fake.
+// The process is a Flatpak (/.flatpak-info in its root) or a strict/devmode
+// Snap (a snap.* AppArmor label, or a base snap with /meta/snap.yaml as a
+// root other than the host's), or its sandbox state cannot be established.
+// Classic snaps are unsandboxed. `proc` is /proc, or the tests' fake.
 bool mica_caller_sandboxed(const char *proc, pid_t pid);
 
 // `exe` (/proc/PID/exe's target) is one of the NULL-terminated `allowed`.

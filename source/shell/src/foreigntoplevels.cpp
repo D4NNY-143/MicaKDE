@@ -143,3 +143,5 @@ void ForeignToplevelManager::zwlr_foreign_toplevel_manager_v1_toplevel(::zwlr_fo
         }
     });
 }
+
+#include "moc_foreigntoplevels.cpp"

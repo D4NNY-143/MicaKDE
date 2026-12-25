@@ -48,6 +48,14 @@ class Preferences : public QObject {
     // "it". Empty: like the system. The apps apply it themselves
     // (shell/src/language.h).
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
+    // Until Mica Secrets: the password store (Secret Service) for apps such as
+    // Discord, Chrome and VS Code. "gnome" (GNOME Keyring) or "kwallet";
+    // applies at the next login (session/credential-compat).
+    Q_PROPERTY(QString secretBackend READ secretBackend WRITE setSecretBackend NOTIFY secretBackendChanged)
+    Q_PROPERTY(bool secretBackendConfigured READ secretBackendConfigured NOTIFY secretBackendChanged)
+    Q_PROPERTY(bool secretBackendInstalled READ secretBackendInstalled NOTIFY secretBackendChanged)
+    Q_PROPERTY(QString credentialStatus READ credentialStatus NOTIFY secretBackendChanged)
+    Q_PROPERTY(QString activeSecretBackend READ activeSecretBackend CONSTANT)
     // --- Keyboard ---
     // [{layout, variant}] in the chosen order; the first is the starting one.
     Q_PROPERTY(QVariantList keyboardLayouts READ keyboardLayouts NOTIFY keyboardChanged)
@@ -136,6 +144,13 @@ public:
     void setLockOnIdle(bool on);
     QString language() const { return m_language; }
     void setLanguage(const QString& language);
+    QString secretBackend() const { return m_secretBackend; }
+    bool secretBackendConfigured() const { return m_secretBackendConfigured; }
+    bool secretBackendInstalled() const;
+    Q_INVOKABLE bool isSecretBackendInstalled(const QString& backend) const;
+    QString credentialStatus() const;
+    QString activeSecretBackend() const;
+    void setSecretBackend(const QString& backend);
 
     QVariantList keyboardLayouts() const { return m_layouts; }
     Q_INVOKABLE void addKeyboardLayout(const QString& layout, const QString& variant);
@@ -228,6 +243,7 @@ signals:
     void doNotDisturbChanged();
     void idleChanged();
     void languageChanged();
+    void secretBackendChanged();
     void keyboardChanged();
     void nightLightChanged();
     void inputChanged();
@@ -259,6 +275,8 @@ private:
     int m_screenOffMinutes = 10;
     bool m_lockOnIdle = true;
     QString m_language;
+    QString m_secretBackend = QStringLiteral("kwallet");
+    bool m_secretBackendConfigured = false;
     QVariantList m_layouts;
     int m_repeatDelay = 400;
     int m_repeatRate = 30;

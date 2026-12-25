@@ -20,7 +20,7 @@ One catalog per program per language (`<program>_<language>.ts`, compiled to
 
 | Program | Catalog(s) | Messages |
 |---|---|---|
-| `mica-settings` | `settings/i18n/mica-settings_{de,fr,es,it}.ts` | 1068 |
+| `mica-settings` | `settings/i18n/mica-settings_{de,fr,es,it}.ts` | 1087 |
 | `mica-shell` | `shell/i18n/mica-shell_{de,fr,es,it}.ts` | 457 |
 | `mica-files` | `explorer/i18n/mica-files_{de,fr,es,it}.ts` | 277 |
 | `mica-lock` | `lock/i18n/mica-lock_{de,fr,es,it}.ts` | 3 |

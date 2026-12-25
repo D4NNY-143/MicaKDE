@@ -103,3 +103,5 @@ void Config::reload()
         emit doNotDisturbChanged(dnd);
     }
 }
+
+#include "moc_config.cpp"

@@ -121,6 +121,10 @@ The installer:
 - writes `/etc/greetd/config.toml` from the single `greetd-config.toml`
   template, appending a complete `[initial_session]` table in autologin mode;
 - installs the two session scripts to `/usr/lib/mica/`;
+- installs `gnome-keyring` and unlocks the login keyring through PAM
+  (`pam_gnome_keyring.so` in `/etc/pam.d/greetd`): apps such as Discord, Chrome
+  and VS Code keep their sign-ins in the Secret Service (Plasma Login already
+  ships the PAM lines; only the package is needed there);
 - copies the wallpaper to `/usr/share/mica/greeter-wallpaper.jpg`;
 - disables `plasmalogin.service` and `sddm.service` if they exist;
 - enables `greetd.service` but does **not** start it. Reboot to use it.
@@ -268,6 +272,9 @@ sudo rm -f /usr/lib/mica/mica-greeter
 - The autologin user is fixed in `/etc/greetd/config.toml`. Changing
   `/etc/plasmalogin.conf*` later does not change greetd until the installer is
   rerun.
+- Autologin skips PAM: the login keyring stays locked and apps ask for their
+  password again. Use the normal greeter login when stored sign-ins should be
+  available directly.
 - In greeter mode, login is password-based through greetd and PAM. The UI
   presents a user list and one password field; flows that need a second factor
   or a different answer to a PAM prompt do not work.

@@ -2850,6 +2850,14 @@ Especificaciones del sistema
         <source>Find a setting</source>
         <translation>Buscar una configuración</translation>
     </message>
+        <message>
+            <source>Password storage</source>
+            <translation>Almacenamiento de contraseñas</translation>
+        </message>
+        <message>
+            <source>keyring secret service passwords sign-in discord chrome</source>
+            <translation>llavero keyring secret service contraseñas inicio de sesión discord chrome</translation>
+        </message>
 </context>
 <context>
     <name>MoreMenu</name>
@@ -3920,6 +3928,14 @@ Especificaciones del sistema
         <source>Screen and sleep, power mode</source>
         <translation>Pantalla y suspensión, modo de energía</translation>
     </message>
+        <message>
+            <source>Password storage</source>
+            <translation>Almacenamiento de contraseñas</translation>
+        </message>
+        <message>
+            <source>Where apps such as Discord keep their sign-ins</source>
+            <translation>Dónde guardan sus inicios de sesión aplicaciones como Discord</translation>
+        </message>
 </context>
 <context>
     <name>TaskbarPage</name>
@@ -4485,5 +4501,68 @@ Especificaciones del sistema
         <source>Bluetooth isn't responding.</source>
         <translation>El Bluetooth no responde.</translation>
     </message>
+</context>
+<context>
+    <name>CredentialSetupPage</name>
+        <message>
+            <source>The password store is running.</source>
+            <translation>El almacén de contraseñas está en ejecución.</translation>
+        </message>
+        <message>
+            <source>KWallet is running, but apps that need the Secret Service (Discord, Chrome, VS Code) cannot reach it. Choose GNOME Keyring or install ksecretd.</source>
+            <translation>KWallet está en ejecución, pero las aplicaciones que necesitan el Secret Service (Discord, Chrome, VS Code) no pueden acceder a él. Elige GNOME Keyring o instala ksecretd.</translation>
+        </message>
+        <message>
+            <source>The chosen password store is not installed.</source>
+            <translation>El almacén de contraseñas elegido no está instalado.</translation>
+        </message>
+        <message>
+            <source>Another password store is already running. Log out and back in to use the chosen one.</source>
+            <translation>Ya se está ejecutando otro almacén de contraseñas. Cierra la sesión y vuelve a iniciarla para usar el elegido.</translation>
+        </message>
+        <message>
+            <source>Whether the password store is running could not be checked.</source>
+            <translation>No se pudo comprobar si el almacén de contraseñas está en ejecución.</translation>
+        </message>
+        <message>
+            <source>The password store could not be started. The session log has the details.</source>
+            <translation>No se pudo iniciar el almacén de contraseñas. El registro de la sesión contiene los detalles.</translation>
+        </message>
+        <message>
+            <source>The password store starts at the next login.</source>
+            <translation>El almacén de contraseñas se iniciará en el próximo inicio de sesión.</translation>
+        </message>
+        <message>
+            <source>GNOME Keyring</source>
+            <translation>GNOME Keyring</translation>
+        </message>
+        <message>
+            <source>Works with Discord, Chrome, VS Code and other apps. Unlocked with the login password.</source>
+            <translation>Funciona con Discord, Chrome, VS Code y otras aplicaciones. Se desbloquea con la contraseña de inicio de sesión.</translation>
+        </message>
+        <message>
+            <source>Not installed. Install gnome-keyring to use it.</source>
+            <translation>No instalado. Instala gnome-keyring para usarlo.</translation>
+        </message>
+        <message>
+            <source>KWallet</source>
+            <translation>KWallet</translation>
+        </message>
+        <message>
+            <source>KDE's password store. Apps that only know the Secret Service need ksecretd.</source>
+            <translation>El almacén de contraseñas de KDE. Las aplicaciones que solo conocen el Secret Service necesitan ksecretd.</translation>
+        </message>
+        <message>
+            <source>Not installed. Install kwallet to use it.</source>
+            <translation>No instalado. Instala kwallet para usarlo.</translation>
+        </message>
+        <message>
+            <source>Status</source>
+            <translation>Estado</translation>
+        </message>
+        <message>
+            <source>The choice applies at the next login. Apps keep the passwords already stored; nothing is moved between the two stores.</source>
+            <translation>La elección se aplica en el próximo inicio de sesión. Las aplicaciones conservan las contraseñas ya guardadas; no se mueve nada entre los dos almacenes.</translation>
+        </message>
 </context>
 </TS>

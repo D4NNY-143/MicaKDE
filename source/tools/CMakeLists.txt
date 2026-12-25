@@ -157,6 +157,13 @@ add_executable(mica-bigbuffer mica-bigbuffer.c)
 target_link_libraries(mica-bigbuffer PRIVATE proto-xdg-shell proto-viewporter proto-linux-dmabuf
     PkgConfig::TOOLS_GBM PkgConfig::TOOLS_DRM)
 target_compile_options(mica-bigbuffer PRIVATE -Wall -Wextra -Wno-unused-parameter)
+
+# A layer surface hidden and shown again while a frame is held by its acquire
+# point (tests/functional/test_layers.py, issue #361).
+add_executable(mica-layer-remap mica-layer-remap.c)
+target_link_libraries(mica-layer-remap PRIVATE proto-layer-shell proto-xdg-shell proto-linux-dmabuf proto-linux-drm-syncobj
+    PkgConfig::TOOLS_GBM PkgConfig::TOOLS_DRM)
+target_compile_options(mica-layer-remap PRIVATE -Wall -Wextra -Wno-unused-parameter)
 endif()
 
 foreach(tool mica-windows mica-input mica-pattern mica-testlock mica-panel mica-randr)

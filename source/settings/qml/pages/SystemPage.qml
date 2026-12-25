@@ -94,6 +94,12 @@ Page {
             onClicked: root.navigate("storage")
         }
         LinkCard {
+            glyph: "\uE8D7"
+            title: qsTr("Password storage")
+            description: qsTr("Where apps such as Discord keep their sign-ins")
+            onClicked: root.navigate("credential-setup")
+        }
+        LinkCard {
             glyph: "\uE72D"
             title: qsTr("Nearby sharing")
             description: qsTr("Discoverability, received files location")

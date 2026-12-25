@@ -159,3 +159,5 @@ void Accessibility::setCaffeineMinutes(double minutes)
     }
     sendCaffeineCommand(QStringLiteral("on %1").arg(minutes).toUtf8());
 }
+
+#include "moc_accessibility.cpp"

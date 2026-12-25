@@ -5,7 +5,7 @@ images in `references/` (`MicaDesktop-Taskbar-Right.jpg`,
 `MicaDesktop-Taskbar-middle.jpg`).
 
 Affected program: **mica-shell** (Mica's Qt Quick shell), not Mission Center.
-Base: Vela **v0.2.0** (`git tag v0.2.0`).
+Base: Vela **v0.2.1** (`git tag v0.2.1`).
 
 ## What was the problem
 
@@ -255,9 +255,9 @@ Settings, notifications and the shell's context menus.
 ## Building and installing
 
 ```bash
-# Fetch the source (v0.2.0 only, the base these patches apply to):
+# Fetch the source (v0.2.1 only, the base these patches apply to):
 git clone https://github.com/vela-desktop/vela.git vela
-cd vela && git checkout v0.2.0
+cd vela && git checkout v0.2.1
 
 # Apply the rename patch first, then this one:
 git apply ~/Dokumente/mica-desktop/mica-rename.patch

@@ -948,15 +948,69 @@ class Supervisor(unittest.TestCase):
                     self.assertNotIn("the compositor crashed", log)
                     self.assertNotIn("restarting it", log)
 
-    def test_restart_after_crash(self):
+    def test_supervisor_hangup_stops_the_compositor_in_order(self):
+        # The supervisor exits 0 even if the hangup kills the compositor, so
+        # look for the end of the compositor's own cleanup.
         with Session(supervise=True) as mica:
+            os.kill(mica.process.pid, signal.SIGHUP)
+            self.assertEqual(mica.process.wait(timeout=15), 0)
+            self.assertIn("Shutdown: Vulkan resource cleanup complete", mica.log_text())
+
+    def test_logout_refuses_reconnect_before_disconnect_even_if_cleanup_crashes(self):
+        options, setenv, _ = self._libc_failures()
+        trigger = os.path.join(os.path.dirname(setenv), "before-disconnect")
+        with Session(supervise=True, expected_exit=1, **options) as mica:
+            mica.open_window()
+            pid = child_compositor(mica.process.pid)
+            self.assertIsNotNone(pid)
+            path = os.path.join(mica.env["XDG_RUNTIME_DIR"], mica.display)
+            with open(trigger, "w"):
+                pass
+            mica.command("logout")
+
+            def stopped(_):
+                with open(f"/proc/{pid}/stat") as stat:
+                    return stat.read().rsplit(")", 1)[1].split()[0] == "T"
+
+            mica.wait_for(stopped, read_state=False, what="about to disconnect clients")
+            try:
+                self.assertIsNone(mica.clients[0].poll())
+                with socket.socket(socket.AF_UNIX) as client:
+                    client.settimeout(2 * TIME_SCALE)
+                    with self.assertRaises(ConnectionRefusedError):
+                        client.connect(path)
+            finally:
+                os.unlink(trigger)
+                os.kill(pid, signal.SIGKILL)
+            self.assertEqual(mica.process.wait(timeout=10 * TIME_SCALE), 1)
+            self.assertNotIn("restarting it", mica.log_text())
+
+    def test_restart_after_crash(self):
+        with Session(supervise=True) as mica, socket.socket(socket.AF_UNIX) as reconnect:
+            mica.open_window()
             first = child_compositor(mica.process.pid)
             self.assertIsNotNone(first)
-            os.kill(first, signal.SIGSEGV)
+            # Reconnect while there is no compositor. The replacement must
+            # actually serve this queued connection on the original listener.
+            mica.process.send_signal(signal.SIGSTOP)
+            try:
+                mica.wait_for(lambda _: os.waitid(os.P_PID, mica.process.pid, os.WSTOPPED | os.WNOHANG),
+                              read_state=False, what="supervisor stopped")
+                os.kill(first, signal.SIGSEGV)
+                mica.clients[0].wait(timeout=10 * TIME_SCALE)
+                reconnect.settimeout(2 * TIME_SCALE)
+                reconnect.connect(os.path.join(mica.env["XDG_RUNTIME_DIR"], mica.display))
+            finally:
+                mica.process.send_signal(signal.SIGCONT)
             mica.wait_for_log("restarted after a crash")
             mica.wait_for(lambda s: child_compositor(mica.process.pid) not in (None, first),
                           read_state=False, what="a new compositor")
             mica.wait_for(lambda s: s["outputs"], what="the new compositor responds", reconnect=True)
+            reconnect.setblocking(True)
+            fd = reconnect.fileno()
+            outputs = subprocess.check_output([tool("mica-randr")], pass_fds=(fd,), timeout=5 * TIME_SCALE,
+                                              env=dict(mica.client_env, WAYLAND_SOCKET=str(fd)))
+            self.assertIn(b"HEADLESS-1", outputs)
 
     def test_unwritable_lock_marker_ends_session_without_restart(self):
         # Replacing a non-empty directory with the marker must fail.

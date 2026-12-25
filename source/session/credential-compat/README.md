@@ -21,7 +21,7 @@ framework: it never opens, reads, deletes, migrates, or copies credential files.
   pending prompt when its original session ends (even if the display is reused).
   Settings > System also shows an unselected choice until one is saved.
   Choosing even the already-used KWallet persists the decision explicitly.
-  Supervised compositor restarts never relaunch the dialog.
+  Supervised compositor restarts never relaunch the prompt.
 - The choice is fixed before the compositor/supervisor and autostarts launch.
   Changing it requires a full logout/login. No password migration takes place.
 - `MICA_SECRET_CONFIGURED` only communicates whether the choice was explicit
@@ -70,7 +70,7 @@ The result is written to `$XDG_RUNTIME_DIR/mica-credential-compat.status`
 with a private umask: `ok`, `limited`, `missing`, `conflict`, `unverified`, or `failed`.
 Settings > System displays persistent failure guidance; notification delivery
 for actual provider failures is best effort after Mica's notification server
-starts. The missing-choice dialog is separate from those warnings. Logs also explain
+starts. The missing-choice prompt is separate from those warnings. Logs also explain
 failures. This state is removed at session teardown.
 
 Only the two Mica-owned compatibility units are stopped at logout; pre-existing

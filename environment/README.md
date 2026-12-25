@@ -103,6 +103,24 @@ command = "/usr/bin/mica-session"
 user = "<user>"
 ```
 
+## Password storage (keyring)
+
+Apps such as **Discord**, Chrome and VS Code keep their sign-ins in the
+desktop's Secret Service. The environment sets `secret-backend=gnome` in
+`mica.conf`: Mica's session starts **GNOME Keyring** and the settings page
+under **System → Password storage** shows its state.
+
+```sh
+sudo pacman -S --needed gnome-keyring        # install.sh warns when missing
+sudo ./system/keyring/install-keyring-pam.sh # unlock it with the login password
+```
+
+The greeter installer does both automatically. For another login manager pass
+`--pam-service sddm` (or `plasmalogin`). Details and troubleshooting:
+`system/keyring/README.md`. Autologin skips PAM, so the login keyring stays
+locked; use the normal greeter login if apps should find their saved
+sign-ins.
+
 ## Deliberately not included
 
 - **Credentials** (AdGuard panel login from `mica.conf`), tokens, keys.
@@ -125,6 +143,8 @@ user = "<user>"
 - Optional for the services: `clamav`, `ufw`, `mangohud`/`lib32-mangohud`,
   `protonplus` (see `system/services/`)
 - Desktop apps: `plasma-systemmonitor`, `vlc`, `kate`, `gwenview` (or Fotos)
+- Password storage: `gnome-keyring` (installed by the greeter installer; the
+  PAM unlock is in `system/keyring/`)
 - Optional: `wl-clip-persist` for the autostart entry
 - Optional: KDE apps (Kate, Konsole, Dolphin, …) for the pinned Start menu entries
 

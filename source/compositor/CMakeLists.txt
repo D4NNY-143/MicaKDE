@@ -77,6 +77,12 @@ mica_own_protocol(${WAYLAND_PROTOCOLS_DIR}/staging/ext-foreign-toplevel-list/ext
 mica_own_protocol(${WAYLAND_PROTOCOLS_DIR}/unstable/xdg-output/xdg-output-unstable-v1.xml
     xdg-output-unstable-v1)
 
+# The generated interfaces and headers have a single producer, even when
+# several protocol fixtures and the compositor build in parallel.
+add_library(mica-server-protocols STATIC ${MICA_OWN_PROTOCOL_SOURCES})
+target_link_libraries(mica-server-protocols PRIVATE PkgConfig::WAYLAND_SERVER)
+set_target_properties(mica-server-protocols PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+
 # Client side, to talk to the host compositor when Mica runs in a window
 # (nested.c).
 pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
@@ -151,7 +157,7 @@ target_include_directories(mica-pure PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_definitions(mica-pure PUBLIC _GNU_SOURCE)
 target_compile_options(mica-pure PRIVATE -Wall -Wextra -Wno-unused-parameter)
 set_target_properties(mica-pure PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
-target_link_libraries(mica-pure PUBLIC mica-alloc mica-shortcuts PkgConfig::XKBCOMMON)
+target_link_libraries(mica-pure PUBLIC mica-alloc mica-sandbox mica-shortcuts PkgConfig::XKBCOMMON)
 find_library(MATH_LIBRARY m)
 if(MATH_LIBRARY)
     target_link_libraries(mica-pure PUBLIC ${MATH_LIBRARY})
@@ -217,8 +223,7 @@ add_library(mica-compositor-objects OBJECT
     src/scene/surface.c
     ${MICA_SHADERS}
     ${MICA_PROTOCOL_HEADERS}
-    ${MICA_CLIENT_PROTOCOL_SOURCES}
-    ${MICA_OWN_PROTOCOL_SOURCES})
+    ${MICA_CLIENT_PROTOCOL_SOURCES})
 
 target_include_directories(mica-compositor-objects PRIVATE
     ${MICA_GENERATED_DIR} ${MICA_SHADER_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -237,6 +242,7 @@ if(MICA_COMPOSITOR_SYSTEMD_FOUND)
 endif()
 
 target_link_libraries(mica-compositor-objects PUBLIC
+    mica-server-protocols
     mica-pure
     PkgConfig::WLROOTS
     PkgConfig::WAYLAND_SERVER
@@ -426,13 +432,13 @@ if(MICA_BUILD_TOOLS)
     # Exercise the actual display protocol and watchdog without Vulkan/DRM.
     add_executable(mica-display-test-server
         ${PROJECT_SOURCE_DIR}/settings/tests/display_server.c
-        src/output_manager.c src/output_preview.c ${MICA_OWN_PROTOCOL_SOURCES})
+        src/output_manager.c src/output_preview.c)
     target_include_directories(mica-display-test-server PRIVATE src ${MICA_GENERATED_DIR})
     target_compile_definitions(mica-display-test-server PRIVATE WLR_USE_UNSTABLE
         MICA_OUTPUT_PREVIEW_TIMEOUT_MS=1200)
     target_compile_options(mica-display-test-server PRIVATE -Wall -Wextra -Wno-unused-parameter)
     target_link_options(mica-display-test-server PRIVATE -Wl,--wrap=wlr_output_test_state)
-    target_link_libraries(mica-display-test-server PRIVATE mica-pure PkgConfig::WLROOTS
+    target_link_libraries(mica-display-test-server PRIVATE mica-server-protocols mica-pure PkgConfig::WLROOTS
         PkgConfig::WAYLAND_SERVER)
 
     # CPU scene comparison, using the actual private frame function. Discard
@@ -564,13 +570,13 @@ if(MICA_BUILD_TOOLS)
 
     # Real output-source damage/idle policy with GPU work replaced by terminal
     # frame notifications; no private wlroots session state is accessed.
-    add_executable(mica-capture-damage-test tests/capture_damage_test.c ${MICA_OWN_PROTOCOL_SOURCES})
+    add_executable(mica-capture-damage-test tests/capture_damage_test.c)
     target_include_directories(mica-capture-damage-test PRIVATE src ${MICA_GENERATED_DIR})
     target_compile_definitions(mica-capture-damage-test PRIVATE WLR_USE_UNSTABLE _POSIX_C_SOURCE=200809L)
     target_compile_options(mica-capture-damage-test PRIVATE -ffunction-sections -fdata-sections
         -Wall -Wextra -Wno-unused-parameter)
     target_link_options(mica-capture-damage-test PRIVATE -Wl,--gc-sections)
-    target_link_libraries(mica-capture-damage-test PRIVATE mica-alloc PkgConfig::WLROOTS
+    target_link_libraries(mica-capture-damage-test PRIVATE mica-server-protocols mica-alloc PkgConfig::WLROOTS
         PkgConfig::WAYLAND_SERVER PkgConfig::LIBDRM PkgConfig::PIXMAN PkgConfig::VULKAN m)
     set_target_properties(mica-capture-damage-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
     add_test(NAME compositor.capture-damage COMMAND mica-capture-damage-test)
@@ -593,13 +599,13 @@ if(MICA_BUILD_TOOLS)
             ${WAYLAND_PROTOCOLS_DIR}/unstable/xdg-output/xdg-output-unstable-v1.xml ${xdg_output_client}
         DEPENDS ${WAYLAND_PROTOCOLS_DIR}/unstable/xdg-output/xdg-output-unstable-v1.xml
         COMMENT "Generating xdg-output-unstable-v1-client-protocol.h")
-    add_executable(mica-x11-root-test tests/x11_root_test.c src/x11_root.c ${MICA_OWN_PROTOCOL_SOURCES}
+    add_executable(mica-x11-root-test tests/x11_root_test.c src/x11_root.c
         ${MICA_PROTOCOL_HEADERS} ${xdg_output_client})
     target_include_directories(mica-x11-root-test PRIVATE src ${MICA_GENERATED_DIR})
     target_compile_definitions(mica-x11-root-test PRIVATE WLR_USE_UNSTABLE _POSIX_C_SOURCE=200809L)
     target_compile_options(mica-x11-root-test PRIVATE -Wall -Wextra -Wno-unused-parameter
         -Wno-missing-field-initializers)
-    target_link_libraries(mica-x11-root-test PRIVATE mica-pure PkgConfig::WLROOTS PkgConfig::WAYLAND_SERVER
+    target_link_libraries(mica-x11-root-test PRIVATE mica-server-protocols mica-pure PkgConfig::WLROOTS PkgConfig::WAYLAND_SERVER
         PkgConfig::WAYLAND_CLIENT PkgConfig::PIXMAN)
     set_target_properties(mica-x11-root-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
     add_test(NAME compositor.x11-root COMMAND mica-x11-root-test)
@@ -659,12 +665,12 @@ if(MICA_BUILD_TOOLS)
         DEPENDS ${PROJECT_SOURCE_DIR}/protocols/wlr-screencopy-unstable-v1.xml
         COMMENT "Generating wlr-screencopy-unstable-v1-client-protocol.h")
     add_executable(mica-capture-watch-test tests/capture_watch_test.c src/capture_watch.c src/buffer.c
-        ${MICA_OWN_PROTOCOL_SOURCES} ${MICA_PROTOCOL_HEADERS} ${capture_watch_clients} ${screencopy_client})
+        ${MICA_PROTOCOL_HEADERS} ${capture_watch_clients} ${screencopy_client})
     target_include_directories(mica-capture-watch-test PRIVATE src ${MICA_GENERATED_DIR})
     target_compile_definitions(mica-capture-watch-test PRIVATE WLR_USE_UNSTABLE _GNU_SOURCE)
     target_compile_options(mica-capture-watch-test PRIVATE -Wall -Wextra -Wno-unused-parameter
         -Wno-missing-field-initializers)
-    target_link_libraries(mica-capture-watch-test PRIVATE mica-alloc PkgConfig::WLROOTS PkgConfig::WAYLAND_SERVER
+    target_link_libraries(mica-capture-watch-test PRIVATE mica-server-protocols mica-alloc PkgConfig::WLROOTS PkgConfig::WAYLAND_SERVER
         PkgConfig::WAYLAND_CLIENT PkgConfig::PIXMAN)
     set_target_properties(mica-capture-watch-test PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
     add_test(NAME compositor.capture-watch COMMAND mica-capture-watch-test)

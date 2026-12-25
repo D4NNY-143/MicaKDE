@@ -4,14 +4,17 @@
 #pragma once
 
 #include <QAbstractItemModel>
+#include <QHash>
 #include <QObject>
 #include <QSet>
 #include <QStringList>
+#include <QThreadPool>
 #include <QVariantList>
 
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <optional>
 
 class AppModel;
 class TransferJobsModel;
@@ -145,6 +148,7 @@ signals:
     void failed(const QString& message);
 
 private:
+    friend class Transfers;
     struct UndoStep {
         QString label;
         QList<QPair<QString, QString>> moves; // (where it is now, where it was)
@@ -153,11 +157,35 @@ private:
         QStringList originals; // and where they came from
     };
     struct Job;
+    struct ReplacementTree;
+    struct Exchange;
+    struct Staging;
+    struct Conflict {
+        QPair<quint64, quint64> identity; // Device and inode, without following a symlink.
+        qint64 changedSeconds = 0;
+        long changedNanos = 0;
+        qint64 modifiedSeconds = 0;
+        long modifiedNanos = 0;
+        qint64 size = 0;
+        bool directory = false;
+        bool regular = false;
+        bool shared = false;
+        std::shared_ptr<const ReplacementTree> replacement;
+
+        static std::optional<Conflict> read(const QByteArray& path);
+        bool matches(const QString& path, bool merging = false) const;
+        bool sameItem(const Conflict& other) const;
+        bool prepareExchange(const QString& path, Exchange& checks, const std::atomic_bool& stop) const;
+        bool removeExchanged(
+            const QString& path, const Conflict& exchanged, const Exchange& checks, const std::atomic_bool& stop) const;
+        bool operator==(const Conflict&) const = default;
+    };
     struct Transfer {
         QStringList sources;
         QString directory;
         bool move = false;
         bool fromDesktop = false;
+        QHash<QString, Conflict> conflicts;
     };
 
     void publishJob(int id, bool snapshot = false) const;
@@ -166,8 +194,11 @@ private:
     void publishDetail(int id) const;
     void publishRemoved(int id) const;
     void pushUndo(UndoStep step);
+    std::shared_ptr<Job> createJob(
+        const QString& title, const QString& doneTitle, const QStringList& sources, const QString& directory);
     void startTransfer(const Transfer& transfer, const QString& policy);
     void requestTransfer(const Transfer& transfer);
+    void promptNextConflict();
     void dropInternal(const QStringList& urls, const QString& directory, int action, bool fromDesktop);
     void updateJob(int id, qint64 done, qint64 total, const QString& current, bool finished, const QString& error);
     void pauseJob(int id, bool paused);
@@ -178,8 +209,11 @@ private:
     QList<std::shared_ptr<Job>> m_jobs;
     TransferJobsModel* m_jobModel = nullptr;
     int m_nextJob = 1;
-    Transfer m_pending; // waiting for the answer to the conflict
+    QList<Transfer> m_pendingQueue; // queued transfers waiting for conflict resolution
+    bool m_awaitingConflict = false;
     std::function<bool(const QStringList&, const QString&)> m_ejectGuard;
+    std::shared_ptr<std::atomic_bool> m_stopConflictScan = std::make_shared<std::atomic_bool>(false);
+    QThreadPool m_conflictPool;
 };
 
 // A free name in the folder: "name (2).ext", like Windows.

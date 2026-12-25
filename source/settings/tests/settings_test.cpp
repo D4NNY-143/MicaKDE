@@ -31,7 +31,6 @@ public slots:
         mica::controls::install(*engine, Appearance::Mode::Apps);
         qmlRegisterSingletonType(QUrl::fromLocalFile(QStringLiteral(FAKE_BLUETOOTH)), "Mica.Bluetooth", 1, 0,
             "Bluetooth");
-        qmlRegisterSingletonType(QUrl::fromLocalFile(QStringLiteral(FAKE_UPDATES)), "Mica.Updates", 1, 0, "Updates");
     }
 };
 

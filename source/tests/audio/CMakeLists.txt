@@ -46,7 +46,6 @@ if(TARGET mica-audio)
             TIMEOUT 180)
     endforeach()
     # The shell's sound keys, on the library.
-    target_sources(mica-audio-keys-test PRIVATE ${PROJECT_SOURCE_DIR}/shell/src/soundkeys.cpp
-        ${PROJECT_SOURCE_DIR}/shell/src/soundkeys.h)
+    target_link_libraries(mica-audio-keys-test PRIVATE mica-sound-keys)
     target_include_directories(mica-audio-keys-test PRIVATE ${PROJECT_SOURCE_DIR}/shell/src)
 endif()

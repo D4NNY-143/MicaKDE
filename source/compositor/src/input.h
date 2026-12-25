@@ -197,6 +197,9 @@ bool mica_input_shortcuts_inhibited(const struct mica_input *input);
 // The pointer is on `surface` (NULL: none): its constraint, if any, becomes
 // active.
 void mica_input_constrain(struct mica_input *input, struct wlr_surface *surface);
+// Lets go of the active lock or confinement if it belongs to `surface` (a
+// root surface, or NULL: nothing), as when its window is minimized.
+void mica_input_release_constraint(struct mica_input *input, struct wlr_surface *surface);
 // The keyboard to this surface (also to an X11 menu that asks), with the keys
 // and modifiers held now.
 void mica_input_keyboard_enter(struct mica_input *input, struct wlr_surface *surface);

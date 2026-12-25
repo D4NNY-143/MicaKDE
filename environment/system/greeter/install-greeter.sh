@@ -276,6 +276,18 @@ done
 info "Enabling greetd.service (it starts on the next boot)"
 systemctl enable greetd.service >/dev/null
 
+# Apps such as Discord, Chrome and VS Code keep their sign-ins in the Secret
+# Service. At the greeter the password is typed, so PAM can unlock the login
+# keyring once; autologin bypasses this (see the keyring README).
+keyring_installer="$SRC/../keyring/install-keyring-pam.sh"
+if [[ -x $keyring_installer ]]; then
+  info "Unlocking the login keyring at login"
+  "$keyring_installer" --pam-service greetd ||
+    warn "The keyring PAM setup failed; run it by hand: sudo environment/system/keyring/install-keyring-pam.sh"
+else
+  warn "Keyring installer not found: sudo environment/system/keyring/install-keyring-pam.sh"
+fi
+
 echo
 if [[ -n $final_user ]]; then
   info "Installed mode: autologin for '$final_user'"

@@ -38,6 +38,12 @@ if(MICA_BUILD_TOOLS)
         target_compile_options(mica-polkit-tests PRIVATE -Wall -Wextra)
         target_link_libraries(mica-polkit-tests PRIVATE mica-polkit-core GTest::gtest_main)
         gtest_discover_tests(mica-polkit-tests TEST_PREFIX "polkit.")
+        # Replaces operator new and delete to search freed blocks for the
+        # password: its own executable.
+        add_executable(mica-polkit-secret-tests tests/secret_test.cpp)
+        target_compile_options(mica-polkit-secret-tests PRIVATE -Wall -Wextra)
+        target_link_libraries(mica-polkit-secret-tests PRIVATE mica-polkit-core GTest::gtest_main)
+        gtest_discover_tests(mica-polkit-secret-tests TEST_PREFIX "polkit.")
     else()
         message(STATUS "GoogleTest not found: no polkit agent tests (package gtest)")
     endif()

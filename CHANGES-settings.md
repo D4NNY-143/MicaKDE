@@ -4,7 +4,7 @@ Adapting the **Settings app** (`mica-settings`) to the three reference images
 in `references/` (`MicaDesktop-SettingsApp.jpg`,
 `MicaDesktop-Settings-Apps.jpg`, `MicaDesktop-Settings-Personal.jpg`).
 
-Base: Vela **v0.2.0**. The changes are next to it as a patch:
+Base: Vela **v0.2.1**. The changes are next to it as a patch:
 **`mica-settings.patch`**.
 
 ## What is different
@@ -77,6 +77,16 @@ Base: Vela **v0.2.0**. The changes are next to it as a patch:
 * `src/main.cpp`: `Accounts` as a context property, icon font loaded.
 * `CMakeLists.txt`: `accounts.cpp`, the new QML pages and the
   `settings-artwork` resource (icons, account, Focus SVG, font).
+
+## Password storage (keyring)
+
+Vela 0.2.1's credential backend selection is back, adapted to Mica's Settings:
+**System → Password storage** chooses **GNOME Keyring** or **KWallet**, shows
+whether the Secret Service daemon really runs, and reports `limited`,
+`missing`, `conflict`, `unverified` or `failed` in plain language. The session
+opens this page on the first login until `secret-backend` is set in
+`mica.conf`. Apps such as Discord, Chrome and VS Code keep their sign-ins
+there; see `CHANGES-keyring.md` and `environment/system/keyring/`.
 
 ## Privacy & security: "Security at a glance" + ClamAV
 
@@ -291,7 +301,7 @@ German is now the third language, the same everywhere:
   (`qml/pages/TimeLanguagePage.qml`).
 * German catalogs lie next to the Italian ones and are compiled into
   `:/i18n/<name>_de.qm` at build time:
-  `settings/i18n/mica-settings_de.ts` (1068 texts),
+  `settings/i18n/mica-settings_de.ts` (1087 texts),
   `shell/i18n/mica-shell_de.ts` (457),
   `explorer/i18n/mica-files_de.ts` (277),
   `lock/i18n/mica-lock_de.ts` (3).
@@ -316,7 +326,7 @@ apply `mica-rename.patch` first, then `mica-shell-taskbar.patch`, then
 
 ```bash
 git clone https://github.com/vela-desktop/vela.git vela
-cd vela && git checkout v0.2.0
+cd vela && git checkout v0.2.1
 git apply ~/Dokumente/mica-desktop/mica-rename.patch
 git apply ~/Dokumente/mica-desktop/mica-shell-taskbar.patch
 git apply ~/Dokumente/mica-desktop/mica-settings.patch

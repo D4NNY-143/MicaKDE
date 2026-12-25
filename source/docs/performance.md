@@ -92,6 +92,9 @@ Never distribute a locally specialized binary as a standard v3 package.
 On Arch local package builds, set
 `MICA_CPU_TARGET=znver5 makepkg -si` (or use `native`), rather than relying
 only on `makepkg.conf` CFLAGS: Mica deliberately applies its CPU target last.
+`mica-update` passes the same variable to the local Experimental build on
+Arch, Fedora and Ubuntu (`MICA_CPU_TARGET=znver5 mica-update`); unset or
+empty means `x86-64-v3`.
 
 Measure the `mica-scene-diff-bench` executable **from each build directory**
 (method in [scene-diff-benchmark.md](scene-diff-benchmark.md)); a microbenchmark

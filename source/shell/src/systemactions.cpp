@@ -248,7 +248,10 @@ bool SystemActions::trigger(const QString& name) const
 
 bool SystemActions::isLaptop() const
 {
-    const QDir supplies(QStringLiteral("/sys/class/power_supply"));
+    // MICA_POWER_SUPPLY: another directory, the functional tests' empty one,
+    // so the menu is the same on a laptop running them.
+    const QString custom = qEnvironmentVariable("MICA_POWER_SUPPLY");
+    const QDir supplies(custom.isEmpty() ? QStringLiteral("/sys/class/power_supply") : custom);
     for (const QString& entry : supplies.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
         const auto read = [&](const char* file) {
             QFile f(supplies.filePath(entry) + u'/' + QLatin1String(file));
@@ -413,3 +416,5 @@ void SystemActions::uninstall(const QString& desktopFile) const
         spawn(QStringLiteral("plasma-discover --application ") + quote(QStringLiteral("appstream://") + id));
     }
 }
+
+#include "moc_systemactions.cpp"

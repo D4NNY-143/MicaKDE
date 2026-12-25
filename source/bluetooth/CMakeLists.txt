@@ -43,10 +43,13 @@ set_target_properties(mica-bluetooth PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRE
 target_link_libraries(mica-bluetooth PRIVATE mica-bluetooth-core)
 target_compile_definitions(mica-bluetooth PRIVATE
     MICA_BT_SHELL="${CMAKE_INSTALL_FULL_BINDIR}/mica-shell"
-    MICA_BT_SETTINGS="${CMAKE_INSTALL_FULL_BINDIR}/mica-settings"
-    MICA_BT_BUILD_SELF="${CMAKE_CURRENT_BINARY_DIR}/mica-bluetooth"
-    MICA_BT_BUILD_SHELL="${CMAKE_BINARY_DIR}/shell/mica-shell"
-    MICA_BT_BUILD_SETTINGS="${CMAKE_BINARY_DIR}/settings/mica-settings")
+    MICA_BT_SETTINGS="${CMAKE_INSTALL_FULL_BINDIR}/mica-settings")
+if(MICA_BUILD_TREE_PATHS)
+    target_compile_definitions(mica-bluetooth PRIVATE
+        MICA_BT_BUILD_SELF="${CMAKE_CURRENT_BINARY_DIR}/mica-bluetooth"
+        MICA_BT_BUILD_SHELL="${CMAKE_BINARY_DIR}/shell/mica-shell"
+        MICA_BT_BUILD_SETTINGS="${CMAKE_BINARY_DIR}/settings/mica-settings")
+endif()
 install(TARGETS mica-bluetooth RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR})
 
 if(MICA_BUILD_TOOLS)

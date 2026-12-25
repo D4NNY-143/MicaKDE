@@ -71,6 +71,7 @@ fsarchiver
 gamemode
 git
 glances
+gnome-keyring
 gst-libav
 gst-plugin-pipewire
 gst-plugins-bad

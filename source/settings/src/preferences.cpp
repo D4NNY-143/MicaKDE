@@ -196,6 +196,11 @@ void Preferences::reloadCompositor()
     emit idleChanged();
     m_language = value(QStringLiteral("language"), {});
     emit languageChanged();
+    // The password store chosen for the next login (session/credential-compat).
+    const QString backend = compositorValue(QStringLiteral("secret-backend"));
+    m_secretBackendConfigured = backend == QLatin1String("gnome") || backend == QLatin1String("kwallet");
+    m_secretBackend = backend == QLatin1String("gnome") ? QStringLiteral("gnome") : QStringLiteral("kwallet");
+    emit secretBackendChanged();
 
     m_layouts.clear();
     const QStringList layouts = value(QStringLiteral("keyboard-layout"), {}).split(u',', Qt::SkipEmptyParts);
@@ -489,6 +494,8 @@ void Preferences::saveCompositorKeys(const QStringList& keys)
             changes.append({ key, m_lockOnIdle ? QStringLiteral("yes") : QStringLiteral("no") });
         } else if (key == QLatin1String("language")) {
             changes.append({ key, m_language });
+        } else if (key == QLatin1String("secret-backend")) {
+            changes.append({ key, m_secretBackend });
         } else if (key == QLatin1String("keyboard-layout") || key == QLatin1String("keyboard-variant")) {
             QStringList values;
             for (const QVariant& value : std::as_const(m_layouts)) {
@@ -580,6 +587,54 @@ void Preferences::setLanguage(const QString& language)
         m_language = language;
         saveCompositorKeys(QStringList { QStringLiteral("language") });
         emit languageChanged();
+    }
+}
+
+bool Preferences::isSecretBackendInstalled(const QString& backend) const
+{
+    if (backend != QLatin1String("gnome") && backend != QLatin1String("kwallet")) {
+        return false;
+    }
+    const QString binary = backend == QLatin1String("gnome")
+        ? QStringLiteral("/usr/bin/gnome-keyring-daemon") : QStringLiteral("/usr/bin/ksecretd");
+    return QFileInfo(binary).isExecutable();
+}
+
+bool Preferences::secretBackendInstalled() const
+{
+    return isSecretBackendInstalled(m_secretBackend);
+}
+
+QString Preferences::activeSecretBackend() const
+{
+    return qEnvironmentVariable("MICA_SECRET_BACKEND", QStringLiteral("kwallet"));
+}
+
+QString Preferences::credentialStatus() const
+{
+    const QString runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    if (runtime.isEmpty()) {
+        return {};
+    }
+    QFile status(runtime + QStringLiteral("/mica-credential-compat.status"));
+    if (!status.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return {};
+    }
+    return QString::fromUtf8(status.readLine()).trimmed();
+}
+
+void Preferences::setSecretBackend(const QString& backend)
+{
+    if (backend != QLatin1String("gnome") && backend != QLatin1String("kwallet")) {
+        return;
+    }
+    // Choosing the current fallback explicitly still has to be saved: the
+    // session asks again on every login until mica.conf says which store.
+    if (backend != m_secretBackend || !m_secretBackendConfigured) {
+        m_secretBackend = backend;
+        saveCompositorKeys(QStringList { QStringLiteral("secret-backend") });
+        m_secretBackendConfigured = true;
+        emit secretBackendChanged();
     }
 }
 
@@ -929,3 +984,5 @@ void Preferences::clearClipboard()
         socket.waitForBytesWritten(200);
     }
 }
+
+#include "moc_preferences.cpp"

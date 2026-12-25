@@ -101,6 +101,15 @@ done
 command -v fotos >/dev/null 2>&1 || command -v gwenview >/dev/null 2>&1 \
   || warn "No image viewer found (Fotos or Gwenview)."
 
+if ! command -v gnome-keyring-daemon >/dev/null 2>&1; then
+  warn "gnome-keyring is missing (password storage for Discord, Chrome, VS Code, ...)."
+  warn "Install it with: pacman -S gnome-keyring"
+fi
+if ! grep -q pam_gnome_keyring /etc/pam.d/* /usr/lib/pam.d/* 2>/dev/null; then
+  warn "The login keyring is not unlocked by PAM yet."
+  warn "After setting up the login manager: sudo system/keyring/install-keyring-pam.sh"
+fi
+
 echo
 info "Done. Backed-up files are in: ${BACKUP#"$HOME"/}"
 info "Set up monitors in Mica Settings (outputs.conf is created automatically)."

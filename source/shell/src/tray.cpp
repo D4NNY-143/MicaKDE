@@ -541,3 +541,5 @@ QImage TrayImageProvider::requestImage(const QString& id, QSize* size, const QSi
 }
 
 #include "tray.moc"
+
+#include "moc_tray.cpp"

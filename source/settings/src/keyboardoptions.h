@@ -35,4 +35,8 @@ QStringList split(const QString& options);
 // what the compositor uses when mica.conf has no keyboard-options.
 QStringList fromLocaled(const QString& text);
 
+// Where that file is: MICA_LOCALED_KEYBOARD when set (the functional tests'
+// missing one, as for the compositor), else systemd-localed's.
+QString localedPath();
+
 } // namespace mica::keyboardoptions

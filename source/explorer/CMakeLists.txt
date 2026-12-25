@@ -4,7 +4,7 @@
 # File Explorer (mica-files): Qt Quick without Qt Quick Controls, to start
 # fast. It reuses shell pieces: installed apps ("Open with"), thumbnails, KDE
 # service menus, system actions and the right-click menu component
-# (MenuPanel.qml).
+# (MenuPanel.qml, with menufilter.js).
 find_package(Qt6 6.5 REQUIRED COMPONENTS DBus Gui GuiPrivate Network Qml Quick QuickControls2 Svg)
 
 qt_standard_project_setup(REQUIRES 6.5)
@@ -34,16 +34,9 @@ add_library(mica-files-core OBJECT
     src/picker.h
     src/places.cpp
     src/places.h
-    ${SHELL_SRC}/appmodel.cpp
-    ${SHELL_SRC}/appmodel.h
-    ${SHELL_SRC}/filethumbnails.cpp
-    ${SHELL_SRC}/filethumbnails.h
+    ${PROJECT_SOURCE_DIR}/common/filetransferrequest.h # its notification's title is translated here
     ${SHELL_SRC}/iconprovider.h
-    ${SHELL_SRC}/links.h
-    ${SHELL_SRC}/servicemenus.cpp
-    ${SHELL_SRC}/servicemenus.h
-    ${SHELL_SRC}/systemactions.cpp
-    ${SHELL_SRC}/systemactions.h)
+    ${SHELL_SRC}/links.h)
 target_include_directories(mica-files-core PUBLIC src ${SHELL_SRC})
 target_compile_options(mica-files-core PRIVATE -Wall -Wextra)
 if(FILES_HAVE_PDF)
@@ -53,6 +46,8 @@ if(FILES_HAVE_MEDIA)
     target_compile_definitions(mica-files-core PUBLIC MICA_FILES_MEDIA)
 endif()
 target_link_libraries(mica-files-core PUBLIC
+    mica-apps mica-system-actions mica-service-menus mica-thumbnails
+    mica-process
     Qt6::DBus
     Qt6::Gui
     Qt6::Network
@@ -118,15 +113,19 @@ if(MICA_BUILD_TOOLS)
     qt_add_executable(mica-files-test tests/transfers.cpp)
     target_compile_options(mica-files-test PRIVATE -Wall -Wextra)
     target_link_libraries(mica-files-test PRIVATE mica-files-core Qt6::Test)
-    # Fault injection and process interruption at the atomic replacement's
-    # syscall boundary, without adding test hooks to the application.
-    target_link_options(mica-files-test PRIVATE "LINKER:--wrap=renameat2")
+    # Inject competing writers and disk errors at the actual syscall boundaries.
+    target_link_options(mica-files-test PRIVATE "LINKER:--wrap=renameat2" "LINKER:--wrap=rename"
+        "LINKER:--wrap=syncfs" "LINKER:--wrap=unlinkat" "LINKER:--wrap=fdatasync"
+        "LINKER:--wrap=lstat" "LINKER:--wrap=lstat64" "LINKER:--wrap=statx")
     qt_add_executable(mica-files-peek-test tests/peek.cpp)
     target_link_libraries(mica-files-peek-test PRIVATE mica-files-core Qt6::Test)
-    add_test(NAME files-peek COMMAND mica-files-peek-test)
-    set_tests_properties(files-peek PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
-    add_test(NAME files-copies COMMAND mica-files-test)
-    set_tests_properties(files-copies PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    mica_add_qt_test(NAME files-peek COMMAND mica-files-peek-test ISOLATE_XDG)
+    mica_add_qt_test(NAME files-copies COMMAND mica-files-test ISOLATE_XDG TIMEOUT 120)
+    # The icons the folder's entries show, on an icon theme of the test's own.
+    qt_add_executable(mica-files-foldermodel-test tests/foldermodel_test.cpp)
+    target_compile_options(mica-files-foldermodel-test PRIVATE -Wall -Wextra)
+    target_link_libraries(mica-files-foldermodel-test PRIVATE mica-files-core Qt6::Test)
+    mica_add_qt_test(NAME files-foldermodel COMMAND mica-files-foldermodel-test ISOLATE_XDG)
 
     # The views under Qt Quick Test (tests/tst_*.qml), on the QML in qml/:
     # recycled delegates take their state without a fade.
@@ -134,21 +133,30 @@ if(MICA_BUILD_TOOLS)
     qt_add_executable(mica-files-views-test tests/views_test.cpp)
     target_compile_definitions(mica-files-views-test PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
     target_compile_options(mica-files-views-test PRIVATE -Wall -Wextra)
+    target_include_directories(mica-files-views-test PRIVATE ${PROJECT_SOURCE_DIR}/common/tests)
     target_link_libraries(mica-files-views-test PRIVATE mica-files-core mica-controls mica-controlsplugin Qt6::QuickTest)
-    add_test(NAME files-views COMMAND mica-files-views-test)
-    set_tests_properties(files-views PROPERTIES TIMEOUT 120)
+    mica_add_qt_test(NAME files-views COMMAND mica-files-views-test TIMEOUT 120)
+    # Under a theme of expressive controls and motion (common/tests/quicktest.h,
+    # MICA_TEST_THEME), on tests/expressive/ only.
+    mica_add_qt_test(NAME files-views-expressive
+        COMMAND mica-files-views-test -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/expressive
+        TIMEOUT 120 ENVIRONMENT "MICA_TEST_THEME=expressive")
+    # The expressive controls alone.
+    mica_add_qt_test(NAME files-views-expressive-controls
+        COMMAND mica-files-views-test -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/expressive
+        TIMEOUT 120 ENVIRONMENT "MICA_TEST_THEME=controls")
 endif()
 
 install(TARGETS mica-files RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES mica-files.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 
-# Translations: strings in the code are in English; German, French, Spanish
-# and Italian live in i18n/mica-files_{de,fr,es,it}.ts and end up in the
-# executable (:/i18n/mica-files_*.qm, see shell/src/language.h). After
-# changing texts:
+# Italian translation: strings in the code are in English, Italian lives
+# in i18n/mica-files_it.ts and ends up in the executable (:/i18n/mica-files_it.qm, see
+# shell/src/language.h). After changing texts:
 #   cmake --build build --target update_translations
 find_package(Qt6 6.7 REQUIRED COMPONENTS LinguistTools)
 qt_add_translations(TARGETS mica-files SOURCE_TARGETS mica-files mica-files-core mica-controls
+    mica-apps mica-system-actions mica-service-menus mica-thumbnails
     TS_FILES i18n/mica-files_de.ts i18n/mica-files_fr.ts i18n/mica-files_es.ts i18n/mica-files_it.ts
     RESOURCE_PREFIX /i18n
     LUPDATE_TARGET mica-files_lupdate

@@ -25,7 +25,7 @@ After a rebuild, the result is a Mica desktop.
 * **Files/folders:** e.g. `images/mica_icon.svg`,
   `protocols/mica-output-preview-v1.xml`, `tools/mica-*.c` etc.
 
-Scope: **1081 files** touched, **79 paths** renamed (mechanically and
+Scope (Vela 0.2.1): **1110 files** touched, **83 paths** renamed (mechanically and
 consistently — the tree builds).
 
 ## Visible names (plain)
@@ -57,13 +57,13 @@ texts of the **Gaming and Updates pages were in German** instead of English
 `GamingPage.qml`, `updates.*`, `UpdatesPage.qml`), and the four language packs
 contain the matching translations — German again with **proper umlauts**
 ("für", "ältere", "läuft"). All four Settings catalogs are **complete**
-(1068 texts, 0 open).
+(1087 texts, 0 open).
 
 ## Patches
 
 New: **`mica-rename.patch`** (the rename outside the two existing areas —
 `.github`, `docs`, `tools`, `compositor`, `images`, `protocols`, `report`,
-`brightness`, `capture`, `tests` …). Order when applying to a fresh v0.2.0
+`brightness`, `capture`, `tests` …). Order when applying to a fresh v0.2.1
 tree:
 
 ```bash

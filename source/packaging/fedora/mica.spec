@@ -13,6 +13,7 @@
 %{!?mica_commit:%global mica_commit unknown}
 %{!?mica_short:%global mica_short 0000000}
 %{!?mica_count:%global mica_count 0}
+%{!?mica_cpu_target:%global mica_cpu_target x86-64-v3}
 
 %if "%{?mica_channel}" == "beta"
 Name:           mica
@@ -58,6 +59,9 @@ BuildRequires:  zlib-devel
 BuildRequires:  pam-devel
 BuildRequires:  polkit-devel
 BuildRequires:  qt6-qtbase-devel
+# foreigntoplevels.cpp and a few others use Qt's private Gui headers. Fedora
+# also ships qt6waylandclient_metatypes.json, which qt_add_qml_module reads for
+# Qt6::WaylandClient, in this subpackage.
 BuildRequires:  qt6-qtbase-private-devel
 BuildRequires:  qt6-qtdeclarative-devel
 BuildRequires:  qt6-qtsvg-devel
@@ -76,6 +80,7 @@ Requires:       wlroots >= 0.20
 # Tools required by the installed pacman command even without a build.
 Requires:       git
 Requires:       curl
+Requires:       sudo
 Requires:       util-linux
 # Settings > Updates runs pacman in the user's terminal (docs/updates.md
 # §6.3): xdg-terminal-exec picks it, Konsole when there is none.
@@ -94,7 +99,10 @@ Requires:       python3 >= 3.13
 Requires:       xorg-x11-server-Xwayland
 Requires:       pipewire
 Requires:       wireplumber
+Requires:       bsdtar
 Requires:       hicolor-icon-theme
+# Mica uses Breeze for its default icons.
+Requires:       breeze-icon-theme
 # ScreenCast and Screenshot use the wlr backend selected in mica-portals.conf.
 Requires:       xdg-desktop-portal-wlr
 
@@ -107,7 +115,6 @@ Requires:       xdg-desktop-portal-wlr
 Recommends:     rpm-build
 Recommends:     dnf5-plugins
 Recommends:     xdg-desktop-portal-gtk
-Recommends:     breeze-icon-theme
 Recommends:     NetworkManager
 Recommends:     bluez
 Recommends:     konsole
@@ -129,6 +136,7 @@ Vulkan renderer, Qt Quick shell, file manager, settings, and lock screen.
     %{?mica_ccache:-DCMAKE_C_COMPILER_LAUNCHER=ccache} \
     %{?mica_ccache:-DCMAKE_CXX_COMPILER_LAUNCHER=ccache} \
     -DPython3_EXECUTABLE=%{__python3} \
+    -DMICA_CPU_TARGET=%{mica_cpu_target} \
     -DCMAKE_INSTALL_LIBEXECDIR=libexec/mica \
     -DMICA_BUILD_TOOLS=OFF \
     -DMICA_PACKAGE_COMMIT=%{mica_commit}

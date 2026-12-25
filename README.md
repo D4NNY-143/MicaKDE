@@ -5,8 +5,8 @@ file manager, the lock screen, the file dialogs** (portal provider) and the
 **greeter**, as shown in the reference images. This repository contains
 the **source to build**, the dependencies and ready-made patches.
 
-> **Updated 17.12.2026:** `source/` is the complete, buildable source tree,
-> rebased on **Vela 0.2.0**. `./build.sh` builds and installs **everything**:
+> **Updated 25.12.2026:** `source/` is the complete, buildable source tree,
+> rebased on **Vela 0.2.1**. `./build.sh` builds and installs **everything**:
 > compositor, shell, Settings, Files, lock screen, the built-in greeter
 > (`mica-greeter`), the `mica-portal` provider with its D-Bus activation, the
 > portal selection (`mica-portals.conf`), the application entries and the
@@ -16,7 +16,7 @@ the **source to build**, the dependencies and ready-made patches.
 
 | File / directory | What it is |
 |---|---|
-| `source/` | the complete source tree **with all customizations** (renamed from Vela to Mica, based on Vela 0.2.0) — builds as-is |
+| `source/` | the complete source tree **with all customizations** (renamed from Vela to Mica, based on Vela 0.2.1) — builds as-is |
 | `mica-rename.patch` | the Vela → Mica rename across the whole tree, applied first |
 | `mica-shell-taskbar.patch` | the shell changes (taskbar, Start menu, app model, language logic) |
 | `mica-settings.patch` | the Settings changes, plus Files, lock screen, built-in greeter, portal, session and packaging |
@@ -26,12 +26,14 @@ the **source to build**, the dependencies and ready-made patches.
 | `CHANGES-greeter.md` | the built-in Mica greeter (`mica-greeter`): greetd and the Mica compositor, no SDDM, no theme |
 | `CHANGES-languages.md` | the five languages (English, French, Spanish, German, Italian) and the rule that English stays English |
 | `CHANGES-name-and-fork.md` | the Vela → Mica rename and the fork notice in Settings |
+| `CHANGES-keyring.md` | password storage (Secret Service) for Discord, Chrome, VS Code: Settings page, session backend, PAM unlock |
 | `DEPENDENCIES.md` | **all** dependencies (build, runtime, features) with versions |
 | `build.sh` | build and install script |
 | `references/` | the project's **reference images**: taskbar/menus and window decoration (`references/`), and the desktop target (`references/desktop-target/`: file manager main window, multi-selection and folder picker, plus the `MicaDesktop-*` menu and Settings images) |
 | `tools/fixde.py` | fills the German catalogues (`*_de.ts`) with the reviewed translations after `ninja …_lupdate` |
 | `environment/` | the installable Mica environment (theme, shell, taskbar, GTK/KDE settings, default apps, wallpaper) with `install.sh` and its own README — no personal data, paths as placeholders |
 | `environment/system/greeter/` | greetd configuration and wrappers for the built-in Mica greeter (`mica-greeter`); no SDDM, no KWin, no Plasma Login Manager |
+| `environment/system/keyring/` | password storage: PAM unlock for GNOME Keyring (Discord, Chrome, VS Code) |
 
 ## Quick build
 
@@ -43,12 +45,12 @@ cd "~/Documents/mica-desktop"
 Or by hand, see `build.sh` and `DEPENDENCIES.md`.
 
 **Verified path on another machine** (and the benchmark for "is everything
-included"): a fresh Vela **v0.2.0** checkout, apply **all three patches**, then
+included"): a fresh Vela **v0.2.1** checkout, apply **all three patches**, then
 build and install. The result is **Mica Desktop** (renamed, see
 `CHANGES-name-and-fork.md`):
 
 ```bash
-git clone --depth 1 --branch v0.2.0 https://github.com/vela-desktop/vela vela
+git clone --depth 1 --branch v0.2.1 https://github.com/vela-desktop/vela vela
 cd vela
 git apply "~/Documents/mica-desktop/mica-rename.patch"
 git apply "~/Documents/mica-desktop/mica-shell-taskbar.patch"
@@ -78,7 +80,7 @@ new portal service `mica-portal` is missing from the build.
 
 ```bash
 git clone https://github.com/vela-desktop/vela.git vela
-cd vela && git checkout v0.2.0
+cd vela && git checkout v0.2.1
 git apply "~/Documents/mica-desktop/mica-rename.patch"
 git apply "~/Documents/mica-desktop/mica-shell-taskbar.patch"
 git apply "~/Documents/mica-desktop/mica-settings.patch"
@@ -117,6 +119,9 @@ git apply "~/Documents/mica-desktop/mica-settings.patch"
   lstopo, Mica Report) are hidden.
 * **Dark mode opaque and neutral**: the shell surfaces are opaque in dark mode
   and match the reference images' grays (light mode stays acrylic).
+* **Password storage (keyring)**: GNOME Keyring or KWallet, started by the
+  session and chosen in **System → Password storage**; apps such as Discord,
+  Chrome and VS Code keep their sign-ins (see `CHANGES-keyring.md`).
 
 ## Environment
 

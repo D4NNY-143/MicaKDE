@@ -536,3 +536,5 @@ void Clipboard::loadPinned()
         m_items.append(item);
     }
 }
+
+#include "moc_clipboard.cpp"

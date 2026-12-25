@@ -1,82 +1,24 @@
 diff --git a/shell/CMakeLists.txt b/shell/CMakeLists.txt
-index 6cf6f39..104093b 100644
+index 6a4811d48436bea6aaebfdbd49f4075bf3f271da..6950028d9105fe37a835c57f57cb458229941175 100644
 --- a/shell/CMakeLists.txt
 +++ b/shell/CMakeLists.txt
-@@ -15,29 +15,13 @@ qt_add_executable(mica-shell
-     src/accessibility.h
-     src/appmodel.cpp
-     src/appmodel.h
--    src/appsearch.cpp
--    src/appsearch.h
--    src/appusage.cpp
--    src/appusage.h
--    src/knownapps.cpp
--    src/knownapps.h
-     src/audioapps.h
--    src/batteryalerts.cpp
--    src/batteryalerts.h
--    src/calculator.cpp
--    src/calculator.h
--    src/batterynotices.cpp
--    src/batterynotices.h
--    src/batterysettings.h
-     src/desktopexec.h
-     src/mimeapps.h
-     src/clipboard.cpp
-     src/clipboard.h
--    src/compositorsocket.h
-     src/snip.cpp
-     src/snip.h
--    src/shortcutrunner.cpp
--    src/shortcutrunner.h
-     src/soundkeys.cpp
-     src/soundkeys.h
-     src/config.cpp
-@@ -56,27 +40,16 @@ qt_add_executable(mica-shell
-     src/jumplists.cpp
-     src/jumplists.h
-     src/links.h
--    src/listdiff.h
-     src/mediakeys.cpp
-     src/mediakeys.h
-     src/asyncprocess.h
-     src/bluetoothprompts.cpp
-     src/bluetoothprompts.h
--    src/updatenotices.cpp
--    src/updatenotices.h
--    src/crashnotices.cpp
--    src/crashnotices.h
-     src/network.cpp
-     src/network.h
-     src/notifications.cpp
--    src/upowerbatteries.cpp
--    src/upowerbatteries.h
-     src/shellcontroller.cpp
-     src/shellcontroller.h
--    src/searchresults.cpp
--    src/searchresults.h
--    src/sleepguard.cpp
--    src/sleepguard.h
-     src/servicemenus.cpp
-     src/servicemenus.h
-     src/systemactions.cpp
-@@ -88,15 +61,10 @@ qt_add_executable(mica-shell
-     src/brightness.h
-     src/transfermonitor.cpp
-     src/transfermonitor.h
--    src/launcherentry.cpp
--    src/launcherentry.h
-     src/taskbarmodel.cpp
-     src/tray.cpp
-     src/taskbarmodel.h
-     src/wallpaperprovider.h
--    src/wallpapercolor.h
--    src/screensharing.cpp
--    src/screensharing.h
-     src/screenwindows.cpp
-     src/screenwindows.h
-     src/windowcapture.cpp
-@@ -111,10 +79,29 @@ qt_add_resources(mica-shell "images"
+@@ -54,14 +54,13 @@ mica_add_model(mica-screen-sharing screensharing Qt6::Gui Qt6::Network)
+ mica_add_model(mica-accessibility accessibility Qt6::DBus Qt6::Gui Qt6::Network)
+ mica_add_model(mica-sound-keys soundkeys mica-audio)
+ mica_add_model(mica-bluetooth-prompts bluetoothprompts mica-notifications mica-bluetooth-client)
+-mica_add_model(mica-update-notices updatenotices mica-notifications mica-updates-client)
+ target_sources(mica-taskbar-model PRIVATE src/workspaces.cpp src/workspaces.h)
+ 
+ set(mica_shell_models
+     mica-shell-controller mica-transfer-monitor mica-launcher-entry mica-taskbar-model
+     mica-tray mica-sleep-guard mica-battery-notices mica-search-results
+     mica-desktop-model mica-crash-notices mica-screen-sharing mica-accessibility
+-    mica-sound-keys mica-bluetooth-prompts mica-update-notices)
++    mica-sound-keys mica-bluetooth-prompts)
+ 
+ qt_add_executable(mica-shell
+     src/main.cpp
+@@ -100,6 +99,26 @@ qt_add_resources(mica-shell "images"
      BASE ${PROJECT_SOURCE_DIR}
      FILES ${PROJECT_SOURCE_DIR}/images/mica_splash_169.svg)
  
@@ -100,15 +42,10 @@ index 6cf6f39..104093b 100644
 +    BASE ${PROJECT_SOURCE_DIR}
 +    FILES ${PROJECT_SOURCE_DIR}/settings/assets/fonts/SegoeFluentIcons.ttf)
 +
- # The list of open windows, published by the compositor.
- qt_generate_wayland_protocol_client_sources(mica-shell
--    FILES ${PROJECT_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml
--          ${PROJECT_SOURCE_DIR}/protocols/mica-toplevel-identifier-v1.xml)
-+    FILES ${PROJECT_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml)
- 
- # Window previews (Alt+Tab): ext-* protocols, used through libwayland directly
- # (see windowcapture.cpp).
-@@ -144,51 +131,39 @@ target_include_directories(mica-shell PRIVATE ${SHELL_GENERATED_DIR})
+ # The shell and its fixtures share protocol bindings. Neither fixture
+ # needs to wait for the full shell to link.
+ add_library(mica-toplevels STATIC src/foreigntoplevels.cpp src/foreigntoplevels.h)
+@@ -141,51 +160,39 @@ target_include_directories(mica-clipboard PRIVATE ${SHELL_GENERATED_DIR})
  set(MICA_QML_FILES
      qml/Taskbar.qml
      qml/TaskbarButton.qml
@@ -165,7 +102,7 @@ index 6cf6f39..104093b 100644
      qml/SnipOverlay.qml
      qml/ShadowRoom.qml)
  
-@@ -198,19 +173,15 @@ foreach(file IN LISTS MICA_QML_FILES)
+@@ -195,7 +202,7 @@ foreach(file IN LISTS MICA_QML_FILES)
      get_filename_component(name ${file} NAME)
      set_source_files_properties(${file} PROPERTIES QT_RESOURCE_ALIAS ${name})
  endforeach()
@@ -174,166 +111,149 @@ index 6cf6f39..104093b 100644
  
  qt_add_qml_module(mica-shell
      URI Mica.Shell
-     VERSION 1.0
--    # Where Mica.Controls and Mica.Bluetooth.Ui are built, for qmllint.
--    IMPORT_PATH ${PROJECT_BINARY_DIR}/common ${PROJECT_BINARY_DIR}/common/bluetooth
-     QML_FILES ${MICA_QML_FILES})
- 
- target_compile_options(mica-shell PRIVATE -Wall -Wextra)
--target_link_libraries(mica-shell PRIVATE mica-alloc
--    mica-settings-catalog # Settings' pages (common/src/settingscatalog.h)
--    mica-shortcuts # custom shortcuts' file (common/shortcuts/custom.h)
-+target_link_libraries(mica-shell PRIVATE
-     Qt6::DBus
-     Qt6::Gui
-     Qt6::Qml
-@@ -227,22 +198,14 @@ target_link_libraries(mica-shell PRIVATE mica-alloc
+@@ -227,8 +234,7 @@ target_link_libraries(mica-shell PRIVATE
+     mica-app # the mouse's Back and Forward buttons (common/)
      mica-audio # the sound (common/audio, docs/audio.md)
      mica-bluetooth-client # Bluetooth (common/bluetooth, docs/bluetooth.md)
-     mica-bluetooth-uiplugin
+-    mica-bluetooth-uiplugin
 -    mica-updates-client) # update notifications (common/updates, docs/updates.md)
-+)
++    mica-bluetooth-uiplugin)
  
  install(TARGETS mica-shell RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
  
- # The tests (ctest): the Exec key of .desktop files, default apps, the
+@@ -236,11 +242,6 @@ install(TARGETS mica-shell RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
  # volume's steps and the animation effects switch Style reads.
  if(MICA_BUILD_TOOLS)
--    find_package(Qt6 6.5 REQUIRED COMPONENTS Test Network)
--    qt_add_executable(mica-shell-controller-test tests/shellcontroller_test.cpp
--        src/shellcontroller.cpp src/shellcontroller.h)
+     find_package(Qt6 6.5 REQUIRED COMPONENTS Test)
+-    qt_add_executable(mica-shell-controller-test tests/shellcontroller_test.cpp)
 -    target_include_directories(mica-shell-controller-test PRIVATE src)
 -    target_compile_options(mica-shell-controller-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-shell-controller-test PRIVATE mica-color
--        Qt6::Gui Qt6::DBus Qt6::Network Qt6::Test LayerShellQt::Interface)
--    add_test(NAME shell-controller COMMAND mica-shell-controller-test)
--    set_tests_properties(shell-controller PROPERTIES TIMEOUT 15 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
-+    find_package(Qt6 6.5 REQUIRED COMPONENTS Test)
+-    target_link_libraries(mica-shell-controller-test PRIVATE mica-shell-controller Qt6::Test)
+-    mica_add_qt_test(NAME shell-controller COMMAND mica-shell-controller-test TIMEOUT 15)
      qt_add_executable(mica-transfer-monitor-test
-         tests/transfers.cpp src/transfermonitor.cpp src/transfermonitor.h)
+         tests/transfers.cpp)
      target_include_directories(mica-transfer-monitor-test PRIVATE src)
-@@ -256,141 +219,29 @@ if(MICA_BUILD_TOOLS)
-         add_test(NAME shell-transfers COMMAND mica-transfer-monitor-test)
-     endif()
+@@ -248,135 +249,24 @@ if(MICA_BUILD_TOOLS)
+     target_link_libraries(mica-transfer-monitor-test PRIVATE mica-transfer-monitor Qt6::Test)
+     mica_add_qt_test(NAME shell-transfers COMMAND mica-transfer-monitor-test PRIVATE_DBUS)
  
+-    find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session)
 -    if(DBUS_RUN_SESSION_EXECUTABLE)
--        qt_add_executable(mica-launcherentry-test tests/launcherentry_test.cpp src/launcherentry.cpp src/launcherentry.h)
+-        qt_add_executable(mica-launcherentry-test tests/launcherentry_test.cpp)
 -        target_include_directories(mica-launcherentry-test PRIVATE src)
 -        target_compile_options(mica-launcherentry-test PRIVATE -Wall -Wextra)
--        target_link_libraries(mica-launcherentry-test PRIVATE Qt6::DBus Qt6::Test)
--        add_test(NAME shell-launcherentry COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- $<TARGET_FILE:mica-launcherentry-test>)
+-        target_link_libraries(mica-launcherentry-test PRIVATE mica-launcher-entry Qt6::Test)
+-        mica_add_qt_test(NAME shell-launcherentry COMMAND mica-launcherentry-test REQUIRE_PRIVATE_DBUS)
 -
 -        # The notification area: the shell's watcher and fake apps' icons.
--        qt_add_executable(mica-tray-test tests/tray_test.cpp src/tray.cpp src/tray.h
+-        qt_add_executable(mica-tray-test tests/tray_test.cpp
 -            ${PROJECT_SOURCE_DIR}/common/tests/sniproperties.h)
 -        target_include_directories(mica-tray-test PRIVATE src ${PROJECT_SOURCE_DIR}/common/tests)
 -        target_compile_options(mica-tray-test PRIVATE -Wall -Wextra)
--        target_link_libraries(mica-tray-test PRIVATE Qt6::DBus Qt6::Quick Qt6::Test)
--        add_test(NAME shell-tray COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- $<TARGET_FILE:mica-tray-test>)
--        set_tests_properties(shell-tray PROPERTIES TIMEOUT 30 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+-        target_link_libraries(mica-tray-test PRIVATE mica-tray Qt6::Test)
+-        mica_add_qt_test(NAME shell-tray COMMAND mica-tray-test REQUIRE_PRIVATE_DBUS ISOLATE_XDG TIMEOUT 30)
 -
 -        # Lock before sleep (docs/start-menu.md §7.1), a fake logind on the
 -        # private bus and a fake compositor socket.
--        qt_add_executable(mica-sleepguard-test tests/sleepguard_test.cpp src/sleepguard.cpp src/sleepguard.h
+-        qt_add_executable(mica-sleepguard-test tests/sleepguard_test.cpp
 -            src/compositorsocket.h)
 -        target_include_directories(mica-sleepguard-test PRIVATE src)
 -        target_compile_options(mica-sleepguard-test PRIVATE -Wall -Wextra)
--        target_link_libraries(mica-sleepguard-test PRIVATE Qt6::DBus Qt6::Network Qt6::Test)
--        add_test(NAME shell-sleepguard COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- $<TARGET_FILE:mica-sleepguard-test>)
--        set_tests_properties(shell-sleepguard PROPERTIES TIMEOUT 60 ENVIRONMENT "MICA_TEST_PRIVATE_BUS=1")
+-        target_link_libraries(mica-sleepguard-test PRIVATE mica-sleep-guard Qt6::Test)
+-        mica_add_qt_test(NAME shell-sleepguard COMMAND mica-sleepguard-test REQUIRE_PRIVATE_DBUS TIMEOUT 60)
 -    endif()
 -
 -    # Battery notifications (docs/battery-notifications.md §9): the policy
 -    # and UPower's properties read into it, with no D-Bus...
--    qt_add_executable(mica-battery-alerts-test tests/batteryalerts.cpp
--        src/batteryalerts.cpp src/batteryalerts.h src/upowerbatteries.cpp src/upowerbatteries.h)
+-    qt_add_executable(mica-battery-alerts-test tests/batteryalerts.cpp)
 -    target_include_directories(mica-battery-alerts-test PRIVATE src)
 -    target_compile_options(mica-battery-alerts-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-battery-alerts-test PRIVATE Qt6::DBus Qt6::Test)
--    add_test(NAME shell-battery-alerts COMMAND mica-battery-alerts-test)
+-    target_link_libraries(mica-battery-alerts-test PRIVATE mica-battery Qt6::Test)
+-    mica_add_qt_test(NAME shell-battery-alerts COMMAND mica-battery-alerts-test)
 -    # ...and all of it against a fake UPower on a private bus, down to the
 -    # notifications shown.
--    qt_add_executable(mica-battery-notices-test tests/batterynotices.cpp
--        src/batteryalerts.cpp src/batteryalerts.h src/batterynotices.cpp src/batterynotices.h
--        src/upowerbatteries.cpp src/upowerbatteries.h src/notifications.cpp src/notifications.h)
+-    qt_add_executable(mica-battery-notices-test tests/batterynotices.cpp)
 -    target_include_directories(mica-battery-notices-test PRIVATE src)
 -    target_compile_options(mica-battery-notices-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-battery-notices-test PRIVATE Qt6::DBus Qt6::Gui Qt6::Quick Qt6::Test)
--    add_test(NAME shell-battery-notices COMMAND mica-battery-notices-test)
--    set_tests_properties(shell-battery-notices PROPERTIES TIMEOUT 120 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+-    target_link_libraries(mica-battery-notices-test PRIVATE mica-battery-notices Qt6::Test)
+-    mica_add_qt_test(NAME shell-battery-notices COMMAND mica-battery-notices-test ISOLATE_XDG TIMEOUT 120)
 -
      # Run the same ELF/AppImage classification used by desktop and Mica Files.
      qt_add_executable(mica-executable-file-test tests/executablefile.cpp ${PROJECT_SOURCE_DIR}/common/executablefile.h)
      target_compile_options(mica-executable-file-test PRIVATE -Wall -Wextra)
      target_link_libraries(mica-executable-file-test PRIVATE Qt6::Core Qt6::Test)
-     add_test(NAME shell-executable-file COMMAND mica-executable-file-test)
+     mica_add_qt_test(NAME shell-executable-file COMMAND mica-executable-file-test)
  
--    qt_add_executable(mica-appsearch-test tests/appsearch.cpp src/appsearch.cpp src/appsearch.h src/desktopexec.h)
+-    qt_add_executable(mica-appsearch-test tests/appsearch.cpp src/desktopexec.h)
 -    target_include_directories(mica-appsearch-test PRIVATE src ${PROJECT_SOURCE_DIR}/common/tests)
 -    target_compile_options(mica-appsearch-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-appsearch-test PRIVATE Qt6::Core Qt6::Test)
--    add_test(NAME shell-appsearch COMMAND mica-appsearch-test)
+-    target_link_libraries(mica-appsearch-test PRIVATE mica-apps Qt6::Test)
+-    mica_add_qt_test(NAME shell-appsearch COMMAND mica-appsearch-test)
 -
--    qt_add_executable(mica-appusage-test tests/appusage.cpp src/appusage.cpp src/appusage.h)
+-    qt_add_executable(mica-appusage-test tests/appusage.cpp)
 -    target_include_directories(mica-appusage-test PRIVATE src)
 -    target_compile_options(mica-appusage-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-appusage-test PRIVATE Qt6::Core Qt6::Test)
--    add_test(NAME shell-appusage COMMAND mica-appusage-test)
+-    target_link_libraries(mica-appusage-test PRIVATE mica-apps Qt6::Test)
+-    mica_add_qt_test(NAME shell-appusage COMMAND mica-appusage-test)
 -
--    qt_add_executable(mica-knownapps-test tests/knownapps.cpp src/knownapps.cpp src/knownapps.h src/appusage.cpp
--        src/appusage.h)
+-    qt_add_executable(mica-knownapps-test tests/knownapps.cpp)
 -    target_include_directories(mica-knownapps-test PRIVATE src)
 -    target_compile_options(mica-knownapps-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-knownapps-test PRIVATE Qt6::Core Qt6::Test)
--    add_test(NAME shell-knownapps COMMAND mica-knownapps-test)
+-    target_link_libraries(mica-knownapps-test PRIVATE mica-apps Qt6::Test)
+-    mica_add_qt_test(NAME shell-knownapps COMMAND mica-knownapps-test)
 -
--    qt_add_executable(mica-searchresults-test tests/searchresults.cpp src/searchresults.cpp src/searchresults.h
--        src/calculator.cpp src/calculator.h
--        src/appmodel.cpp src/appmodel.h src/appsearch.cpp src/appsearch.h src/appusage.cpp src/appusage.h src/knownapps.cpp src/knownapps.h
+-    qt_add_executable(mica-searchresults-test tests/searchresults.cpp
 -        src/desktopexec.h src/listdiff.h src/mimeapps.h)
 -    target_include_directories(mica-searchresults-test PRIVATE src)
 -    target_compile_options(mica-searchresults-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-searchresults-test PRIVATE mica-process mica-settings-catalog Qt6::Core Qt6::Test)
--    add_test(NAME shell-searchresults COMMAND mica-searchresults-test)
+-    target_link_libraries(mica-searchresults-test PRIVATE mica-search-results Qt6::Test)
+-    # QProcess::startDetached forks a helper that exits with the test's live
+-    # Qt connections. Check the owning process after its destructors run.
+-    mica_add_qt_test(NAME shell-searchresults COMMAND mica-searchresults-test
+-        ENVIRONMENT_MODIFICATION "VALGRIND_OPTS=string_append: --child-silent-after-fork=yes")
 -
--    qt_add_executable(mica-calculator-test tests/calculator.cpp src/calculator.cpp src/calculator.h)
+-    qt_add_executable(mica-calculator-test tests/calculator.cpp)
 -    target_include_directories(mica-calculator-test PRIVATE src)
 -    target_compile_options(mica-calculator-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-calculator-test PRIVATE Qt6::Core Qt6::Test)
--    add_test(NAME shell-calculator COMMAND mica-calculator-test)
+-    target_link_libraries(mica-calculator-test PRIVATE mica-calculator Qt6::Test)
+-    mica_add_qt_test(NAME shell-calculator COMMAND mica-calculator-test)
 -
--    qt_add_executable(mica-appmodel-start-test tests/appmodel_start.cpp src/appmodel.cpp src/appmodel.h
--        src/appsearch.cpp src/appsearch.h src/appusage.cpp src/appusage.h src/knownapps.cpp src/knownapps.h
+-    qt_add_executable(mica-appmodel-start-test tests/appmodel_start.cpp
 -        src/desktopexec.h src/listdiff.h src/mimeapps.h)
 -    target_include_directories(mica-appmodel-start-test PRIVATE src)
 -    target_compile_options(mica-appmodel-start-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-appmodel-start-test PRIVATE mica-process Qt6::Core Qt6::Test)
--    add_test(NAME shell-appmodel-start COMMAND mica-appmodel-start-test)
+-    target_link_libraries(mica-appmodel-start-test PRIVATE mica-apps Qt6::Test)
+-    mica_add_qt_test(NAME shell-appmodel-start COMMAND mica-appmodel-start-test)
 -
 -    qt_add_executable(mica-listdiff-test tests/listdiff.cpp src/listdiff.h)
 -    target_include_directories(mica-listdiff-test PRIVATE src)
 -    target_compile_options(mica-listdiff-test PRIVATE -Wall -Wextra)
 -    target_link_libraries(mica-listdiff-test PRIVATE Qt6::Core Qt6::Test)
--    add_test(NAME shell-listdiff COMMAND mica-listdiff-test)
+-    mica_add_qt_test(NAME shell-listdiff COMMAND mica-listdiff-test)
 -
      qt_add_executable(mica-desktopexec-test tests/desktopexec.cpp src/desktopexec.h)
      target_include_directories(mica-desktopexec-test PRIVATE src)
      target_compile_options(mica-desktopexec-test PRIVATE -Wall -Wextra)
      target_link_libraries(mica-desktopexec-test PRIVATE Qt6::Core Qt6::Test)
-     add_test(NAME shell-exec-desktop COMMAND mica-desktopexec-test)
+     mica_add_qt_test(NAME shell-exec-desktop COMMAND mica-desktopexec-test)
  
--    qt_add_executable(mica-servicemenus-test tests/servicemenus.cpp src/servicemenus.cpp src/servicemenus.h)
+-    qt_add_executable(mica-servicemenus-test tests/servicemenus.cpp)
 -    target_include_directories(mica-servicemenus-test PRIVATE src)
 -    target_compile_options(mica-servicemenus-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-servicemenus-test PRIVATE mica-process Qt6::Core Qt6::Test)
--    add_test(NAME shell-service-menus COMMAND mica-servicemenus-test)
--    set_tests_properties(shell-service-menus PROPERTIES TIMEOUT 15)
+-    target_link_libraries(mica-servicemenus-test PRIVATE mica-service-menus Qt6::Test)
+-    mica_add_qt_test(NAME shell-service-menus COMMAND mica-servicemenus-test TIMEOUT 15)
+-
+-    qt_add_executable(mica-desktop-clipboard-test tests/desktopclipboard.cpp)
+-    target_include_directories(mica-desktop-clipboard-test PRIVATE src)
+-    target_compile_options(mica-desktop-clipboard-test PRIVATE -Wall -Wextra)
+-    target_link_libraries(mica-desktop-clipboard-test PRIVATE mica-desktop-model Qt6::Test)
+-    mica_add_qt_test(NAME shell-desktop-clipboard COMMAND mica-desktop-clipboard-test TIMEOUT 15)
 -
      qt_add_executable(mica-mimeapps-test tests/mimeapps.cpp src/mimeapps.h)
      target_include_directories(mica-mimeapps-test PRIVATE src)
      target_compile_options(mica-mimeapps-test PRIVATE -Wall -Wextra)
      target_link_libraries(mica-mimeapps-test PRIVATE Qt6::Core Qt6::Test)
-     add_test(NAME shell-mimeapps COMMAND mica-mimeapps-test)
+     mica_add_qt_test(NAME shell-mimeapps COMMAND mica-mimeapps-test)
  
 -    qt_add_executable(mica-themefile-test tests/themefile.cpp src/themefile.h)
 -    target_include_directories(mica-themefile-test PRIVATE src)
@@ -344,45 +264,40 @@ index 6cf6f39..104093b 100644
 -        THEMEFILE_H="${CMAKE_CURRENT_SOURCE_DIR}/src/themefile.h")
 -    target_compile_options(mica-themefile-test PRIVATE -Wall -Wextra)
 -    target_link_libraries(mica-themefile-test PRIVATE mica-theme-tokens Qt6::Core Qt6::Gui Qt6::Test)
--    add_test(NAME shell-themefile COMMAND mica-themefile-test)
+-    mica_add_qt_test(NAME shell-themefile COMMAND mica-themefile-test)
 -
      # The shell's own pieces (tests/tst_*.qml) under Qt Quick Test, with fakes
      # of what its windows find in their context (Mica.Bluetooth, Shell,
      # BluetoothPrompts), with animation effects on and off.
-     find_package(Qt6 6.5 REQUIRED COMPONENTS QuickTest)
--    qt_add_executable(mica-shell-test tests/shell_test.cpp ${PROJECT_SOURCE_DIR}/common/tests/accessibleprobe.h)
-+    qt_add_executable(mica-shell-test tests/shell_test.cpp)
-     target_compile_definitions(mica-shell-test PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests"
-         FAKE_BLUETOOTH="${PROJECT_SOURCE_DIR}/common/bluetooth/tests/FakeBluetooth.qml")
-     target_compile_options(mica-shell-test PRIVATE -Wall -Wextra)
-@@ -400,114 +251,6 @@ if(MICA_BUILD_TOOLS)
-     add_test(NAME shell-controls-no-effects COMMAND mica-shell-test)
-     set_tests_properties(shell-controls-no-effects PROPERTIES ENVIRONMENT "MICA_TEST_ANIMATION_EFFECTS=no")
-     set_tests_properties(shell-controls shell-controls-no-effects PROPERTIES TIMEOUT 60)
+@@ -390,93 +280,6 @@ if(MICA_BUILD_TOOLS)
+     mica_add_qt_test(NAME shell-controls COMMAND mica-shell-test TIMEOUT 60)
+     mica_add_qt_test(NAME shell-controls-no-effects COMMAND mica-shell-test TIMEOUT 60
+         ENVIRONMENT "MICA_TEST_ANIMATION_EFFECTS=no")
 -    # Under a theme of expressive controls and motion (common/tests/quicktest.h,
 -    # MICA_TEST_THEME), on tests/expressive/ only.
--    add_test(NAME shell-controls-expressive COMMAND mica-shell-test -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/expressive)
--    add_test(NAME shell-controls-expressive-no-effects COMMAND mica-shell-test -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/expressive)
--    set_tests_properties(shell-controls-expressive PROPERTIES ENVIRONMENT "MICA_TEST_THEME=expressive")
--    set_tests_properties(shell-controls-expressive-no-effects PROPERTIES
--        ENVIRONMENT "MICA_TEST_THEME=expressive;MICA_TEST_ANIMATION_EFFECTS=no")
--    set_tests_properties(shell-controls-expressive shell-controls-expressive-no-effects PROPERTIES TIMEOUT 60)
+-    mica_add_qt_test(NAME shell-controls-expressive
+-        COMMAND mica-shell-test -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/expressive
+-        TIMEOUT 60 ENVIRONMENT "MICA_TEST_THEME=expressive")
+-    mica_add_qt_test(NAME shell-controls-expressive-no-effects
+-        COMMAND mica-shell-test -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/expressive
+-        TIMEOUT 60 ENVIRONMENT "MICA_TEST_THEME=expressive" "MICA_TEST_ANIMATION_EFFECTS=no")
 -    # Each expressive piece alone inside the default theme (MICA_TEST_THEME=
 -    # shell, controls): the mixed combinations; motion and color alone are
 -    # the controls suite's (common/CMakeLists.txt).
 -    foreach(piece shell controls)
--        add_test(NAME shell-controls-expressive-${piece} COMMAND mica-shell-test -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/expressive)
--        set_tests_properties(shell-controls-expressive-${piece} PROPERTIES TIMEOUT 60 ENVIRONMENT "MICA_TEST_THEME=${piece}")
+-        mica_add_qt_test(NAME shell-controls-expressive-${piece}
+-            COMMAND mica-shell-test -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/expressive
+-            TIMEOUT 60 ENVIRONMENT "MICA_TEST_THEME=${piece}")
 -    endforeach()
 -
 -    # Exercise the real taskbar layout and pointer targets with private services.
--    qt_add_executable(mica-taskbar-test tests/taskbar_test.cpp src/config.cpp src/config.h
+-    qt_add_executable(mica-taskbar-test tests/taskbar_test.cpp
 -        ${PROJECT_SOURCE_DIR}/common/tests/accessibleprobe.h)
 -    target_compile_definitions(mica-taskbar-test PRIVATE QUICK_TEST_SOURCE_DIR="${PROJECT_SOURCE_DIR}/tests/taskbar"
 -        SHELL_STYLE_SOURCE="${CMAKE_CURRENT_SOURCE_DIR}/qml/Styles.qml")
 -    target_compile_options(mica-taskbar-test PRIVATE -Wall -Wextra)
 -    target_include_directories(mica-taskbar-test PRIVATE ${PROJECT_SOURCE_DIR}/common/tests src)
--    target_link_libraries(mica-taskbar-test PRIVATE mica-controls mica-controlsplugin Qt6::QuickTest)
+-    target_link_libraries(mica-taskbar-test PRIVATE mica-shell-config mica-controls mica-controlsplugin Qt6::QuickTest)
 -    # Compile the production pieces unchanged, with private Styles and Menus
 -    # singletons in their module (directory imports cannot resolve singletons).
 -    set(taskbar_fakes ${PROJECT_SOURCE_DIR}/tests/taskbar/Styles.qml ${PROJECT_SOURCE_DIR}/tests/taskbar/Menus.qml)
@@ -394,203 +309,130 @@ index 6cf6f39..104093b 100644
 -        IMPORT_PATH ${PROJECT_BINARY_DIR}/common
 -        QML_FILES qml/Taskbar.qml qml/TaskbarApps.qml qml/TaskbarButton.qml qml/TrayIcon.qml qml/TrayOverflow.qml
 -        qml/NotificationCenter.qml qml/NotificationList.qml qml/SmallButton.qml qml/ShadowRoom.qml ${taskbar_fakes})
--    add_test(NAME shell-taskbar COMMAND mica-taskbar-test)
--    add_test(NAME shell-taskbar-no-effects COMMAND mica-taskbar-test)
--    set_tests_properties(shell-taskbar-no-effects PROPERTIES ENVIRONMENT "MICA_TEST_ANIMATION_EFFECTS=no")
--    set_tests_properties(shell-taskbar shell-taskbar-no-effects PROPERTIES TIMEOUT 60)
+-    mica_add_qt_test(NAME shell-taskbar COMMAND mica-taskbar-test TIMEOUT 60)
+-    mica_add_qt_test(NAME shell-taskbar-no-effects COMMAND mica-taskbar-test TIMEOUT 60
+-        ENVIRONMENT "MICA_TEST_ANIMATION_EFFECTS=no")
 -
 -    # The production taskbar and notification timestamps after real atomic
 -    # settings writes, independent of acrylic composition and the GPU driver.
--    add_test(NAME shell-clock-formats COMMAND mica-taskbar-test -input ${PROJECT_SOURCE_DIR}/tests/clock)
--    set_tests_properties(shell-clock-formats PROPERTIES TIMEOUT 60 ENVIRONMENT "MICA_TEST_SHELL_CONFIG=real")
+-    mica_add_qt_test(NAME shell-clock-formats
+-        COMMAND mica-taskbar-test -input ${PROJECT_SOURCE_DIR}/tests/clock
+-        TIMEOUT 60 ENVIRONMENT "MICA_TEST_SHELL_CONFIG=real")
 -
 -    # The taskbar's buttons from windows no compositor backs (ForeignToplevel
 -    # with no handle), apps in a private home and badges on a private bus.
 -    if(DBUS_RUN_SESSION_EXECUTABLE)
 -        qt_add_executable(mica-taskbarmodel-test tests/taskbarmodel_test.cpp
--            src/taskbarmodel.cpp src/taskbarmodel.h src/foreigntoplevels.cpp src/foreigntoplevels.h
--            src/appmodel.cpp src/appmodel.h src/appsearch.cpp src/appsearch.h src/appusage.cpp src/appusage.h src/knownapps.cpp src/knownapps.h
 -            src/desktopexec.h src/mimeapps.h
--            src/config.cpp src/config.h src/batterysettings.h src/clockformat.h src/starticon.h src/defaults.h
--            src/launcherentry.cpp src/launcherentry.h src/workspaces.cpp src/workspaces.h
+-            src/batterysettings.h src/clockformat.h src/starticon.h src/defaults.h
 -            ${PROJECT_SOURCE_DIR}/common/tests/privatehome.h)
--        # The protocol code generated for mica-shell, in this same directory:
--        # after it, or Make compiles the test before the headers exist.
--        add_dependencies(mica-taskbarmodel-test mica-shell)
--        foreach(protocol wlr-foreign-toplevel-management-unstable-v1 mica-toplevel-identifier-v1)
--            target_sources(mica-taskbarmodel-test PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/qwayland-${protocol}.cpp
--                ${CMAKE_CURRENT_BINARY_DIR}/wayland-${protocol}-protocol.c)
--        endforeach()
--        target_include_directories(mica-taskbarmodel-test PRIVATE ${PROJECT_SOURCE_DIR}/common/tests src
--            ${CMAKE_CURRENT_BINARY_DIR})
+-        target_include_directories(mica-taskbarmodel-test PRIVATE ${PROJECT_SOURCE_DIR}/common/tests src)
 -        target_compile_options(mica-taskbarmodel-test PRIVATE -Wall -Wextra)
--        target_link_libraries(mica-taskbarmodel-test PRIVATE mica-process Qt6::DBus Qt6::Gui Qt6::GuiPrivate Qt6::Network
--            Qt6::WaylandClient Qt6::Test)
--        add_test(NAME shell-taskbarmodel COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- $<TARGET_FILE:mica-taskbarmodel-test>)
--        set_tests_properties(shell-taskbarmodel PROPERTIES TIMEOUT 60)
+-        target_link_libraries(mica-taskbarmodel-test PRIVATE mica-taskbar-model Qt6::Test)
+-        mica_add_qt_test(NAME shell-taskbarmodel COMMAND mica-taskbarmodel-test REQUIRE_PRIVATE_DBUS TIMEOUT 60)
 -    endif()
 -
 -    # Config on a private mica-shell.conf, rewritten as Settings does.
--    qt_add_executable(mica-config-test tests/config_test.cpp src/config.cpp src/config.h
+-    qt_add_executable(mica-config-test tests/config_test.cpp
 -        src/batterysettings.h src/clockformat.h src/starticon.h src/defaults.h)
 -    target_include_directories(mica-config-test PRIVATE ${PROJECT_SOURCE_DIR}/common/tests src)
 -    target_compile_options(mica-config-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-config-test PRIVATE Qt6::Gui Qt6::Test)
--    add_test(NAME shell-config COMMAND mica-config-test)
--    set_tests_properties(shell-config PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+-    target_link_libraries(mica-config-test PRIVATE mica-shell-config Qt6::Test)
+-    mica_add_qt_test(NAME shell-config COMMAND mica-config-test)
 -
 -    # Clipboard history in a private home, offscreen: no compositor, so the
 -    # list, its images and the pinned files alone.
--    qt_add_executable(mica-clipboard-test tests/clipboard_test.cpp src/clipboard.cpp src/clipboard.h
+-    qt_add_executable(mica-clipboard-test tests/clipboard_test.cpp
 -        ${PROJECT_SOURCE_DIR}/common/tests/privatehome.h)
--    # The ext-data-control code generated for mica-shell: after it, as above.
--    add_dependencies(mica-clipboard-test mica-shell)
--    target_sources(mica-clipboard-test PRIVATE ${SHELL_GENERATED_DIR}/ext-data-control-v1-protocol.c)
--    target_include_directories(mica-clipboard-test PRIVATE ${PROJECT_SOURCE_DIR}/common/tests src
--        ${SHELL_GENERATED_DIR})
+-    target_include_directories(mica-clipboard-test PRIVATE ${PROJECT_SOURCE_DIR}/common/tests src)
 -    target_compile_options(mica-clipboard-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-clipboard-test PRIVATE Qt6::DBus Qt6::Gui Qt6::Quick Qt6::Test
--        PkgConfig::SHELL_WAYLAND_CLIENT)
--    add_test(NAME shell-clipboard COMMAND mica-clipboard-test)
--    set_tests_properties(shell-clipboard PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+-    target_link_libraries(mica-clipboard-test PRIVATE mica-clipboard Qt6::DBus Qt6::Test)
+-    mica_add_qt_test(NAME shell-clipboard COMMAND mica-clipboard-test)
 -
 -    qt_add_executable(mica-start-icon-test tests/starticon.cpp src/starticon.h)
 -    target_include_directories(mica-start-icon-test PRIVATE src)
 -    target_compile_options(mica-start-icon-test PRIVATE -Wall -Wextra)
 -    target_link_libraries(mica-start-icon-test PRIVATE Qt6::Gui Qt6::Test)
--    add_test(NAME shell-start-icon COMMAND mica-start-icon-test)
--    set_tests_properties(shell-start-icon PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+-    mica_add_qt_test(NAME shell-start-icon COMMAND mica-start-icon-test)
 -
 -    qt_add_executable(mica-icon-provider-test tests/iconprovider.cpp src/iconprovider.h)
 -    target_include_directories(mica-icon-provider-test PRIVATE src)
 -    target_compile_options(mica-icon-provider-test PRIVATE -Wall -Wextra)
 -    target_link_libraries(mica-icon-provider-test PRIVATE mica-kdeconfig Qt6::Quick Qt6::DBus Qt6::Test)
--    add_test(NAME shell-icon-provider COMMAND mica-icon-provider-test)
--    set_tests_properties(shell-icon-provider PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+-    mica_add_qt_test(NAME shell-icon-provider COMMAND mica-icon-provider-test)
  
      qt_add_executable(mica-tool-path-test tests/micatool.cpp src/micatool.h)
      target_include_directories(mica-tool-path-test PRIVATE src)
-@@ -516,11 +259,10 @@ if(MICA_BUILD_TOOLS)
-     add_test(NAME shell-tool-path COMMAND mica-tool-path-test)
+@@ -527,52 +330,6 @@ if(MICA_BUILD_TOOLS)
+     target_link_libraries(mica-requested-switches-test PRIVATE mica-system-status Qt6::Test)
+     mica_add_qt_test(NAME shell-requested-switches COMMAND mica-requested-switches-test TIMEOUT 60)
  
-     qt_add_executable(mica-appmodel-watch-test
--        tests/appmodel_watch.cpp src/appmodel.cpp src/appmodel.h src/appsearch.cpp src/appsearch.h src/appusage.cpp
--        src/appusage.h src/knownapps.cpp src/knownapps.h src/desktopexec.h src/mimeapps.h)
-+        tests/appmodel_watch.cpp src/appmodel.cpp src/appmodel.h src/desktopexec.h src/mimeapps.h)
-     target_include_directories(mica-appmodel-watch-test PRIVATE src)
-     target_compile_options(mica-appmodel-watch-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-appmodel-watch-test PRIVATE mica-process Qt6::Core Qt6::Test)
-+    target_link_libraries(mica-appmodel-watch-test PRIVATE Qt6::Core Qt6::Test)
-     add_test(NAME shell-appmodel-watch COMMAND mica-appmodel-watch-test)
- 
-     qt_add_executable(mica-private-files-test tests/privatefiles.cpp)
-@@ -545,7 +287,7 @@ if(MICA_BUILD_TOOLS)
-         src/asyncprocess.h src/network.cpp src/network.h)
-     target_include_directories(mica-service-models-test PRIVATE src)
-     target_compile_options(mica-service-models-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-service-models-test PRIVATE mica-process Qt6::Core Qt6::DBus Qt6::Test)
-+    target_link_libraries(mica-service-models-test PRIVATE Qt6::Core Qt6::DBus Qt6::Test)
-     add_test(NAME shell-service-models COMMAND mica-service-models-test)
-     set_tests_properties(shell-service-models PROPERTIES TIMEOUT 90)
- 
-@@ -554,7 +296,7 @@ if(MICA_BUILD_TOOLS)
-     qt_add_executable(mica-requested-switches-test
-         tests/requested_switches.cpp
-         src/requested.h src/systemstatus.cpp src/systemstatus.h)
--    target_include_directories(mica-requested-switches-test PRIVATE src ${PROJECT_SOURCE_DIR}/common/src)
-+    target_include_directories(mica-requested-switches-test PRIVATE src)
-     target_compile_options(mica-requested-switches-test PRIVATE -Wall -Wextra)
-     target_link_libraries(mica-requested-switches-test PRIVATE mica-bluetooth-client Qt6::Core Qt6::DBus Qt6::Test)
-     add_test(NAME shell-requested-switches COMMAND mica-requested-switches-test)
-@@ -562,66 +304,6 @@ if(MICA_BUILD_TOOLS)
- 
-     # The brightness model against a fake compositor socket (docs/brightness.md §9).
-     find_package(Qt6 6.5 REQUIRED COMPONENTS Network)
 -    # Do not disturb by itself while the screen is shared (docs/screen-sharing.md §7).
--    qt_add_executable(mica-notification-silence-test tests/notification_silence.cpp src/notifications.cpp
--        src/notifications.h)
+-    qt_add_executable(mica-notification-silence-test tests/notification_silence.cpp)
 -    target_include_directories(mica-notification-silence-test PRIVATE ${PROJECT_SOURCE_DIR}/common/tests src)
 -    target_compile_options(mica-notification-silence-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-notification-silence-test PRIVATE Qt6::DBus Qt6::Gui Qt6::Quick Qt6::Test)
--    add_test(NAME shell-notification-silence COMMAND mica-notification-silence-test)
--    set_tests_properties(shell-notification-silence PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+-    target_link_libraries(mica-notification-silence-test PRIVATE mica-notifications Qt6::Test)
+-    mica_add_qt_test(NAME shell-notification-silence COMMAND mica-notification-silence-test)
 -
 -    # What a client on the bus can make the shell show and keep.
--    qt_add_executable(mica-notification-limits-test tests/notification_limits.cpp src/notifications.cpp
--        src/notifications.h)
+-    qt_add_executable(mica-notification-limits-test tests/notification_limits.cpp)
 -    target_include_directories(mica-notification-limits-test PRIVATE ${PROJECT_SOURCE_DIR}/common/tests src)
 -    target_compile_options(mica-notification-limits-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-notification-limits-test PRIVATE Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Test)
--    add_test(NAME shell-notification-limits COMMAND mica-notification-limits-test)
--    set_tests_properties(shell-notification-limits PROPERTIES
--        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+-    target_link_libraries(mica-notification-limits-test PRIVATE mica-notifications Qt6::Test)
+-    mica_add_qt_test(NAME shell-notification-limits COMMAND mica-notification-limits-test
+-        ENVIRONMENT "QT_QUICK_BACKEND=software")
 -
 -    # After a failure Mica recovered from: a report offered once, unlocked
 -    # (docs/post-crash-notification.md).
--    qt_add_executable(mica-crash-notices-test tests/crashnotices.cpp src/crashnotices.cpp src/crashnotices.h
--        src/notifications.cpp src/notifications.h)
+-    qt_add_executable(mica-crash-notices-test tests/crashnotices.cpp)
 -    target_include_directories(mica-crash-notices-test PRIVATE ${PROJECT_SOURCE_DIR}/common/tests src)
 -    target_compile_options(mica-crash-notices-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-crash-notices-test PRIVATE Qt6::DBus Qt6::Gui Qt6::Quick Qt6::Test)
--    add_test(NAME shell-crash-notices COMMAND mica-crash-notices-test)
--    set_tests_properties(shell-crash-notices PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+-    target_link_libraries(mica-crash-notices-test PRIVATE mica-crash-notices Qt6::Test)
+-    mica_add_qt_test(NAME shell-crash-notices COMMAND mica-crash-notices-test)
 -
 -    # Mica Report's window that can't open is said (the build's launcher,
 -    # report/mica-report, beside this one's directory).
--    qt_add_executable(mica-report-launch-test tests/reportlaunch.cpp src/systemactions.cpp src/systemactions.h
+-    qt_add_executable(mica-report-launch-test tests/reportlaunch.cpp
 -        src/micatool.h)
 -    target_include_directories(mica-report-launch-test PRIVATE src)
 -    target_compile_options(mica-report-launch-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-report-launch-test PRIVATE mica-process Qt6::DBus Qt6::Test)
--    add_test(NAME shell-report-launch COMMAND mica-report-launch-test)
--    set_tests_properties(shell-report-launch PROPERTIES TIMEOUT 60)
+-    target_link_libraries(mica-report-launch-test PRIVATE mica-system-actions Qt6::Test)
+-    mica_add_qt_test(NAME shell-report-launch COMMAND mica-report-launch-test TIMEOUT 60)
 -
 -    # "image-data" from the bus: refused when it doesn't hold its own rows.
--    qt_add_executable(mica-notification-image-test tests/notification_image.cpp src/notifications.cpp
--        src/notifications.h)
+-    qt_add_executable(mica-notification-image-test tests/notification_image.cpp)
 -    target_include_directories(mica-notification-image-test PRIVATE src)
 -    target_compile_options(mica-notification-image-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-notification-image-test PRIVATE Qt6::DBus Qt6::Gui Qt6::Quick Qt6::Test)
--    if(DBUS_RUN_SESSION_EXECUTABLE)
--        add_test(NAME shell-notification-image COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- $<TARGET_FILE:mica-notification-image-test>)
--    else()
--        add_test(NAME shell-notification-image COMMAND mica-notification-image-test)
--    endif()
--    set_tests_properties(shell-notification-image PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+-    target_link_libraries(mica-notification-image-test PRIVATE mica-notifications Qt6::Test)
+-    mica_add_qt_test(NAME shell-notification-image COMMAND mica-notification-image-test PRIVATE_DBUS)
 -
 -    # Who shares the screen, named, against a fake compositor (docs/screen-sharing.md §5).
--    qt_add_executable(mica-screen-sharing-test tests/screensharing.cpp src/screensharing.cpp src/screensharing.h)
+-    qt_add_executable(mica-screen-sharing-test tests/screensharing.cpp)
 -    target_include_directories(mica-screen-sharing-test PRIVATE src)
 -    target_compile_options(mica-screen-sharing-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-screen-sharing-test PRIVATE Qt6::Gui Qt6::Network Qt6::Test)
--    add_test(NAME shell-screen-sharing COMMAND mica-screen-sharing-test)
--    set_tests_properties(shell-screen-sharing PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+-    target_link_libraries(mica-screen-sharing-test PRIVATE mica-screen-sharing Qt6::Test)
+-    mica_add_qt_test(NAME shell-screen-sharing COMMAND mica-screen-sharing-test)
 -
-     qt_add_executable(mica-brightness-model-test tests/brightness_model.cpp src/brightness.cpp src/brightness.h)
+     # The brightness model against a fake compositor socket (docs/brightness.md §9).
+     qt_add_executable(mica-brightness-model-test tests/brightness_model.cpp)
      target_include_directories(mica-brightness-model-test PRIVATE src)
-     target_compile_options(mica-brightness-model-test PRIVATE -Wall -Wextra)
-@@ -629,33 +311,25 @@ if(MICA_BUILD_TOOLS)
-     add_test(NAME shell-brightness-model COMMAND mica-brightness-model-test)
-     set_tests_properties(shell-brightness-model PROPERTIES TIMEOUT 60)
+@@ -580,14 +337,6 @@ if(MICA_BUILD_TOOLS)
+     target_link_libraries(mica-brightness-model-test PRIVATE mica-brightness-model Qt6::Test)
+     mica_add_qt_test(NAME shell-brightness-model COMMAND mica-brightness-model-test TIMEOUT 60)
  
 -    # Accessibility and caffeine against a fake compositor socket.
--    qt_add_executable(mica-accessibility-test tests/accessibility_test.cpp src/accessibility.cpp src/accessibility.h
+-    qt_add_executable(mica-accessibility-test tests/accessibility_test.cpp
 -        src/compositorsocket.h)
 -    target_include_directories(mica-accessibility-test PRIVATE src)
 -    target_compile_options(mica-accessibility-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-accessibility-test PRIVATE Qt6::DBus Qt6::Gui Qt6::Network Qt6::Test)
--    add_test(NAME shell-accessibility COMMAND mica-accessibility-test)
--    set_tests_properties(shell-accessibility PROPERTIES TIMEOUT 60)
+-    target_link_libraries(mica-accessibility-test PRIVATE mica-accessibility Qt6::Test)
+-    mica_add_qt_test(NAME shell-accessibility COMMAND mica-accessibility-test TIMEOUT 60)
 -
      qt_add_executable(mica-primary-output-test tests/primaryoutput.cpp ${PROJECT_SOURCE_DIR}/common/primaryoutput.h)
      target_compile_options(mica-primary-output-test PRIVATE -Wall -Wextra)
      target_link_libraries(mica-primary-output-test PRIVATE Qt6::Gui Qt6::Test)
-     add_test(NAME shell-primary-output COMMAND mica-primary-output-test)
-     qt_add_executable(mica-appearance-effects-test tests/appearance_effects.cpp)
-     target_compile_options(mica-appearance-effects-test PRIVATE -Wall -Wextra)
--    target_link_libraries(mica-appearance-effects-test PRIVATE mica-controls Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Test)
-+    target_link_libraries(mica-appearance-effects-test PRIVATE mica-controls Qt6::Gui Qt6::Test)
-     add_test(NAME shell-appearance-effects COMMAND mica-appearance-effects-test)
+@@ -598,9 +347,10 @@ if(MICA_BUILD_TOOLS)
+     mica_add_qt_test(NAME shell-appearance-effects COMMAND mica-appearance-effects-test)
  endif()
  
 -# Italian translation: strings in the code are in English, Italian lives
@@ -602,9 +444,12 @@ index 6cf6f39..104093b 100644
 +# changing texts:
  #   cmake --build build --target update_translations
  find_package(Qt6 6.7 REQUIRED COMPONENTS LinguistTools)
--qt_add_translations(TARGETS mica-shell SOURCE_TARGETS mica-settings-catalog mica-shell mica-bluetooth-client mica-bluetooth-ui
+ qt_add_translations(TARGETS mica-shell SOURCE_TARGETS mica-settings-catalog mica-shell mica-bluetooth-client mica-bluetooth-ui
+@@ -608,8 +358,8 @@ qt_add_translations(TARGETS mica-shell SOURCE_TARGETS mica-settings-catalog mica
+     mica-network mica-system-status mica-brightness-model mica-thumbnails
+     mica-battery mica-shell-config mica-calculator mica-toplevels mica-clipboard
+     ${mica_shell_models}
 -    TS_FILES i18n/mica-shell_it.ts i18n/mica-shell_pt.ts
-+qt_add_translations(TARGETS mica-shell SOURCE_TARGETS mica-shell mica-bluetooth-client mica-bluetooth-ui
 +    TS_FILES i18n/mica-shell_de.ts i18n/mica-shell_fr.ts i18n/mica-shell_es.ts i18n/mica-shell_it.ts
      RESOURCE_PREFIX /i18n
      LUPDATE_TARGET mica-shell_lupdate
@@ -613,7 +458,7 @@ index 6cf6f39..104093b 100644
 +    LUPDATE_OPTIONS -source-language en -no-obsolete -locations none)
 diff --git a/shell/assets/audio-output.svg b/shell/assets/audio-output.svg
 new file mode 100644
-index 0000000..7a4b3f9
+index 0000000000000000000000000000000000000000..7a4b3f9ed1155793fd6d078ca98c181ba88b76b2
 --- /dev/null
 +++ b/shell/assets/audio-output.svg
 @@ -0,0 +1,13 @@
@@ -632,7 +477,7 @@ index 0000000..7a4b3f9
 +</svg>
 diff --git a/shell/assets/audio-volume.svg b/shell/assets/audio-volume.svg
 new file mode 100644
-index 0000000..233f5fc
+index 0000000000000000000000000000000000000000..233f5fc72a6fb7cb23d43c7752b46e95f3ef79f8
 --- /dev/null
 +++ b/shell/assets/audio-volume.svg
 @@ -0,0 +1,54 @@
@@ -692,7 +537,7 @@ index 0000000..233f5fc
 +</svg>
 diff --git a/shell/assets/network-wired.svg b/shell/assets/network-wired.svg
 new file mode 100644
-index 0000000..b6bd5d1
+index 0000000000000000000000000000000000000000..b6bd5d1dc236144c342c23459f747d504a168a05
 --- /dev/null
 +++ b/shell/assets/network-wired.svg
 @@ -0,0 +1,43 @@
@@ -741,7 +586,7 @@ index 0000000..b6bd5d1
 +</svg>
 diff --git a/shell/i18n/mica-shell_de.ts b/shell/i18n/mica-shell_de.ts
 new file mode 100644
-index 0000000..4d9aa65
+index 0000000000000000000000000000000000000000..4d9aa65561529ea1bcfb784405e8c87a28b863c4
 --- /dev/null
 +++ b/shell/i18n/mica-shell_de.ts
 @@ -0,0 +1,1934 @@
@@ -2681,7 +2526,7 @@ index 0000000..4d9aa65
 +</TS>
 diff --git a/shell/i18n/mica-shell_es.ts b/shell/i18n/mica-shell_es.ts
 new file mode 100644
-index 0000000..a4c5612
+index 0000000000000000000000000000000000000000..a4c56126ac52e3b58d22dd84743047a5d03bf94b
 --- /dev/null
 +++ b/shell/i18n/mica-shell_es.ts
 @@ -0,0 +1,1934 @@
@@ -4621,7 +4466,7 @@ index 0000000..a4c5612
 +</TS>
 diff --git a/shell/i18n/mica-shell_fr.ts b/shell/i18n/mica-shell_fr.ts
 new file mode 100644
-index 0000000..28df82b
+index 0000000000000000000000000000000000000000..28df82b0eb7384f077400e8235f202c61868a12c
 --- /dev/null
 +++ b/shell/i18n/mica-shell_fr.ts
 @@ -0,0 +1,1934 @@
@@ -6560,7 +6405,7 @@ index 0000000..28df82b
 +</context>
 +</TS>
 diff --git a/shell/i18n/mica-shell_it.ts b/shell/i18n/mica-shell_it.ts
-index e0c3a7b..e48ca55 100644
+index e0c3a7b743993d1f8042e11f19c58c671ed3afb1..e48ca55c621a6412caf4ea88dfab27934ea0050b 100644
 --- a/shell/i18n/mica-shell_it.ts
 +++ b/shell/i18n/mica-shell_it.ts
 @@ -1,138 +1,6 @@
@@ -8380,7 +8225,7 @@ index e0c3a7b..e48ca55 100644
          <source>Remove from &amp;Favorites</source>
          <translation>Rimuovi da &amp;Preferiti</translation>
 diff --git a/shell/qml/AppTile.qml b/shell/qml/AppTile.qml
-index b750fcc..ef37ed0 100644
+index b750fcc5b225d1954f3617fc83289df7761b79fb..ef37ed037557aaa8460a083b056de8fa7ff884c9 100644
 --- a/shell/qml/AppTile.qml
 +++ b/shell/qml/AppTile.qml
 @@ -13,67 +13,24 @@ Item {
@@ -8497,7 +8342,7 @@ index b750fcc..ef37ed0 100644
          }
      }
 diff --git a/shell/qml/BluetoothDevices.qml b/shell/qml/BluetoothDevices.qml
-index d15c3a9..d463476 100644
+index d15c3a9a232fa8d5af141edc6133884ab64d4979..d463476ae00316377f263e046d19aeea23afb0ba 100644
 --- a/shell/qml/BluetoothDevices.qml
 +++ b/shell/qml/BluetoothDevices.qml
 @@ -43,8 +43,6 @@ Flickable {
@@ -8510,7 +8355,7 @@ index d15c3a9..d463476 100644
                  readonly property bool open: view.expanded === modelData.path
                  readonly property bool busy: modelData.operation !== ""
 diff --git a/shell/qml/CheckBox.qml b/shell/qml/CheckBox.qml
-index 4b6c4d7..28a3152 100644
+index 4b6c4d770d294f2b2052868f4629eb29e13c3888..28a3152b2d7cb002fd3b4ebab2ec996fcc098c5e 100644
 --- a/shell/qml/CheckBox.qml
 +++ b/shell/qml/CheckBox.qml
 @@ -10,17 +10,9 @@ import Mica.Controls
@@ -8586,7 +8431,7 @@ index 4b6c4d7..28a3152 100644
  
      contentItem: Text {
 diff --git a/shell/qml/ClipboardPanel.qml b/shell/qml/ClipboardPanel.qml
-index afedbce..9fb8465 100644
+index afedbcec33dc52de44b447d3ee10a4cd6657056c..9fb846552769f8e489b7e893fdc425aa191aee2b 100644
 --- a/shell/qml/ClipboardPanel.qml
 +++ b/shell/qml/ClipboardPanel.qml
 @@ -15,30 +15,22 @@ Window {
@@ -8822,7 +8667,7 @@ index afedbce..9fb8465 100644
                  }
              }
 diff --git a/shell/qml/ConfirmDialog.qml b/shell/qml/ConfirmDialog.qml
-index 708bb2c..4f96909 100644
+index 708bb2c9233e707b6f278d842b6c9981719c2e70..4f9690950f7e9138fb814e2ea06d756f58e77989 100644
 --- a/shell/qml/ConfirmDialog.qml
 +++ b/shell/qml/ConfirmDialog.qml
 @@ -7,21 +7,14 @@ import Mica.Controls
@@ -8930,7 +8775,7 @@ index 708bb2c..4f96909 100644
                  }
              }
 diff --git a/shell/qml/ContextMenu.qml b/shell/qml/ContextMenu.qml
-index 56c7e46..4130451 100644
+index 56c7e46ac09c35105bffd0e922a07688f8788868..4130451f0001edb314afb3c3171ec58f0102ef57 100644
 --- a/shell/qml/ContextMenu.qml
 +++ b/shell/qml/ContextMenu.qml
 @@ -3,7 +3,6 @@
@@ -9026,7 +8871,7 @@ index 56c7e46..4130451 100644
          if (child && child.parentIndex === index) {
              pending = null
 diff --git a/shell/qml/DesktopOsd.qml b/shell/qml/DesktopOsd.qml
-index 8c0f5ac..d5aeb1a 100644
+index 8c0f5accac6476c6be93fca41b886194125458fa..d5aeb1a8fa9ee8ffb6ff443da5bbee17c5575d34 100644
 --- a/shell/qml/DesktopOsd.qml
 +++ b/shell/qml/DesktopOsd.qml
 @@ -5,11 +5,9 @@ import QtQuick
@@ -9090,7 +8935,7 @@ index 8c0f5ac..d5aeb1a 100644
          }
      }
 diff --git a/shell/qml/FileDialogs.qml b/shell/qml/FileDialogs.qml
-index a19e2ad..a557304 100644
+index a19e2ad0e6b7dc5fba88394602beda56b7304990..a5573043a08a2e1b2d4cbf814b8ea68f18407223 100644
 --- a/shell/qml/FileDialogs.qml
 +++ b/shell/qml/FileDialogs.qml
 @@ -214,7 +214,7 @@ Window {
@@ -9113,7 +8958,7 @@ index a19e2ad..a557304 100644
                      Text {
 diff --git a/shell/qml/FileOperations.qml b/shell/qml/FileOperations.qml
 new file mode 100644
-index 0000000..acddea0
+index 0000000000000000000000000000000000000000..acddea02dbf1e44230fe75940423d0f5e66b8118
 --- /dev/null
 +++ b/shell/qml/FileOperations.qml
 @@ -0,0 +1,732 @@
@@ -9850,7 +9695,7 @@ index 0000000..acddea0
 +    }
 +}
 diff --git a/shell/qml/MenuPanel.qml b/shell/qml/MenuPanel.qml
-index 5e33eb7..d4a196d 100644
+index 5e33eb7d46941dc5792b7ec2052217094d392bef..d4a196d01918bea1ac86bf0266991eba8000b9c7 100644
 --- a/shell/qml/MenuPanel.qml
 +++ b/shell/qml/MenuPanel.qml
 @@ -5,45 +5,14 @@ import QtQuick
@@ -10202,7 +10047,7 @@ index 5e33eb7..d4a196d 100644
      }
  }
 diff --git a/shell/qml/MenuTextField.qml b/shell/qml/MenuTextField.qml
-index c86444f..24bd563 100644
+index c86444fe1b753e557ce399b03daffa0c6fc2f899..24bd5637b6d98b8632353da6e506d4da4ff6b45f 100644
 --- a/shell/qml/MenuTextField.qml
 +++ b/shell/qml/MenuTextField.qml
 @@ -16,14 +16,7 @@ TextInput {
@@ -10222,7 +10067,7 @@ index c86444f..24bd563 100644
      TextMenu { id: menu }
  }
 diff --git a/shell/qml/Menus.qml b/shell/qml/Menus.qml
-index c5288d6..b08dd3a 100644
+index c5288d612a4e5a74bc394358a840bfaec43d572d..b08dd3a6ef30ad521d68791f8c56fa3cf215ffb5 100644
 --- a/shell/qml/Menus.qml
 +++ b/shell/qml/Menus.qml
 @@ -20,8 +20,7 @@ import Mica.Controls
@@ -10380,7 +10225,7 @@ index c5288d6..b08dd3a 100644
      }
  }
 diff --git a/shell/qml/NotificationCenter.qml b/shell/qml/NotificationCenter.qml
-index d69b202..65552e2 100644
+index d69b202de6ce7f5f2a8df928287cdb8a899cb79f..65552e2d91cec6d0768a3f9844d91c3d6eacd893 100644
 --- a/shell/qml/NotificationCenter.qml
 +++ b/shell/qml/NotificationCenter.qml
 @@ -16,24 +16,20 @@ Window {
@@ -10817,7 +10662,7 @@ index d69b202..65552e2 100644
                              }
                          }
 diff --git a/shell/qml/NotificationPopups.qml b/shell/qml/NotificationPopups.qml
-index 71f02ff..dea14a8 100644
+index 71f02ff74b01cceb7a6fa28d6838c29452ff5872..dea14a8a042fc4a955eef28e38b6722da4b4f123 100644
 --- a/shell/qml/NotificationPopups.qml
 +++ b/shell/qml/NotificationPopups.qml
 @@ -2,11 +2,11 @@
@@ -10985,7 +10830,7 @@ index 71f02ff..dea14a8 100644
          }
      }
 diff --git a/shell/qml/PropertiesDialog.qml b/shell/qml/PropertiesDialog.qml
-index 121266d..be0b5d8 100644
+index 121266d3d590d3c9a35465f2f9fed21d39105b5b..be0b5d802073272d55cfae0de6b40af5bc634f30 100644
 --- a/shell/qml/PropertiesDialog.qml
 +++ b/shell/qml/PropertiesDialog.qml
 @@ -232,7 +232,7 @@ Window {
@@ -10998,7 +10843,7 @@ index 121266d..be0b5d8 100644
                      }
                      Rectangle {
 diff --git a/shell/qml/QuickSettings.qml b/shell/qml/QuickSettings.qml
-index dcbc0f1..30297c4 100644
+index dcbc0f130e5a6285aece54289b965e85d9d1289e..30297c4cc9885bfd2dc00f17172d32613456f202 100644
 --- a/shell/qml/QuickSettings.qml
 +++ b/shell/qml/QuickSettings.qml
 @@ -24,12 +24,7 @@ Window {
@@ -11572,7 +11417,7 @@ index dcbc0f1..30297c4 100644
  }
 diff --git a/shell/qml/RunDialog.qml b/shell/qml/RunDialog.qml
 new file mode 100644
-index 0000000..1057dab
+index 0000000000000000000000000000000000000000..1057dab46b1d8ea6cd78d3b13e0d08bb40969b22
 --- /dev/null
 +++ b/shell/qml/RunDialog.qml
 @@ -0,0 +1,244 @@
@@ -11821,7 +11666,7 @@ index 0000000..1057dab
 +    }
 +}
 diff --git a/shell/qml/SnapLayouts.qml b/shell/qml/SnapLayouts.qml
-index f3d8827..f552e72 100644
+index f3d8827ec6d1507be8b3028560c498ea94192280..f552e72c4ee3794e3e7eedd8c485f054de68847c 100644
 --- a/shell/qml/SnapLayouts.qml
 +++ b/shell/qml/SnapLayouts.qml
 @@ -55,7 +55,7 @@ Window {
@@ -11852,7 +11697,7 @@ index f3d8827..f552e72 100644
                          border.width: 1
                          border.color: Theme.stroke
 diff --git a/shell/qml/SnipOverlay.qml b/shell/qml/SnipOverlay.qml
-index b177682..6500602 100644
+index b1776827fdc6cc90cdfcd8f90d4d7fdb9ab6db36..65006024f44c3fd33aecc3664d91feb64c887923 100644
 --- a/shell/qml/SnipOverlay.qml
 +++ b/shell/qml/SnipOverlay.qml
 @@ -148,7 +148,7 @@ Window {
@@ -11874,7 +11719,7 @@ index b177682..6500602 100644
                  Text {
                      anchors.centerIn: parent
 diff --git a/shell/qml/SourceChooser.qml b/shell/qml/SourceChooser.qml
-index 9ca15b7..69b0e23 100644
+index 9ca15b7eaa8c553c86fc58708a4dde257a17e56a..69b0e232a586e9f5f1ac23d5d4aa298c1fe34a7b 100644
 --- a/shell/qml/SourceChooser.qml
 +++ b/shell/qml/SourceChooser.qml
 @@ -228,7 +228,7 @@ Window {
@@ -11888,7 +11733,7 @@ index 9ca15b7..69b0e23 100644
                          border.color: Theme.accent
 diff --git a/shell/qml/StartGlyph.qml b/shell/qml/StartGlyph.qml
 new file mode 100644
-index 0000000..d6de7e7
+index 0000000000000000000000000000000000000000..d6de7e776d767b57dfb08daa6e4a89c8ecf8ed57
 --- /dev/null
 +++ b/shell/qml/StartGlyph.qml
 @@ -0,0 +1,59 @@
@@ -11952,7 +11797,7 @@ index 0000000..d6de7e7
 +    }
 +}
 diff --git a/shell/qml/StartMenu.qml b/shell/qml/StartMenu.qml
-index 4855ed5..34e6727 100644
+index 4855ed5ab4437138725620596596e3b5dcd8834a..34e67272ce331199d2fc2cc91ef3c586f458f1ef 100644
 --- a/shell/qml/StartMenu.qml
 +++ b/shell/qml/StartMenu.qml
 @@ -1,17 +1,23 @@
@@ -14156,7 +14001,7 @@ index 4855ed5..34e6727 100644
      }
  }
 diff --git a/shell/qml/Switcher.qml b/shell/qml/Switcher.qml
-index 2a9c480..ec728b3 100644
+index 2a9c480fb626f232b703b21d0764871bdb7e1d65..ec728b3d6d916b0a0c0c5a01a7a342f71c5a01db 100644
 --- a/shell/qml/Switcher.qml
 +++ b/shell/qml/Switcher.qml
 @@ -30,15 +30,12 @@ Window {
@@ -14205,7 +14050,7 @@ index 2a9c480..ec728b3 100644
                          border.width: current ? 2 : 0
                          border.color: Theme.accent
 diff --git a/shell/qml/TaskView.qml b/shell/qml/TaskView.qml
-index 8a7eef9..cdc7f7e 100644
+index 8a7eef91436f5fe5b596221b75c3ad01d6ecabbb..cdc7f7e94a5a02b59d08f7257161f4a94c48e0f0 100644
 --- a/shell/qml/TaskView.qml
 +++ b/shell/qml/TaskView.qml
 @@ -138,7 +138,7 @@ Window {
@@ -14322,7 +14167,7 @@ index 8a7eef9..cdc7f7e 100644
                                      z: 2
                                      Text {
 diff --git a/shell/qml/Taskbar.qml b/shell/qml/Taskbar.qml
-index 7f3a261..6897e1b 100644
+index 7f3a261e0d848e4cdf6632642ac6b0b6b3cbd5d7..6897e1bea0ade5d83d2cdb1617fb01dbab5f6f6c 100644
 --- a/shell/qml/Taskbar.qml
 +++ b/shell/qml/Taskbar.qml
 @@ -12,199 +12,15 @@ Window {
@@ -16180,7 +16025,7 @@ index 7f3a261..6897e1b 100644
 -    }
  }
 diff --git a/shell/qml/TaskbarButton.qml b/shell/qml/TaskbarButton.qml
-index 78e2197..97f8ba4 100644
+index 78e219772c9d21ebcb569b9fa6977e6e9e09e385..97f8ba4d8d462b0876503577173166bd2b6a5c30 100644
 --- a/shell/qml/TaskbarButton.qml
 +++ b/shell/qml/TaskbarButton.qml
 @@ -6,39 +6,14 @@ import Mica.Controls
@@ -16404,7 +16249,7 @@ index 78e2197..97f8ba4 100644
          }
          onReleased: mouse => {
 diff --git a/shell/qml/TaskbarPreview.qml b/shell/qml/TaskbarPreview.qml
-index 882bf74..545747c 100644
+index 882bf7450c29d44fd3bb7ddd75e3376aa3c65b55..545747c3b14a7c78525bc570f9638817d2f20b8a 100644
 --- a/shell/qml/TaskbarPreview.qml
 +++ b/shell/qml/TaskbarPreview.qml
 @@ -14,27 +14,12 @@ Window {
@@ -16878,7 +16723,7 @@ index 882bf74..545747c 100644
                                  }
                              }
 diff --git a/shell/qml/TaskbarTooltip.qml b/shell/qml/TaskbarTooltip.qml
-index 8fe6127..c1ced7d 100644
+index 8fe612747a44d5562e386f2d156d83a34fee50bd..c1ced7d03e2f393900a261c631a31469b4939543 100644
 --- a/shell/qml/TaskbarTooltip.qml
 +++ b/shell/qml/TaskbarTooltip.qml
 @@ -7,19 +7,15 @@ import Mica.Controls
@@ -16963,7 +16808,7 @@ index 8fe6127..c1ced7d 100644
                  wrapMode: Text.Wrap
                  lineHeight: 1.15
 diff --git a/shell/qml/TrayOverflow.qml b/shell/qml/TrayOverflow.qml
-index 4b29681..7628513 100644
+index 4b296816e6362ac0682c93003648ea32f1b51d50..76285136f39ef517a9ced1ba2c2553ab6de26929 100644
 --- a/shell/qml/TrayOverflow.qml
 +++ b/shell/qml/TrayOverflow.qml
 @@ -4,169 +4,175 @@
@@ -17277,7 +17122,7 @@ index 4b29681..7628513 100644
                      }
                  }
 diff --git a/shell/qml/VolumeOsd.qml b/shell/qml/VolumeOsd.qml
-index c75ef12..96d9cec 100644
+index c75ef12f909c98b2f8c554a5263636abb16c8bfe..96d9cec016cc2eae61921fa4d77663c35daf6c2c 100644
 --- a/shell/qml/VolumeOsd.qml
 +++ b/shell/qml/VolumeOsd.qml
 @@ -10,22 +10,13 @@ import Mica.Controls
@@ -17452,7 +17297,7 @@ index c75ef12..96d9cec 100644
                      }
                      onPressed: mouse => update(mouse.x)
 diff --git a/shell/qml/Wallpaper.qml b/shell/qml/Wallpaper.qml
-index 744aef3..dce895b 100644
+index 744aef336078590b554befa3f4b340758baab3de..dce895b6ece3b1aac892be381b519216ded35b05 100644
 --- a/shell/qml/Wallpaper.qml
 +++ b/shell/qml/Wallpaper.qml
 @@ -15,7 +15,8 @@ Window {
@@ -17813,7 +17658,7 @@ index 744aef3..dce895b 100644
                      onDoubleClicked: mouse => {
 diff --git a/shell/qml/tiles.js b/shell/qml/tiles.js
 new file mode 100644
-index 0000000..da1434b
+index 0000000000000000000000000000000000000000..da1434bef036e96166e89d5486724db18212a5e6
 --- /dev/null
 +++ b/shell/qml/tiles.js
 @@ -0,0 +1,26 @@
@@ -17844,7 +17689,7 @@ index 0000000..da1434b
 +    return { section: s, index: Math.min(row + index % columns, m - 1) }
 +}
 diff --git a/shell/src/accessibility.cpp b/shell/src/accessibility.cpp
-index 15e33cf..b2dadc0 100644
+index e2b174b64f0d0941287f945e084d4a6709a22c4c..bcfe74ef4bdaa290657b4728a322c5553ca77405 100644
 --- a/shell/src/accessibility.cpp
 +++ b/shell/src/accessibility.cpp
 @@ -3,12 +3,13 @@
@@ -17944,7 +17789,7 @@ index 15e33cf..b2dadc0 100644
  }
  
 diff --git a/shell/src/appearance.cpp b/shell/src/appearance.cpp
-index a7cf654..dcfc4da 100644
+index a7cf6549ad031012281f63e23df672d47d303cc1..dcfc4da64556d793686a13ec79921ab9094b72aa 100644
 --- a/shell/src/appearance.cpp
 +++ b/shell/src/appearance.cpp
 @@ -7,71 +7,41 @@
@@ -18272,7 +18117,7 @@ index a7cf654..dcfc4da 100644
      });
  }
 diff --git a/shell/src/appearance.h b/shell/src/appearance.h
-index a266ef3..38aa2f2 100644
+index a266ef3ec79ae9224c3b751b6808bdb52c4a3883..38aa2f252383aff287cab033e585282dd57fa233 100644
 --- a/shell/src/appearance.h
 +++ b/shell/src/appearance.h
 @@ -6,16 +6,10 @@
@@ -18410,7 +18255,7 @@ index a266ef3..38aa2f2 100644
 -    QStringList m_hiddenMenuEntries;
  };
 diff --git a/shell/src/appmodel.cpp b/shell/src/appmodel.cpp
-index 2103f1d..47d5447 100644
+index 2103f1df64418c03320bffaf24a5c0999cc203b0..47d54479bfad590b91ff747c922d58c5216ff294 100644
 --- a/shell/src/appmodel.cpp
 +++ b/shell/src/appmodel.cpp
 @@ -1,19 +1,13 @@
@@ -19467,7 +19312,7 @@ index 2103f1d..47d5447 100644
      return ok;
  }
 diff --git a/shell/src/appmodel.h b/shell/src/appmodel.h
-index 5cde7a2..2118269 100644
+index 5cde7a2d3bc494f1f49d65c05dd94e995a659599..2118269f0d9dffc88d9f6ae11c2c21c65d124caa 100644
 --- a/shell/src/appmodel.h
 +++ b/shell/src/appmodel.h
 @@ -3,12 +3,9 @@
@@ -19663,7 +19508,7 @@ index 5cde7a2..2118269 100644
      QTimer m_reloadTimer;
      // Retry failed watch registrations at most once per 10 seconds.
 diff --git a/shell/src/asyncprocess.h b/shell/src/asyncprocess.h
-index 1f2b1a8..a903c77 100644
+index 1f2b1a8a58e0d074c92146c5a4446aae04de13bf..a903c77a6484dcd4af94280612aa4c5c333bade7 100644
 --- a/shell/src/asyncprocess.h
 +++ b/shell/src/asyncprocess.h
 @@ -3,7 +3,6 @@
@@ -19689,7 +19534,7 @@ index 1f2b1a8..a903c77 100644
      timer->setSingleShot(true);
      const QPointer<QObject> guard(owner);
 diff --git a/shell/src/backgroundeffects.cpp b/shell/src/backgroundeffects.cpp
-index b7ca920..0b795ff 100644
+index b7ca9208d0d50138954b181f59d423a23af46b4a..0b795ffbc0664cd5bf1a544882bea4b4b5cbd6d1 100644
 --- a/shell/src/backgroundeffects.cpp
 +++ b/shell/src/backgroundeffects.cpp
 @@ -11,8 +11,6 @@
@@ -19736,7 +19581,7 @@ index b7ca920..0b795ff 100644
      Entry& entry = m_entries[window];
      entry.window = window;
 diff --git a/shell/src/backgroundeffects.h b/shell/src/backgroundeffects.h
-index 3718734..5c272ba 100644
+index 371873428853b8befb6fb5dad65fd1f4ec5cbeec..5c272ba613b9d18008f1649c85b5d18fbc237ec7 100644
 --- a/shell/src/backgroundeffects.h
 +++ b/shell/src/backgroundeffects.h
 @@ -33,11 +33,8 @@ public:
@@ -19754,7 +19599,7 @@ index 3718734..5c272ba 100644
  signals:
      void blurAvailableChanged();
 diff --git a/shell/src/brightness.cpp b/shell/src/brightness.cpp
-index c21e9b0..44c5925 100644
+index d5df7fa028fee40b0d8d5088ff979be2c3226e21..3385ca070644fdc6bb45ef5139cd9e447ec62431 100644
 --- a/shell/src/brightness.cpp
 +++ b/shell/src/brightness.cpp
 @@ -3,18 +3,24 @@
@@ -19794,7 +19639,7 @@ index c21e9b0..44c5925 100644
  {
      // The compositor may start after us, or restart: try again every second.
 diff --git a/shell/src/clipboard.cpp b/shell/src/clipboard.cpp
-index ecbc1c8..9e5217c 100644
+index a453949ae3381975a1f26f0402baed92d70ec933..b48557e8bd2cd62d301f6c6647bcbbb9fa27ee33 100644
 --- a/shell/src/clipboard.cpp
 +++ b/shell/src/clipboard.cpp
 @@ -4,17 +4,14 @@
@@ -20095,7 +19940,7 @@ index ecbc1c8..9e5217c 100644
              item.text = object[QStringLiteral("text")].toString();
          }
 diff --git a/shell/src/clipboard.h b/shell/src/clipboard.h
-index 5c481da..de0f197 100644
+index 5c481da51d63f3080306382bdac3496c779f1973..de0f1976b5b84a181a1fc82e925c4ee1f140e626 100644
 --- a/shell/src/clipboard.h
 +++ b/shell/src/clipboard.h
 @@ -56,12 +56,10 @@ public:
@@ -20155,7 +20000,7 @@ index 5c481da..de0f197 100644
              *size = image.size();
          }
 diff --git a/shell/src/config.cpp b/shell/src/config.cpp
-index 15cec65..fa79ee6 100644
+index af962b70f6b7112a5e39ff7f7a812f2e4d79bf78..ac76b91a5658f53ccc6d9f83f7ef608d8603a039 100644
 --- a/shell/src/config.cpp
 +++ b/shell/src/config.cpp
 @@ -3,14 +3,7 @@
@@ -20402,7 +20247,7 @@ index 15cec65..fa79ee6 100644
      const QString primaryOutput = settings.value(QStringLiteral("display/primaryOutput")).toString();
      if (primaryOutput != m_primaryOutput) {
          m_primaryOutput = primaryOutput;
-@@ -289,48 +97,9 @@ void Config::reload()
+@@ -289,50 +97,11 @@ void Config::reload()
          emit clipboardChanged();
      }
  
@@ -20451,8 +20296,10 @@ index 15cec65..fa79ee6 100644
 -        emit batteryChanged();
 -    }
  }
+ 
+ #include "moc_config.cpp"
 diff --git a/shell/src/config.h b/shell/src/config.h
-index 3512b8a..a3329be 100644
+index 3512b8a76cb83b5061d3a69fcdfbc0cced4a1720..a3329be53ce89dcaf863fc444d14f8f691524042 100644
 --- a/shell/src/config.h
 +++ b/shell/src/config.h
 @@ -18,56 +18,15 @@ class Config : public QObject {
@@ -20633,7 +20480,7 @@ index 3512b8a..a3329be 100644
      QString m_appTheme = QStringLiteral("dark");
  };
 diff --git a/shell/src/desktopmodel.cpp b/shell/src/desktopmodel.cpp
-index ebc4f9e..452a8f6 100644
+index e4704c3f66087a0cf40e351d3c5946fca2662805..2700a4d3d86096d269b803ea48464b849768099f 100644
 --- a/shell/src/desktopmodel.cpp
 +++ b/shell/src/desktopmodel.cpp
 @@ -1,7 +1,6 @@
@@ -20644,7 +20491,7 @@ index ebc4f9e..452a8f6 100644
  #include "desktopmodel.h"
  
  #include "appmodel.h"
-@@ -106,17 +105,15 @@ bool hasThumbnail(const QFileInfo& info, const QMimeType& mime)
+@@ -107,17 +106,15 @@ bool hasThumbnail(const QFileInfo& info, const QMimeType& mime)
      return false;
  }
  
@@ -20663,7 +20510,7 @@ index ebc4f9e..452a8f6 100644
  bool launchFileTransfer(const QStringList& sources, const QString& directory,
      mica::files::TransferAction action, qint64* pid)
  {
-@@ -127,7 +124,7 @@ bool launchFileTransfer(const QStringList& sources, const QString& directory,
+@@ -128,7 +125,7 @@ bool launchFileTransfer(const QStringList& sources, const QString& directory,
      if (!QFileInfo(executable).isExecutable()) {
          executable = QStringLiteral("mica-files"); // development / separate install prefix
      }
@@ -20672,7 +20519,7 @@ index ebc4f9e..452a8f6 100644
          executable, mica::files::transferArguments(action, directory, sources), directory, pid);
      if (!launched) {
          qWarning("mica-shell: unable to start the tracked file transfer in mica-files");
-@@ -262,15 +259,20 @@ int DesktopModel::iconPixels() const
+@@ -263,15 +260,20 @@ int DesktopModel::iconPixels() const
      return sizes[m_iconSize];
  }
  
@@ -20696,7 +20543,7 @@ index ebc4f9e..452a8f6 100644
  }
  
 diff --git a/shell/src/fileactions.cpp b/shell/src/fileactions.cpp
-index 989ab00..0b42504 100644
+index 989ab007b37f94e10e8ff358ff7c15baa79e01bb..0b42504c723fbaa07dffe11a5e2d5e62e616226f 100644
 --- a/shell/src/fileactions.cpp
 +++ b/shell/src/fileactions.cpp
 @@ -1,7 +1,6 @@
@@ -20750,7 +20597,7 @@ index 989ab00..0b42504 100644
  
  QString FileActions::typeName(const QString& path) const
 diff --git a/shell/src/filethumbnails.cpp b/shell/src/filethumbnails.cpp
-index 9df4373..6841244 100644
+index 9df43730d324bb30e09c306a7a34653eac3643df..684124488a6113903d28aa58ede6929c0cd1deb1 100644
 --- a/shell/src/filethumbnails.cpp
 +++ b/shell/src/filethumbnails.cpp
 @@ -9,6 +9,7 @@
@@ -20838,7 +20685,7 @@ index 9df4373..6841244 100644
          return {};
      }
 diff --git a/shell/src/filethumbnails.h b/shell/src/filethumbnails.h
-index 25608d1..7f9868d 100644
+index 25608d1afdc48da089ee485c83b05e9665e2608b..7f9868d4f7c773bbb1668566071e159c14a016d7 100644
 --- a/shell/src/filethumbnails.h
 +++ b/shell/src/filethumbnails.h
 @@ -11,9 +11,9 @@
@@ -20855,7 +20702,7 @@ index 25608d1..7f9868d 100644
  public:
      FileThumbnailProvider();
 diff --git a/shell/src/foreigntoplevels.cpp b/shell/src/foreigntoplevels.cpp
-index 8f02f2a..34a0829 100644
+index 7388c24819e60971974503f114fb22fb74df2574..f2614698571353ba613c4e77e7fab83547c3eded 100644
 --- a/shell/src/foreigntoplevels.cpp
 +++ b/shell/src/foreigntoplevels.cpp
 @@ -9,7 +9,6 @@
@@ -20999,7 +20846,7 @@ index 8f02f2a..34a0829 100644
          for (ForeignToplevel* other : std::as_const(m_windows)) {
              if (other->parentWindow == window) {
 diff --git a/shell/src/foreigntoplevels.h b/shell/src/foreigntoplevels.h
-index 4577dba..d4ff8c8 100644
+index 4577dba112b9563c5dff3a3fe99d2d0ed55c47c4..d4ff8c834593d7536511808725c317ab518cc1e8 100644
 --- a/shell/src/foreigntoplevels.h
 +++ b/shell/src/foreigntoplevels.h
 @@ -3,14 +3,12 @@
@@ -21084,7 +20931,7 @@ index 4577dba..d4ff8c8 100644
 -    QHash<uint32_t, ForeignToplevel*> m_handles;
  };
 diff --git a/shell/src/iconprovider.h b/shell/src/iconprovider.h
-index 8a9d4e3..78faf5c 100644
+index 8a9d4e3437b3413d902ed08fee77a08e4536d92a..78faf5cd307cb29e0ba8a16fc8209cb0103650d8 100644
 --- a/shell/src/iconprovider.h
 +++ b/shell/src/iconprovider.h
 @@ -3,6 +3,8 @@
@@ -21384,7 +21231,7 @@ index 8a9d4e3..78faf5c 100644
      int m_designSize;
  };
 diff --git a/shell/src/language.h b/shell/src/language.h
-index 0764ef7..f4509b6 100644
+index 0764ef786e62d7bf67f975dcd2e3cbaed6b92802..f4509b604b37cf161a00c9e200815957576acca7 100644
 --- a/shell/src/language.h
 +++ b/shell/src/language.h
 @@ -3,14 +3,16 @@
@@ -21484,7 +21331,7 @@ index 0764ef7..f4509b6 100644
              state->translator = new QTranslator(QCoreApplication::instance());
              if (state->translator->load(QStringLiteral(":/i18n/%1_%2.qm").arg(state->name, lang))) {
 diff --git a/shell/src/main.cpp b/shell/src/main.cpp
-index f318ca9..d8991c3 100644
+index f318ca9b59ff1192a36c27168f195e64c7d4cf17..d8991c3819ff91e22bb625c4ae9e3d0b29516f61 100644
 --- a/shell/src/main.cpp
 +++ b/shell/src/main.cpp
 @@ -7,20 +7,12 @@
@@ -22356,7 +22203,7 @@ index f318ca9..d8991c3 100644
      return app.exec();
  }
 diff --git a/shell/src/mica.h b/shell/src/mica.h
-index 11c3402..169a5d9 100644
+index 11c3402df44dec99c3d37c9dd2f93c2b33de3dce..169a5d9624eec560381d0f3dbca1f79b34365231 100644
 --- a/shell/src/mica.h
 +++ b/shell/src/mica.h
 @@ -46,12 +46,9 @@ inline QColor cachedWallpaperTint()
@@ -22376,7 +22223,7 @@ index 11c3402..169a5d9 100644
  {
      return QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QStringLiteral("/mica/wallpaper-color");
 diff --git a/shell/src/network.cpp b/shell/src/network.cpp
-index 9d290a6..968c314 100644
+index 194d59f525c53c87e84379e39c8d69ac6599ab15..00525a601871402dee52bfe808fd2b704eda1f95 100644
 --- a/shell/src/network.cpp
 +++ b/shell/src/network.cpp
 @@ -93,6 +93,12 @@ void Network::readDevices(const QByteArray& output, quint64 revision)
@@ -22393,7 +22240,7 @@ index 9d290a6..968c314 100644
          [this, revision, devices](bool ok, const QMap<QString, QByteArray>& results) mutable {
              for (QVariant& entry : devices) {
 diff --git a/shell/src/notifications.cpp b/shell/src/notifications.cpp
-index de65516..85b10ee 100644
+index 0906bc9c3e21bb8db3e14e6f427473566f2e9804..1a2c8af562131c6df759f97ef7e89b7f0056187e 100644
 --- a/shell/src/notifications.cpp
 +++ b/shell/src/notifications.cpp
 @@ -9,19 +9,13 @@
@@ -22708,7 +22555,7 @@ index de65516..85b10ee 100644
          const QString path = hints.value(QLatin1String(key)).toString();
          if (!path.isEmpty()) {
 diff --git a/shell/src/notifications.h b/shell/src/notifications.h
-index ebcb931..7387f1c 100644
+index ebcb931ef6fee0aebc7eccff839afa1672c98455..7387f1ca6110cd334143bf547372b4f2691d5a7c 100644
 --- a/shell/src/notifications.h
 +++ b/shell/src/notifications.h
 @@ -20,25 +20,6 @@
@@ -22811,7 +22658,7 @@ index ebcb931..7387f1c 100644
  };
  
 diff --git a/shell/src/servicemenus.cpp b/shell/src/servicemenus.cpp
-index 41f4639..eed5fde 100644
+index d8cddc2de3bc7a014ffec29aad66a9521de66077..d3f3566801fe23fe9a0e7f728a7c1fa12bf54859 100644
 --- a/shell/src/servicemenus.cpp
 +++ b/shell/src/servicemenus.cpp
 @@ -1,7 +1,6 @@
@@ -22821,8 +22668,8 @@ index 41f4639..eed5fde 100644
 -#include "processlaunch.h"
  #include "servicemenus.h"
  #include "desktopexec.h"
- 
-@@ -93,13 +92,6 @@ ServiceMenus::ServiceMenus(QObject* parent)
+ #include "../../common/shellquote.h"
+@@ -88,13 +87,6 @@ ServiceMenus::ServiceMenus(QObject* parent)
  void ServiceMenus::load()
  {
      m_loaded = true;
@@ -22836,7 +22683,7 @@ index 41f4639..eed5fde 100644
      // The user's first: the same name hides the system one.
      QSet<QString> seen;
      QStringList dirs;
-@@ -143,17 +135,16 @@ QList<ServiceMenus::Action> ServiceMenus::scan()
+@@ -138,17 +130,16 @@ QList<ServiceMenus::Action> ServiceMenus::scan()
                  }
                  const Group group = groups.value(QStringLiteral("Desktop Action ") + id);
                  Action action = base;
@@ -22856,7 +22703,7 @@ index 41f4639..eed5fde 100644
  }
  
  QVariantList ServiceMenus::actionsFor(const QStringList& paths)
-@@ -184,28 +175,13 @@ QVariantList ServiceMenus::actionsFor(const QStringList& paths)
+@@ -179,28 +170,13 @@ QVariantList ServiceMenus::actionsFor(const QStringList& paths)
                  [&](const QString& pattern) { return matches(pattern, t.first, t.second); });
          });
          if (fits) {
@@ -22887,7 +22734,7 @@ index 41f4639..eed5fde 100644
  void ServiceMenus::run(int id, const QStringList& paths) const
  {
      if (id < 0 || id >= m_actions.size() || paths.isEmpty()) {
-@@ -236,12 +212,8 @@ void ServiceMenus::run(int id, const QStringList& paths) const
+@@ -231,12 +207,8 @@ void ServiceMenus::run(int id, const QStringList& paths) const
          }
          for (const QList<QUrl>& run : std::as_const(runs)) {
              const QStringList arguments = DesktopExec::expand(parsed.arguments, run, context);
@@ -22901,15 +22748,17 @@ index 41f4639..eed5fde 100644
          }
          return;
      }
-@@ -274,5 +246,5 @@ void ServiceMenus::run(int id, const QStringList& paths) const
+@@ -269,7 +241,7 @@ void ServiceMenus::run(int id, const QStringList& paths) const
          }
      }
      qInfo("mica-shell: service menu (shell): %s", qPrintable(command));
 -    mica::process::startDetached(QStringLiteral("/bin/sh"), { QStringLiteral("-c"), command }, directory);
 +    QProcess::startDetached(QStringLiteral("/bin/sh"), { QStringLiteral("-c"), command }, directory);
  }
+ 
+ #include "moc_servicemenus.cpp"
 diff --git a/shell/src/servicemenus.h b/shell/src/servicemenus.h
-index c5eb41b..59ac2e7 100644
+index c5eb41b08de2e4ed052c873908ab87ff0330f4df..59ac2e7642df03e24cc8e65339376e98e11f3497 100644
 --- a/shell/src/servicemenus.h
 +++ b/shell/src/servicemenus.h
 @@ -11,28 +11,20 @@
@@ -22953,7 +22802,7 @@ index c5eb41b..59ac2e7 100644
      QList<Action> m_actions;
      bool m_loaded = false;
 diff --git a/shell/src/shellcontroller.cpp b/shell/src/shellcontroller.cpp
-index 3904248..dd6a6cf 100644
+index db05b44514aa809214c3a04e2d726834eb6aefff..ae85644e816e06058a0402596ac94fce4a3d1fe6 100644
 --- a/shell/src/shellcontroller.cpp
 +++ b/shell/src/shellcontroller.cpp
 @@ -3,9 +3,7 @@
@@ -23263,7 +23112,7 @@ index 3904248..dd6a6cf 100644
  QString ShellController::userInitial() const
  {
      const QString name = userName();
-@@ -563,34 +524,24 @@ void ShellController::moveStartPinToFront(const QString& id)
+@@ -563,36 +524,26 @@ void ShellController::moveStartPinToFront(const QString& id)
      }
  }
  
@@ -23310,8 +23159,10 @@ index 3904248..dd6a6cf 100644
 -    return compositor::ask("modifiers", 100).toInt() & shift;
 +    return socket.readLine().trimmed().toInt() & shift;
  }
+ 
+ #include "moc_shellcontroller.cpp"
 diff --git a/shell/src/shellcontroller.h b/shell/src/shellcontroller.h
-index 94ead7e..d43ad8a 100644
+index 94ead7ee1e4697f6155acd71789c8d218a28d867..d43ad8a92a76cab74b37805e599fa9a9bcfac17c 100644
 --- a/shell/src/shellcontroller.h
 +++ b/shell/src/shellcontroller.h
 @@ -4,7 +4,7 @@
@@ -23461,7 +23312,7 @@ index 94ead7e..d43ad8a 100644
      QLocalServer m_server;
      bool m_startMenuOpen = false;
 diff --git a/shell/src/snip.cpp b/shell/src/snip.cpp
-index fdaf201..48119a5 100644
+index fdaf201a13f6e8be7d1d3787b440f233233753a3..48119a5b70d7e8ac352bdb0bede02e8c80e2d980 100644
 --- a/shell/src/snip.cpp
 +++ b/shell/src/snip.cpp
 @@ -1,13 +1,11 @@
@@ -23528,7 +23379,7 @@ index fdaf201..48119a5 100644
      });
  }
 diff --git a/shell/src/systemactions.cpp b/shell/src/systemactions.cpp
-index 170a00d..3b317d7 100644
+index f3117ff3092bebf848835b8fb0e6a5e649772fc3..79f9a4e2509d3b363f885e1c0a1f61ac0c1534b5 100644
 --- a/shell/src/systemactions.cpp
 +++ b/shell/src/systemactions.cpp
 @@ -1,8 +1,9 @@
@@ -23588,48 +23439,31 @@ index 170a00d..3b317d7 100644
      if (name == QLatin1String("power") || name == QLatin1String("mobility")) {
          return first({ { "kcm_powerdevilprofilesconfig", "kcmshell6 kcm_powerdevilprofilesconfig" } });
      }
-@@ -239,172 +246,85 @@ bool SystemActions::trigger(const QString& name) const
+@@ -239,149 +246,6 @@ bool SystemActions::trigger(const QString& name) const
      return !cmd.isEmpty() && spawn(cmd);
  }
  
 -bool SystemActions::openSettingsPage(const QString& page) const
-+bool SystemActions::isLaptop() const
- {
+-{
 -    const QString program = micaSettings();
 -    if (program.isEmpty()) {
 -        return false;
-+    const QDir supplies(QStringLiteral("/sys/class/power_supply"));
-+    for (const QString& entry : supplies.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
-+        const auto read = [&](const char* file) {
-+            QFile f(supplies.filePath(entry) + u'/' + QLatin1String(file));
-+            return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()).trimmed() : QString();
-+        };
-+        // Mouse and keyboard batteries have scope "Device".
-+        if (read("type") == QLatin1String("Battery") && read("scope") != QLatin1String("Device")) {
-+            return true;
-+        }
-     }
+-    }
 -    qInfo("mica-shell: opening Settings at %s", qPrintable(page));
 -    return mica::process::startDetached(program, { QStringLiteral("--page"), page }, QDir::homePath());
-+    return false;
- }
- 
+-}
+-
 -bool SystemActions::hasMicaSettings() const
-+bool SystemActions::run(const QString& input)
- {
+-{
 -    return !micaSettings().isEmpty();
-+    return runOnScreen(input, {});
- }
- 
+-}
+-
 -bool SystemActions::openReport(const QStringList& arguments)
-+bool SystemActions::runOnScreen(const QString& input, const QString& screen)
- {
+-{
 -    const QString program = micaTool(QStringLiteral("mica-report"), QStringLiteral("report"));
 -    if (program.isEmpty()) {
-+    const QString text = input.trimmed();
-+    if (text.isEmpty()) {
-         return false;
-     }
+-        return false;
+-    }
 -    QStringList window = arguments;
 -    if (!window.contains(QLatin1String("--gui"))) {
 -        window.prepend(QStringLiteral("--gui"));
@@ -23724,6 +23558,53 @@ index 170a00d..3b317d7 100644
 -    for (const Known& k : known) {
 -        if (id != QLatin1String(k.id)) {
 -            continue;
+-        }
+-        const bool there = id == QLatin1String("settings") ? available(QStringLiteral("settings"))
+-            : id == QLatin1String("files")                 ? !micaFilesExecutable().isEmpty()
+-                                                           : !shortcutFolder(id).isEmpty();
+-        if (!there) {
+-            return {};
+-        }
+-        return { { QStringLiteral("name"), QCoreApplication::translate("StartShortcuts", k.name) },
+-            { QStringLiteral("icon"), QString::fromLatin1(k.icon) } };
+-    }
+-    return {};
+-}
+-
+-bool SystemActions::openStartShortcut(const QString& id) const
+-{
+-    if (id == QLatin1String("settings") || id == QLatin1String("files")) {
+-        return trigger(id);
+-    }
+-    const QString folder = shortcutFolder(id);
+-    if (folder.isEmpty()) {
+-        return false;
+-    }
+-    // In Mica Files, else in the default file manager.
+-    const QString files = micaFilesExecutable();
+-    return files.isEmpty() ? mica::process::startDetached(QStringLiteral("xdg-open"), { folder })
+-                           : mica::process::startDetached(files, { folder }, QDir::homePath());
+-}
+-
+ bool SystemActions::isLaptop() const
+ {
+     // MICA_POWER_SUPPLY: another directory, the functional tests' empty one,
+@@ -401,13 +265,69 @@ bool SystemActions::isLaptop() const
+     return false;
+ }
+ 
+-/** Reveal a local item in Files or delegate selection to the standard file-manager API. */
++bool SystemActions::run(const QString& input)
++{
++    return runOnScreen(input, {});
++}
++
++bool SystemActions::runOnScreen(const QString& input, const QString& screen)
++{
++    const QString text = input.trimmed();
++    if (text.isEmpty()) {
++        return false;
++    }
 +    // Handle folders locally; xdg-open must never choose a browser for them.
 +    const QString expanded = text.startsWith(u'~') ? QDir::homePath() + text.mid(1) : text;
 +    const QFileInfo info(expanded);
@@ -23740,12 +23621,7 @@ index 170a00d..3b317d7 100644
 +            if (screen.isEmpty()) emit chooseAppRequested(info.absoluteFilePath());
 +            else emit chooseAppOnScreenRequested(info.absoluteFilePath(), screen);
 +            ok = true;
-         }
--        const bool there = id == QLatin1String("settings") ? available(QStringLiteral("settings"))
--            : id == QLatin1String("files")                 ? !micaFilesExecutable().isEmpty()
--                                                           : !shortcutFolder(id).isEmpty();
--        if (!there) {
--            return {};
++        }
 +    } else if (text.contains(QLatin1String("://"))) {
 +        const QUrl url(text);
 +        if (url.scheme() == QLatin1String("http") || url.scheme() == QLatin1String("https"))
@@ -23756,56 +23632,25 @@ index 170a00d..3b317d7 100644
 +                const QString files = micaFilesExecutable();
 +                ok = !files.isEmpty() && QProcess::startDetached(files, { local.absoluteFilePath() });
 +            }
-         }
--        return { { QStringLiteral("name"), QCoreApplication::translate("StartShortcuts", k.name) },
--            { QStringLiteral("icon"), QString::fromLatin1(k.icon) } };
++        }
 +    } else {
 +        ok = spawn(text);
-     }
--    return {};
--}
--
--bool SystemActions::openStartShortcut(const QString& id) const
--{
--    if (id == QLatin1String("settings") || id == QLatin1String("files")) {
--        return trigger(id);
++    }
 +    if (ok) {
 +        QSettings settings;
 +        QStringList history = settings.value(QStringLiteral("run/history")).toStringList();
 +        history.removeAll(text);
 +        history.prepend(text);
 +        settings.setValue(QStringLiteral("run/history"), history.mid(0, 26));
-     }
--    const QString folder = shortcutFolder(id);
--    if (folder.isEmpty()) {
--        return false;
--    }
--    // In Mica Files, else in the default file manager.
--    const QString files = micaFilesExecutable();
--    return files.isEmpty() ? mica::process::startDetached(QStringLiteral("xdg-open"), { folder })
--                           : mica::process::startDetached(files, { folder }, QDir::homePath());
++    }
 +    return ok;
- }
- 
--bool SystemActions::isLaptop() const
++}
++
 +QStringList SystemActions::runHistory() const
- {
--    const QDir supplies(QStringLiteral("/sys/class/power_supply"));
--    for (const QString& entry : supplies.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
--        const auto read = [&](const char* file) {
--            QFile f(supplies.filePath(entry) + u'/' + QLatin1String(file));
--            return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()).trimmed() : QString();
--        };
--        // Mouse and keyboard batteries have scope "Device".
--        if (read("type") == QLatin1String("Battery") && read("scope") != QLatin1String("Device")) {
--            return true;
--        }
--    }
--    return false;
++{
 +    return QSettings().value(QStringLiteral("run/history")).toStringList();
- }
- 
--/** Reveal a local item in Files or delegate selection to the standard file-manager API. */
++}
++
  void SystemActions::showInFolder(const QString& pathOrUrl) const
  {
      const QUrl url = pathOrUrl.contains(QLatin1String("://")) ? QUrl(pathOrUrl) : QUrl::fromLocalFile(pathOrUrl);
@@ -23816,7 +23661,7 @@ index 170a00d..3b317d7 100644
          return;
      }
      // The file manager standard (Dolphin, Nautilus...): opens the folder and
-@@ -418,10 +338,9 @@ void SystemActions::showInFolder(const QString& pathOrUrl) const
+@@ -421,10 +341,9 @@ void SystemActions::showInFolder(const QString& pathOrUrl) const
      }
  }
  
@@ -23829,7 +23674,7 @@ index 170a00d..3b317d7 100644
  
  void SystemActions::openTerminal(const QString& directory) const
 diff --git a/shell/src/systemactions.h b/shell/src/systemactions.h
-index 3debf5b..2a76879 100644
+index 3debf5bd88a22bad651c230994cd5064a435710e..2a76879826d5e69df01148245812da14e7f03ed8 100644
 --- a/shell/src/systemactions.h
 +++ b/shell/src/systemactions.h
 @@ -4,10 +4,11 @@
@@ -23901,7 +23746,7 @@ index 3debf5b..2a76879 100644
  };
  
 diff --git a/shell/src/systemstatus.cpp b/shell/src/systemstatus.cpp
-index 60595b3..9d939db 100644
+index 9042e4e0bcae140340e7adc5f51e2e024aef54af..d2053c79a806799c87def4633a1bdf760d9144cc 100644
 --- a/shell/src/systemstatus.cpp
 +++ b/shell/src/systemstatus.cpp
 @@ -79,7 +79,20 @@ void SystemStatus::refreshNetwork()
@@ -23946,7 +23791,7 @@ index 60595b3..9d939db 100644
  
  void SystemStatus::refreshPowerProfile()
 diff --git a/shell/src/systemstatus.h b/shell/src/systemstatus.h
-index 69c4789..7179f5b 100644
+index 69c47898e642adaebe8b90e351f4e722473ed640..7179f5bc4ccb36a7bf27de2f67fd1d94e49e6a17 100644
 --- a/shell/src/systemstatus.h
 +++ b/shell/src/systemstatus.h
 @@ -3,7 +3,6 @@
@@ -23987,7 +23832,7 @@ index 69c4789..7179f5b 100644
      bool m_powerProfilesAvailable = false;
      QString m_powerProfile;
 diff --git a/shell/src/taskbarmodel.cpp b/shell/src/taskbarmodel.cpp
-index 143ec9d..ee75fe9 100644
+index ce5108ad8fc2457d04def81f18fa86086d21cfcb..f3fb16aefd04f2e38eab5bf686ecf95eef401ab3 100644
 --- a/shell/src/taskbarmodel.cpp
 +++ b/shell/src/taskbarmodel.cpp
 @@ -4,9 +4,6 @@
@@ -24386,7 +24231,7 @@ index 143ec9d..ee75fe9 100644
      for (ForeignToplevel* window : m_windows->windows()) {
          if (!window->minimized) {
 diff --git a/shell/src/taskbarmodel.h b/shell/src/taskbarmodel.h
-index 8de10ed..76897dd 100644
+index 8de10ede60d1ae2404349453088ae6fd4502928a..76897ddf173249b25244eed9445a92e36ce1a1fa 100644
 --- a/shell/src/taskbarmodel.h
 +++ b/shell/src/taskbarmodel.h
 @@ -10,14 +10,10 @@
@@ -24482,7 +24327,7 @@ index 8de10ed..76897dd 100644
      bool m_pinsSaved = false;
      QList<QPointer<ForeignToplevel>> m_hiddenByDesktop; // minimized by "Show desktop"
 diff --git a/shell/src/transfermonitor.cpp b/shell/src/transfermonitor.cpp
-index 1f26dbc..a868f52 100644
+index 9855a72d3e3249c959769a46e8823d3d79b08a24..d2837334ae4f9b0c6ca5226476e7741a5d49578a 100644
 --- a/shell/src/transfermonitor.cpp
 +++ b/shell/src/transfermonitor.cpp
 @@ -22,8 +22,70 @@ const QString path = QStringLiteral("/org/mica/Files/Transfers");
@@ -24780,7 +24625,7 @@ index 1f26dbc..a868f52 100644
          emit changed();
      }
  }
-@@ -230,7 +376,79 @@ void TransferMonitor::cancel(const QString& owner, int id)
+@@ -230,9 +376,81 @@ void TransferMonitor::cancel(const QString& owner, int id)
              [&](const Job& job) { return job.owner == owner && job.id == id && !job.finished; })) {
          return;
      }
@@ -24843,7 +24688,7 @@ index 1f26dbc..a868f52 100644
      msg << id;
      QDBusConnection::sessionBus().asyncCall(msg);
  }
-+
+ 
 +// What the window shows now: the answer comes back as a Detail signal, but
 +// the button must feel immediate (and a failed call leaves the transfer
 +// running, which its next sample shows).
@@ -24861,8 +24706,10 @@ index 1f26dbc..a868f52 100644
 +    }
 +    return false;
 +}
++
+ #include "moc_transfermonitor.cpp"
 diff --git a/shell/src/transfermonitor.h b/shell/src/transfermonitor.h
-index 0075efd..a2b925f 100644
+index 0075efd044432afb81d224b5bd8a12df06c33d20..a2b925f85af859c08f520fa54be4946cc8b83f5f 100644
 --- a/shell/src/transfermonitor.h
 +++ b/shell/src/transfermonitor.h
 @@ -2,6 +2,7 @@
@@ -24970,7 +24817,7 @@ index 0075efd..a2b925f 100644
      QSet<QString> m_trustedOwners;
  };
 diff --git a/shell/src/tray.cpp b/shell/src/tray.cpp
-index beb3f31..301129e 100644
+index 5f867f9ca145b804a4e59da1850169e71f059437..488a1166993a3b01aaffc62ec2710fdb3446d4d1 100644
 --- a/shell/src/tray.cpp
 +++ b/shell/src/tray.cpp
 @@ -3,8 +3,6 @@
@@ -25163,7 +25010,7 @@ index beb3f31..301129e 100644
  
  void TrayModel::activateMenuEntry(int row, int entryId)
 diff --git a/shell/src/tray.h b/shell/src/tray.h
-index 1584b7d..7de77f0 100644
+index 1584b7d6322e73e46d47d09779c26750b9a9abf3..7de77f06bf826edb9224de9b5440ddea50bc20e5 100644
 --- a/shell/src/tray.h
 +++ b/shell/src/tray.h
 @@ -30,10 +30,9 @@ class QDBusPendingCallWatcher;
@@ -25224,10 +25071,10 @@ index 1584b7d..7de77f0 100644
  
 diff --git a/shell/src/updatenotices.cpp b/shell/src/updatenotices.cpp
 deleted file mode 100644
-index fbded27..0000000
+index a0c551c394830515abc2bb815774283bd203efda..0000000000000000000000000000000000000000
 --- a/shell/src/updatenotices.cpp
 +++ /dev/null
-@@ -1,74 +0,0 @@
+@@ -1,76 +0,0 @@
 -// SPDX-FileCopyrightText: 2026 Brando Giuffrida
 -// SPDX-License-Identifier: GPL-3.0-or-later
 -
@@ -25302,9 +25149,11 @@ index fbded27..0000000
 -        m_relogin = 0;
 -    }
 -}
+-
+-#include "moc_updatenotices.cpp"
 diff --git a/shell/src/updatenotices.h b/shell/src/updatenotices.h
 deleted file mode 100644
-index c0cc7c7..0000000
+index c0cc7c7b1a317df649bae87217c846e558bb32e0..0000000000000000000000000000000000000000
 --- a/shell/src/updatenotices.h
 +++ /dev/null
 @@ -1,50 +0,0 @@
@@ -25359,7 +25208,7 @@ index c0cc7c7..0000000
 -    bool m_reloginTold = false; // once per session
 -};
 diff --git a/shell/src/workspaces.cpp b/shell/src/workspaces.cpp
-index b6e3432..daf8933 100644
+index 864277be2656f3e715f198ac1b9343890beb2352..02bc1a97c767c767d2da7a52d6c44bfe1935b991 100644
 --- a/shell/src/workspaces.cpp
 +++ b/shell/src/workspaces.cpp
 @@ -3,12 +3,13 @@
@@ -25414,7 +25263,7 @@ index b6e3432..daf8933 100644
      for (const QJsonValue& app : state[QStringLiteral("stickyApps")].toArray()) {
          m_stickyApps << app.toString();
 diff --git a/shell/src/workspaces.h b/shell/src/workspaces.h
-index b468f01..9d22dce 100644
+index b468f0106e50f3785940b7b5bc4e11014e89e6fc..9d22dcee5f7bc86f25ec1df4bfcee47dad3f5ee1 100644
 --- a/shell/src/workspaces.h
 +++ b/shell/src/workspaces.h
 @@ -4,7 +4,6 @@
@@ -25444,7 +25293,7 @@ index b468f01..9d22dce 100644
      QVariantList m_snapGroups;
  };
 diff --git a/shell/tests/FakeShell.qml b/shell/tests/FakeShell.qml
-index c305349..b1fea2f 100644
+index c30534910bf83203ceeb57fa44d4d34559a3687d..b1fea2f3d0846a33306fd2b3d13e55f6f12d7675 100644
 --- a/shell/tests/FakeShell.qml
 +++ b/shell/tests/FakeShell.qml
 @@ -3,16 +3,11 @@
@@ -25468,7 +25317,7 @@ index c305349..b1fea2f 100644
  }
 diff --git a/shell/tests/FakeTransfers.qml b/shell/tests/FakeTransfers.qml
 new file mode 100644
-index 0000000..5f91c98
+index 0000000000000000000000000000000000000000..5f91c98b467cfe9f774fff9cf6439b3e5707d776
 --- /dev/null
 +++ b/shell/tests/FakeTransfers.qml
 @@ -0,0 +1,53 @@
@@ -25526,7 +25375,7 @@ index 0000000..5f91c98
 +    }
 +}
 diff --git a/shell/tests/appearance_effects.cpp b/shell/tests/appearance_effects.cpp
-index b57ea76..27f523c 100644
+index b57ea761bc37685abf6fb8c529a4b3eeb013341c..27f523c79c33928ab8449a1d19514e8b542567db 100644
 --- a/shell/tests/appearance_effects.cpp
 +++ b/shell/tests/appearance_effects.cpp
 @@ -4,31 +4,18 @@
@@ -26129,7 +25978,7 @@ index b57ea76..27f523c 100644
      QGuiApplication app(argc, argv);
      AppearanceEffectsTest test;
 diff --git a/shell/tests/appmodel_watch.cpp b/shell/tests/appmodel_watch.cpp
-index 100b424..7f4b088 100644
+index 100b4247a2702fe73df3626c5589a4e5e15230f2..7f4b088ca3c59e8e478eef9b62f6f52b5d11ccb6 100644
 --- a/shell/tests/appmodel_watch.cpp
 +++ b/shell/tests/appmodel_watch.cpp
 @@ -6,9 +6,7 @@
@@ -26375,7 +26224,7 @@ index 100b424..7f4b088 100644
      {
          const QString link = userApplications();
 diff --git a/shell/tests/executablefile.cpp b/shell/tests/executablefile.cpp
-index 14a257f..3694874 100644
+index 14a257f589f64d8cf67ad1c1c4090a926568bbea..3694874682824ce818b3f2b38611dc954e7182bc 100644
 --- a/shell/tests/executablefile.cpp
 +++ b/shell/tests/executablefile.cpp
 @@ -6,7 +6,7 @@
@@ -26388,7 +26237,7 @@ index 14a257f..3694874 100644
  class ExecutableFileTest : public QObject {
      Q_OBJECT
 diff --git a/shell/tests/privatefiles.cpp b/shell/tests/privatefiles.cpp
-index e12269c..a7b75ba 100644
+index e12269cceaa597ba8b40ca7e45ba575bd3edc3e6..a7b75ba4dfb6a9c6224ac918b09cacc7a8fc2bc9 100644
 --- a/shell/tests/privatefiles.cpp
 +++ b/shell/tests/privatefiles.cpp
 @@ -5,7 +5,7 @@
@@ -26400,39 +26249,8 @@ index e12269c..a7b75ba 100644
  #include <sys/stat.h>
  
  class PrivateFiles : public QObject {
-diff --git a/shell/tests/service_models.cpp b/shell/tests/service_models.cpp
-index 8e8cdbb..f602b4a 100644
---- a/shell/tests/service_models.cpp
-+++ b/shell/tests/service_models.cpp
-@@ -157,7 +157,7 @@ class ServiceModels : public QObject {
-     QVariantMap cache() const
-     {
-         QVariantMap result;
--        for (const QString& property : { "devices", "wifiNetworks" }) {
-+        for (const QString property : { "devices", "wifiNetworks" }) {
-             result.insert(property, m_model->property(property.toLatin1().constData()));
-         }
-         return result;
-@@ -173,7 +173,7 @@ class ServiceModels : public QObject {
-     }
-     void gateReads()
-     {
--        for (const QString& key : { "devices", "details", "known", "wifi" }) {
-+        for (const QString key : { "devices", "details", "known", "wifi" }) {
-             option(key, "gate", "release");
-         }
-     }
-@@ -255,7 +255,7 @@ private slots:
-     void failedRefreshKeepsCache_data()
-     {
-         QTest::addColumn<QString>("failure");
--        for (const QString& failure : { "exit", "invalid", "timeout" }) {
-+        for (const QString failure : { "exit", "invalid", "timeout" }) {
-             QTest::newRow(failure.toLatin1().constData()) << failure;
-         }
-     }
 diff --git a/shell/tests/shell_test.cpp b/shell/tests/shell_test.cpp
-index 3fd7f49..9113a72 100644
+index 3fd7f497ba5c5934f4d16d8f4eda5773b6d9ce9f..9113a72d5cb9f8d8943bcadaadeed9d6910f7eef 100644
 --- a/shell/tests/shell_test.cpp
 +++ b/shell/tests/shell_test.cpp
 @@ -4,14 +4,11 @@
@@ -26509,7 +26327,7 @@ index 3fd7f49..9113a72 100644
              QObject* fake = component.create();
              if (!fake) {
 diff --git a/shell/tests/transfers.cpp b/shell/tests/transfers.cpp
-index 47850d6..37ec101 100644
+index 47850d681dee6f121a54b9f6c3ba9a242d96918b..37ec1019e057eed6a8e392263599aacef4488ae9 100644
 --- a/shell/tests/transfers.cpp
 +++ b/shell/tests/transfers.cpp
 @@ -3,29 +3,31 @@
@@ -26711,7 +26529,7 @@ index 47850d6..37ec101 100644
      void ignoresMalformedJobs()
 diff --git a/shell/tests/tst_fileoperations.qml b/shell/tests/tst_fileoperations.qml
 new file mode 100644
-index 0000000..3a9b0d6
+index 0000000000000000000000000000000000000000..3a9b0d667630083742248581214d11d78d1b3997
 --- /dev/null
 +++ b/shell/tests/tst_fileoperations.qml
 @@ -0,0 +1,108 @@
@@ -26825,7 +26643,7 @@ index 0000000..3a9b0d6
 +}
 diff --git a/shell/tests/tst_tiles.qml b/shell/tests/tst_tiles.qml
 new file mode 100644
-index 0000000..b387eb1
+index 0000000000000000000000000000000000000000..b387eb185b708ab1f346a40a43fb96b0515ab54e
 --- /dev/null
 +++ b/shell/tests/tst_tiles.qml
 @@ -0,0 +1,57 @@

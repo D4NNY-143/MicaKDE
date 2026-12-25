@@ -452,3 +452,5 @@ bool TransferMonitor::hold(const QString& owner, int id, bool paused)
     }
     return false;
 }
+
+#include "moc_transfermonitor.cpp"

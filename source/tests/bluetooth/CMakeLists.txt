@@ -38,20 +38,15 @@ set_tests_properties(bluetooth-client PROPERTIES TIMEOUT 120)
 # The shell's side (§9.2, §9.3): the questions it draws as the dialog or a
 # notification, and airplane mode; also a UI the test build trusts.
 find_package(Qt6 6.5 REQUIRED COMPONENTS Quick)
-qt_add_executable(mica-bluetooth-shell-test shell.cpp children.h fakebluez.h harness.h trust.h
-    ${PROJECT_SOURCE_DIR}/shell/src/bluetoothprompts.cpp
-    ${PROJECT_SOURCE_DIR}/shell/src/bluetoothprompts.h
-    ${PROJECT_SOURCE_DIR}/shell/src/notifications.cpp
-    ${PROJECT_SOURCE_DIR}/shell/src/notifications.h
-    ${PROJECT_SOURCE_DIR}/shell/src/systemstatus.cpp
-    ${PROJECT_SOURCE_DIR}/shell/src/systemstatus.h)
+qt_add_executable(mica-bluetooth-shell-test shell.cpp children.h fakebluez.h harness.h trust.h)
 set_target_properties(mica-bluetooth-shell-test PROPERTIES AUTOMOC ON)
 target_include_directories(mica-bluetooth-shell-test PRIVATE ${PROJECT_SOURCE_DIR}/shell/src
     ${PROJECT_SOURCE_DIR}/common/src ${PROJECT_SOURCE_DIR}/common/tests)
 target_compile_options(mica-bluetooth-shell-test PRIVATE -Wall -Wextra)
 target_compile_definitions(mica-bluetooth-shell-test PRIVATE
     MICA_BLUETOOTH_DAEMON="$<TARGET_FILE:mica-bluetooth-testing>")
-target_link_libraries(mica-bluetooth-shell-test PRIVATE mica-bluetooth-client Qt6::DBus Qt6::Quick Qt6::Test)
+target_link_libraries(mica-bluetooth-shell-test PRIVATE mica-bluetooth-prompts mica-system-status mica-bluetooth-client
+    Qt6::DBus Qt6::Quick Qt6::Test)
 add_dependencies(mica-bluetooth-shell-test mica-bluetooth-testing)
 add_test(NAME bluetooth-shell COMMAND mica-bluetooth-shell-test)
 set_tests_properties(bluetooth-shell PROPERTIES TIMEOUT 120)
