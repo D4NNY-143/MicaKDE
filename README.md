@@ -20,7 +20,8 @@ the **source to build**, the dependencies and ready-made patches.
 | `mica-rename.patch` | the Vela → Mica rename across the whole tree, applied first |
 | `mica-shell-taskbar.patch` | the shell changes (taskbar, Start menu, app model, language logic) |
 | `mica-settings.patch` | the Settings changes, plus Files, lock screen, built-in greeter, portal, session and packaging |
-| `CHANGES-settings.md` | what changed in the Settings app |
+| `CHANGES-settings.md` | what changed in the Qt/QML Settings app (replaced, see next row) |
+| `CHANGES-settings-gpui.md` | the Rust/GPUI Settings app that now replaces the Qt/QML app (vendored under `source/settings/arke/`) |
 | `CHANGES-taskbar.md` | what changed in the taskbar, Start menu and desktop |
 | `CHANGES-file-manager.md` | what changed in the file manager, the file dialogs of other apps (portal) and the desktop grid |
 | `CHANGES-greeter.md` | the built-in Mica greeter (`mica-greeter`): greetd and the Mica compositor, no SDDM, no theme |

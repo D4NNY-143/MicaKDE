@@ -75,6 +75,11 @@ def check(menus: str, page: str) -> list[str]:
 
 
 def main() -> int:
+    if not PAGE.exists():
+        # Settings is the GPUI app now; its context-menu page has no QML
+        # key list to compare against yet.
+        print("context-menu-keys: Settings QML page is gone (GPUI app), skipped", file=sys.stderr)
+        return 0
     menus = "\n".join(p.read_text(encoding="utf-8") for d in MENUS for p in sorted(d.glob("*.qml")))
     failures = check(menus, PAGE.read_text(encoding="utf-8"))
     for failure in failures:

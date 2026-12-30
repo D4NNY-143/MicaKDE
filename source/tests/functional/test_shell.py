@@ -378,9 +378,9 @@ class QtShell(RealShell):
         settings = subprocess.Popen([os.path.join(BUILD, "settings", "mica-settings")], env=env,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.mica.clients.append(settings)
-        state = self.mica.wait_for(lambda s: any(w["app"] == "mica-settings" for w in s.windows), timeout=15,
+        state = self.mica.wait_for(lambda s: any(w["app"] == "mica-settings-gpui" for w in s.windows), timeout=15,
                                    what="Settings")
-        window = next(w["id"] for w in state.windows if w["app"] == "mica-settings")
+        window = next(w["id"] for w in state.windows if w["app"] == "mica-settings-gpui")
         self.mica.wait_still(window)
         time.sleep(1.0) # its first frames
 
@@ -416,9 +416,9 @@ class QtShell(RealShell):
         settings = subprocess.Popen([os.path.join(BUILD, "settings", "mica-settings")], env=env,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.mica.clients.append(settings)
-        state = self.mica.wait_for(lambda s: any(w["app"] == "mica-settings" for w in s.windows), timeout=15,
+        state = self.mica.wait_for(lambda s: any(w["app"] == "mica-settings-gpui" for w in s.windows), timeout=15,
                                    what="Settings")
-        window = next(w["id"] for w in state.windows if w["app"] == "mica-settings")
+        window = next(w["id"] for w in state.windows if w["app"] == "mica-settings-gpui")
         self.mica.wait_still(window)
 
         def seam(_):

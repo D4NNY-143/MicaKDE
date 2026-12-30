@@ -1,0 +1,39 @@
+[package]
+name = "mica-settings-gpui"
+description = "Zweite Mica-Einstellungen-App in Rust und GPUI"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-or-later"
+publish = false
+
+[[bin]]
+name = "mica-settings-gpui"
+path = "src/main.rs"
+
+[dependencies]
+gpui = { package = "gpui-pre", version = "=0.3.14" }
+gpui_platform = { package = "gpui-pre-platform", version = "=0.3.14" }
+arke-ui = { path = "arke/crates/ui" }
+image = "0.25"
+resvg = "0.46"
+anyhow = "1"
+log = "0.4"
+env_logger = "0.11"
+serde_json = "1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui_platform = { package = "gpui-pre-platform", version = "=0.3.14", features = ["wayland", "x11"] }
+
+[patch.crates-io]
+gpui-pre = { path = "arke/third_party/gpui-pre" }
+gpui-pre-windows = { path = "arke/third_party/gpui-pre-windows" }
+gpui-pre-linux = { path = "arke/third_party/gpui-pre-linux" }
+gpui-pre-wgpu = { path = "arke/third_party/gpui-pre-wgpu" }
+accesskit_windows = { path = "arke/third_party/accesskit_windows" }
+xim-ctext = { path = "arke/third_party/xim-ctext" }
+nucleo-matcher = { path = "arke/third_party/nucleo-matcher" }
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false

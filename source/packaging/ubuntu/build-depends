@@ -49,3 +49,5 @@ dpkg-dev
 file
 python3
 dbus
+cargo
+rustc

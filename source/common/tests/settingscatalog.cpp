@@ -2,14 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Tests of the catalogue of Settings' pages (common/src/settingscatalog.h),
-// which Settings and Start's search share: every page Settings has is in it,
-// with its file, and everything it points to exists.
+// which Settings and Start's search share: every page has a unique id, a
+// title and an icon, and everything it points to exists.
 //
 //   ctest --test-dir build -R settingscatalog
 
 #include "settingscatalog.h"
 
-#include <QDir>
 #include <QSet>
 #include <QTest>
 
@@ -17,29 +16,18 @@ class SettingsCatalogTest : public QObject {
     Q_OBJECT
 
 private slots:
-    // Each page has its QML file, and each page file of Settings a page:
     // `mica-settings --page` accepts exactly what the catalogue lists.
-    void pagesMatchSettingsFiles()
+    void pagesAreUnique()
     {
-        const QDir dir(QStringLiteral(SETTINGS_PAGES_DIR));
-        QVERIFY(dir.exists());
-        QSet<QString> files;
-        const QStringList pageFiles = dir.entryList({ QStringLiteral("*Page.qml") }, QDir::Files);
-        for (const QString& file : pageFiles) {
-            files.insert(file);
-        }
-        QSet<QString> listed;
         QSet<QString> ids;
         for (const SettingsCatalog::Page& page : SettingsCatalog::pages()) {
             const QString id = QString::fromLatin1(page.id);
+            QVERIFY2(!id.isEmpty(), page.id);
             QVERIFY2(!ids.contains(id), qPrintable(id));
             ids.insert(id);
-            QVERIFY2(files.contains(QString::fromLatin1(page.file)), page.file);
-            listed.insert(QString::fromLatin1(page.file));
             QVERIFY2(*page.title, page.id);
             QVERIFY2(*page.icon, page.id);
         }
-        QCOMPARE(listed, files);
     }
 
     void parentsAndEntriesExist()

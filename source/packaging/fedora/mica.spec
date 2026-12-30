@@ -35,6 +35,8 @@ ExclusiveArch:  x86_64
 
 BuildRequires:  cmake
 BuildRequires:  ninja-build
+BuildRequires:  cargo
+BuildRequires:  rust >= 1.100
 BuildRequires:  gcc
 BuildRequires:  gcc-c++
 BuildRequires:  pkgconf-pkg-config

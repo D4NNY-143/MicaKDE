@@ -270,11 +270,9 @@ if(MICA_BUILD_TOOLS)
     target_link_libraries(mica-color-test PRIVATE mica-color Qt6::Test)
     mica_add_qt_test(NAME color COMMAND mica-color-test TIMEOUT 60)
 
-    # Settings' pages shared with Start's search, against Settings' files.
+    # Settings' pages shared with Start's search.
     qt_add_executable(mica-settingscatalog-test tests/settingscatalog.cpp)
     target_compile_options(mica-settingscatalog-test PRIVATE -Wall -Wextra)
-    target_compile_definitions(mica-settingscatalog-test PRIVATE
-        SETTINGS_PAGES_DIR="${PROJECT_SOURCE_DIR}/settings/qml/pages")
     target_link_libraries(mica-settingscatalog-test PRIVATE mica-settings-catalog Qt6::Test)
     mica_add_qt_test(NAME settingscatalog COMMAND mica-settingscatalog-test TIMEOUT 30)
 

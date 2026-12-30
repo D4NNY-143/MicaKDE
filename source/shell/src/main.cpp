@@ -398,7 +398,8 @@ int main(int argc, char* argv[])
     // Settings says itself that the PC is still visible, while it is open.
     BluetoothPrompts bluetoothPrompts(&bluetooth, &notifications, [&windows] {
         for (const ForeignToplevel* window : windows.windows()) {
-            if (window->appId == QLatin1String("mica-settings")) {
+            if (window->appId == QLatin1String("mica-settings")
+                || window->appId == QLatin1String("mica-settings-gpui")) {
                 return true;
             }
         }

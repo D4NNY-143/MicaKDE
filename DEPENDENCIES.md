@@ -20,6 +20,7 @@ they are similar (Fedora/Ubuntu in parentheses where helpful).
 | `qt6-tools` | 6.12.0-1.1 | `lupdate`/`lrelease` (translations) |
 | `qt6-wayland` | 6.12.0-1.1 | Wayland integration |
 | `layer-shell-qt` | 6.8.2-1.1 | Panel windows (shell) |
+| `rust` / `cargo` | 1.100.0 | Settings (Rust/GPUI); the GPUI/Arke crates are vendored under `source/settings/arke/` |
 | `wlroots0.20` | 0.20.2-1.1 | only with `MICA_BUILD_COMPOSITOR=ON` |
 | `git` | 2.56.1-1.1 | Fetching sources, `mica-update` |
 
@@ -34,6 +35,12 @@ ninja -C build mica-settings mica-shell mica-files mica-lock
 ```
 
 ## 2. Runtime — what the Settings app itself needs
+
+The Settings app in `source/settings/` is the Rust/GPUI application `mica-settings`
+(`mica-settings-gpui` as its Wayland app id). It is built with Cargo from the vendored
+crates under `source/settings/arke/` (Arke 0.14.2, AGPL-3.0-only) and needs Rust 1.100
+at build time. The Qt packages below are no longer needed for Settings; they remain
+runtime dependencies of the Qt/QML shell, Files and lock screen.
 
 | Package | Version | Used for |
 |---|---|---|
@@ -97,7 +104,7 @@ for them.
   without that piece, and the page shows "not installed" (virus protection,
   MangoHud, UFW …).
 * **The app itself** installs only **MangoHud** and **Proton** through the
-  package manager (page *Gaming*, `settings/src/packagemanager.{h,cpp}`) and
+  package manager (page *Gaming*) and
   runs the system update on the *Updates* page. Everything else is only
   **detected**, not installed.
 * **All the public ones in one go** (Arch/CachyOS):
